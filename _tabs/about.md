@@ -86,7 +86,7 @@ title: About
       <div class="project-card">
         <a href="https://github.com/{{ p.repo }}" class="project-name">{{ p.name }}</a>
         {% if stats %}
-          <span class="project-stats"><i class="fas fa-star fa-fw"></i> {{ stats.stars }} · 更新于 {{ stats.pushed_at }}</span>
+          <span class="project-stats">{% if stats.stars > 0 %}<i class="fas fa-star fa-fw"></i> {{ stats.stars }} · {% elsif stats.language %}{{ stats.language }} · {% endif %}更新于 {{ stats.pushed_at }}</span>
         {% endif %}
         <br>
         {{ p.desc }}
@@ -99,17 +99,28 @@ title: About
 <style>
 /* ===== Luka-style About Me Page ===== */
 
-/* Accent color — warm brown-orange, adapts to dark mode */
+/* Accent color — warm brown-orange, WCAG AA compliant & adapts to Chirpy dark mode */
 :root {
-  --about-accent: #c2714f;
-  --about-accent-rgb: 194, 113, 79;
-  --about-secondary: #8c8577;
+  --about-accent: #a55534;
+  --about-accent-rgb: 165, 85, 52;
+  --about-secondary: #635d55;
+  --about-logo-bg: transparent;
 }
 
-[data-theme="dark"] {
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode]) {
+    --about-accent: #e28a67;
+    --about-accent-rgb: 226, 138, 103;
+    --about-secondary: #a59f94;
+    --about-logo-bg: rgba(255, 255, 255, 0.92);
+  }
+}
+
+html[data-mode="dark"] {
   --about-accent: #e28a67;
   --about-accent-rgb: 226, 138, 103;
-  --about-secondary: #9b9488;
+  --about-secondary: #a59f94;
+  --about-logo-bg: rgba(255, 255, 255, 0.92);
 }
 
 /* Photo */
@@ -162,8 +173,12 @@ title: About
   box-shadow: none;
   border: none;
   border-radius: 0;
-  margin-bottom: 0;
+  margin-bottom: 16px;
   cursor: default;
+}
+
+.section-body .card:last-child {
+  margin-bottom: 0;
 }
 
 /* Experience items */
@@ -177,8 +192,9 @@ title: About
   width: 52px;
   height: 52px;
   flex-shrink: 0;
-  border-radius: 6px;
-  background-size: contain;
+  border-radius: 10px;
+  background-color: var(--about-logo-bg);
+  background-size: 82%;
   background-repeat: no-repeat;
   background-position: center;
   cursor: default;

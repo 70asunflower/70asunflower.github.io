@@ -14,5 +14,12 @@
 - title: "ChatShot"
   desc: "浏览器扩展（Chrome MV3）：把 AI 对话一键截成精美长图"
   icon: "fab fa-chrome"
-  color: "#3498DB"
+  color: "#5b89b8"
   link: https://github.com/70asunflower/ChatShot
+  badge: "开源项目"
+- title: "AI Learning Journey"
+  desc: "AI/LLM 学习知识库：微调、量化、推理与部署的结构化资源与中文笔记"
+  icon: "fas fa-book-open"
+  color: "#5f9e7e"
+  link: https://github.com/70asunflower/ai-learning-journey
+  badge: "GitHub"

@@ -53,12 +53,12 @@ layout: page
           <a href="{{ _category_url | relative_url }}" class="mx-2">{{ category_name }}</a>
 
           {% if category_description != '' %}
-          <span class="text-muted small font-weight-light category-desc">— {{ category_description }}</span>
+          <span class="text-muted small font-weight-light category-desc me-2">— {{ category_description }}</span>
           {% endif %}
 
           <!-- content count -->
           {% assign top_posts_size = site.categories[category_name] | size %}
-          <span class="text-muted small font-weight-light">
+          <span class="text-muted small font-weight-light text-nowrap">
             {% if sub_categories_size > 0 %}
               {{ sub_categories_size }}
               {% if sub_categories_size > 1 %}
@@ -84,7 +84,7 @@ layout: page
               }}
             {% else %}
               {{
-                site.data.locales[lang].categories.post_measure.plural
+                site.data.locales[lang].categories.post_measure.singular
                 | default: site.data.locales[lang].categories.post_measure
               }}
             {% endif %}

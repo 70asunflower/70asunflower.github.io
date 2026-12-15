@@ -60,25 +60,29 @@
       </div>
       <style>
         .series-nav { margin: 2.5rem 0 1rem; padding: 1rem 1.1rem; border-radius: 12px;
-          background: var(--card-bg, #1a1a1a); border: 1px solid var(--border-color, #2a2a2a); }
+          background: var(--card-bg); border: 1px solid var(--main-border-color, #e6e8ec); }
         .series-progress-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
-        .series-label { color: var(--text-muted-color, #8a8a8a); }
-        .series-count { color: var(--text-muted-color, #8a8a8a); white-space: nowrap; }
-        .series-progress-bar { height: 5px; border-radius: 999px; background: var(--border-color, #2a2a2a); margin: .6rem 0 1rem; overflow: hidden; }
-        .series-progress-fill { height: 100%; border-radius: 999px; background: #E74C3C; transition: width .3s ease; }
+        .series-label { color: var(--text-muted-color); }
+        .series-count { color: var(--text-muted-color); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .series-progress-bar { height: 5px; border-radius: 999px; background: var(--main-border-color, #e6e8ec); margin: .6rem 0 1rem; overflow: hidden; }
+        .series-progress-fill { height: 100%; border-radius: 999px; background: var(--brand, #b57a12); transition: width .3s ease; }
         .series-links { display: flex; align-items: stretch; gap: .6rem; }
-        .series-link { flex: 1 1 0; display: flex; align-items: center; gap: .4rem; min-width: 0;
-          text-decoration: none; color: inherit; padding: .55rem .7rem; border-radius: 10px;
-          background: var(--border-color, #2a2a2a); transition: transform .15s ease, opacity .15s ease; }
-        .series-link:hover { transform: translateY(-2px); }
+        .series-link { flex: 1 1 0; display: flex; align-items: center; gap: .45rem; min-width: 0;
+          text-decoration: none; color: var(--text-color); padding: .55rem .75rem; border-radius: 10px;
+          background: var(--card-hover-bg, var(--sidebar-bg));
+          border: 1px solid var(--main-border-color, #e6e8ec);
+          transition: transform .15s ease, border-color .15s ease; }
+        .series-link:hover { transform: translateY(-2px); border-color: var(--brand-border, rgba(181, 122, 18, 0.30)); }
         .series-link span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
-        .series-link small { display: block; font-size: .7rem; color: var(--text-muted-color, #8a8a8a); }
+        .series-link small { display: block; font-size: .72rem; color: var(--text-muted-color); }
         .series-link.prev { justify-content: flex-start; } .series-link.next { justify-content: flex-end; text-align: right; }
         .series-link.next span { text-align: right; } .series-link.next small { text-align: right; }
         .series-link.placeholder { visibility: hidden; }
         .series-toc-btn { flex: 0 0 auto; display: flex; align-items: center; gap: .35rem; align-self: center;
-          font-size: .85rem; text-decoration: none; color: inherit; padding: .55rem .8rem; border-radius: 999px;
-          border: 1px solid var(--border-color, #2a2a2a); white-space: nowrap; }
+          font-size: .85rem; text-decoration: none; color: var(--text-color); padding: .55rem .85rem; border-radius: 999px;
+          background: var(--card-bg); border: 1px solid var(--main-border-color, #e6e8ec); white-space: nowrap;
+          transition: border-color .15s ease, color .15s ease; }
+        .series-toc-btn:hover { border-color: var(--brand-border, rgba(181, 122, 18, 0.30)); color: var(--brand, #b57a12); }
         @media (max-width: 575.98px) {
           .series-links { flex-wrap: wrap; } .series-link { flex: 1 1 100%; }
           .series-link.placeholder { display: none; }

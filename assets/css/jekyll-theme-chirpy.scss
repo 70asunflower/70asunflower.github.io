@@ -10,7 +10,7 @@
 
 /* append your custom style below */
 
-/* CSDN custom icon - replace Font Awesome placeholder with SVG background */
+/* CSDN custom icon - grayscale by default to match Chirpy sidebar, brand color on hover */
 .sidebar-bottom a[aria-label="csdn"] i.fab.fa-csdn {
   display: inline-block;
   width: 1em;
@@ -20,14 +20,16 @@
   font-size: inherit;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
+  filter: grayscale(100%) opacity(0.62);
+  transition: filter 0.18s ease, opacity 0.18s ease;
 }
 
-/* CSDN icon hover effect */
 .sidebar-bottom a[aria-label="csdn"]:hover i.fab.fa-csdn {
-  opacity: 0.8;
+  filter: none;
+  opacity: 1;
 }
 
-/* Xiaohongshu custom icon - replace Font Awesome placeholder with SVG background */
+/* Xiaohongshu custom icon - grayscale by default to match Chirpy sidebar, brand color on hover */
 .sidebar-bottom a[aria-label="xiaohongshu"] i.fab.fa-xiaohongshu {
   display: inline-block;
   width: 1em;
@@ -37,11 +39,13 @@
   font-size: inherit;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
+  filter: grayscale(100%) opacity(0.62);
+  transition: filter 0.18s ease, opacity 0.18s ease;
 }
 
-/* Xiaohongshu icon hover effect */
 .sidebar-bottom a[aria-label="xiaohongshu"]:hover i.fab.fa-xiaohongshu {
-  opacity: 0.8;
+  filter: none;
+  opacity: 1;
 }
 
 /* --- Copy Protection --- */
@@ -61,25 +65,47 @@
   user-select: text;
 }
 
-/* ===== 蜡笔小新 brand tokens ===== */
+/* ===== Unified brand tokens (derived from Xiaoxin, restrained for readability) ===== */
 :root {
-  --c-xiaoxin-yellow: #F4D03F;  /* 小新短裤 */
-  --c-xiaoxin-red:    #E74C3C;  /* 小新上衣 */
-  --c-xiaoxin-blue:   #3498DB;  /* 背景天空 */
-  --c-xiaoxin-green:  #2ECC71;  /* 辅助强调 */
+  --brand: #b57a12;
+  --brand-line: #eab308;
+  --brand-soft: rgba(234, 179, 8, 0.13);
+  --brand-border: rgba(181, 122, 18, 0.30);
+  --pill-bg: #f1f3f6;
+  --pill-text: #454c54;
 }
 
-/* Sidebar avatar — 小新主题黄圈 + 外发光 */
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode]) {
+    --brand: #ecc94b;
+    --brand-line: #ecc94b;
+    --brand-soft: rgba(236, 201, 75, 0.13);
+    --brand-border: rgba(236, 201, 75, 0.32);
+    --pill-bg: rgba(255, 255, 255, 0.08);
+    --pill-text: #c4c8ce;
+  }
+}
+
+html[data-mode="dark"] {
+  --brand: #ecc94b;
+  --brand-line: #ecc94b;
+  --brand-soft: rgba(236, 201, 75, 0.13);
+  --brand-border: rgba(236, 201, 75, 0.32);
+  --pill-bg: rgba(255, 255, 255, 0.08);
+  --pill-text: #c4c8ce;
+}
+
+/* Sidebar avatar — clean subtle brand ring without loud outer glow */
 #sidebar .avatar > img,
 .avatar > img {
-  border: 3px solid var(--c-xiaoxin-yellow);
+  border: 2px solid var(--brand-border);
   border-radius: 50%;
-  box-shadow: 0 0 12px rgba(244, 208, 63, 0.45);
+  box-shadow: none;
 }
 
-/* Sidebar trending tags — pill hover accent */
+/* Sidebar trending tags — subtle warm-gold hover accent */
 .sidebar #tags .tag:hover,
 #tags .tag:hover {
-  border-color: var(--c-xiaoxin-yellow);
-  color: var(--c-xiaoxin-yellow);
+  border-color: var(--brand-border);
+  color: var(--brand);
 }

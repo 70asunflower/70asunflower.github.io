@@ -66,11 +66,18 @@ script_includes:
           <em>
             {% if authors %}
               {% for author in authors %}
-                {% if site.data.authors[author].url -%}
-                  <a href="{{ site.data.authors[author].url }}">{{ site.data.authors[author].name }}</a>
-                {%- else -%}
-                  {{ site.data.authors[author].name }}
-                {%- endif %}
+                {% assign author_info = site.data.authors[author] %}
+                {% if author_info %}
+                  {% if author_info.url -%}
+                    <a href="{{ author_info.url }}">{{ author_info.name }}</a>
+                  {%- else -%}
+                    {{ author_info.name }}
+                  {%- endif %}
+                {% elsif author == site.social.name and site.social.links[0] %}
+                  <a href="{{ site.social.links[0] }}">{{ author }}</a>
+                {% else %}
+                  {{ author }}
+                {% endif %}
                 {% unless forloop.last %}{{ '</em>, <em>' }}{% endunless %}
               {% endfor %}
             {% else %}
@@ -185,19 +192,19 @@ script_includes:
     if (!el) return;
 
     function isCodeBlock(target) {
-      // Allow copying from code blocks (pre, code, or their descendants)
+      /* Allow copying from code blocks (pre, code, or their descendants) */
       return target.closest('pre') || target.closest('code');
     }
 
-    // Block copy (Ctrl+C), but allow code blocks
+    /* Block copy (Ctrl+C), but allow code blocks */
     el.addEventListener('copy', function(e) {
       var selection = window.getSelection();
-      // If selection is entirely within a code block, allow it
+      /* If selection is entirely within a code block, allow it */
       if (selection.rangeCount > 0) {
         var range = selection.getRangeAt(0);
         var container = range.commonAncestorContainer;
         if (container.nodeType === 3) container = container.parentElement;
-        if (isCodeBlock(container)) return; // allow code copy
+        if (isCodeBlock(container)) return; /* allow code copy */
       }
       e.preventDefault();
       e.clipboardData.setData(
@@ -209,14 +216,14 @@ script_includes:
       );
     });
 
-    // Block cut (Ctrl+X), but allow code blocks
+    /* Block cut (Ctrl+X), but allow code blocks */
     el.addEventListener('cut', function(e) {
       var target = e.target;
       if (isCodeBlock(target)) return;
       e.preventDefault();
     });
 
-    // Block right-click, but allow on code blocks
+    /* Block right-click, but allow on code blocks */
     el.addEventListener('contextmenu', function(e) {
       var target = e.target;
       if (isCodeBlock(target)) return;
@@ -224,7 +231,7 @@ script_includes:
       return false;
     });
 
-    // Block drag (prevents drag-to-other-app)
+    /* Block drag (prevents drag-to-other-app) */
     el.addEventListener('dragstart', function(e) {
       var target = e.target;
       if (isCodeBlock(target)) return;

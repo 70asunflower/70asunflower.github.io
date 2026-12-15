@@ -1,28 +1,34 @@
 - name: 分布式计算
   description: "《The Data Center as a Computer》读书笔记与分布式计算学习专栏"
-  color: "#E74C3C"
+  color: "#c8645a"
   landing: the-data-center-as-a-computer-ai-guide
   series: true
   series_label: "专栏阅读"
 - name: 科研及方法论
   description: "学术写作与方法论：贡献判断、选题选刊、把结果写成论证、实验可信度等研究配套文"
-  color: "#F4D03F"
+  color: "#c99a32"
   landing: research-and-methodology
   series: true
   series_label: "系列阅读"
 - name: Memo
-  description: Technical notes and learning archives
-  color: "#2ECC71"
+  description: "技术备忘与日常学习归档"
+  color: "#5f9e7e"
   landing: memo
 - name: Books
-  description: Reading notes and book reviews
-  color: "#9B59B6"
+  description: "技术书籍阅读笔记与书评"
+  color: "#8c74a8"
   landing: books
 - name: My_products
-  description: Projects I built and shipped
-  color: "#1ABC9C"
+  description: "个人开发与发布的工具作品"
+  color: "#5a9894"
   landing: my-products
 - name: Tutorial
-  description: Step-by-step guides and how-tos
-  color: "#3498DB"
+  description: "从 0 到 1 的分步实战教程与排障指南"
+  color: "#5b89b8"
   landing: tutorial
+- name: 工程实践
+  description: "Agent 工作流、3D 参数化建模与工程化落地记录"
+  color: "#5a9894"
+- name: 数字IC
+  description: "数字集成电路原理、CMOS 逻辑门推导与设计笔记"
+  color: "#8c74a8"

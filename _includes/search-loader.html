@@ -39,7 +39,7 @@
       loadPagefind().then(function (pf) {
         return pf.search(query);
       }).then(function (res) {
-        if (mySeq !== seq) return; // 过期响应丢弃
+        if (mySeq !== seq) return; /* 过期响应丢弃 */
         var results = res.results.slice(0, 15);
         if (!results.length) { render(NO_RESULTS); return; }
         return Promise.all(results.map(function (r) { return r.data(); })).then(function (datas) {
@@ -49,7 +49,7 @@
             return RESULT_TPL
               .replace('{url}', esc(d.url))
               .replace('{title}', esc(title))
-              .replace('{excerpt}', d.excerpt || ''); // excerpt 自带 <mark>
+              .replace('{excerpt}', d.excerpt || ''); /* excerpt 自带 <mark> */
           }).join('');
           render(html);
         });
