@@ -19,6 +19,7 @@
   color: "#8c74a8"
   landing: books
 - name: My_products
+  label: "自建作品"
   description: "个人开发与发布的工具作品"
   color: "#5a9894"
   landing: my-products

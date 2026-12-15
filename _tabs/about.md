@@ -7,53 +7,60 @@ title: About
 
 <!-- Photo -->
 <div class="about-photo-wrapper mb-4">
-  <div class="about-photo" role="img" aria-label="Fu Qilin"></div>
+  <img
+    src="{{ '/assets/img/about-coast.webp' | relative_url }}"
+    alt="付琦麟（Fu Qilin）"
+    class="about-banner-photo"
+    width="1024"
+    height="682"
+    loading="eager"
+  />
 </div>
 
 <!-- About Me -->
 <div class="section" id="about-me">
-  <h3 class="section-title">About Me</h3>
+  <h3 class="section-title">关于我</h3>
   <div class="section-body">
-    <p>Hi, my name is <strong>Fu Qilin</strong>. I am a master's student in Electronic Information, currently based in Shanghai, China. My interests focus on AI inference systems, accelerator architectures, and digital IC design.</p>
-    <p>I enjoy building projects, automating workflows, and sharing what I learn. I believe in learning by doing — every project is a chance to level up.</p>
-    <p><strong><a href="https://github.com/70asunflower" target="_blank" rel="noopener">View my GitHub →</a></strong></p>
+    <p>你好，我是 <strong>付琦麟（Fu Qilin）</strong>，现居上海的电子信息硕士研究生，主要关注 AI 推理系统、加速器架构与数字 IC 设计。</p>
+    <p>平时喜欢写技术长文、拆解底层原理，也做一些顺手的小工具。相信 learning by doing——每个项目都是一次把知识落地的机会。</p>
+    <p><strong><a href="https://github.com/70asunflower" target="_blank" rel="noopener">查看我的 GitHub →</a></strong></p>
   </div>
 </div>
 
 <!-- Education -->
 <div class="section" id="education">
-  <h3 class="section-title">Education</h3>
+  <h3 class="section-title">教育背景</h3>
   <div class="section-body">
 
     <div class="card">
       <div class="experience-item">
-        <div class="institution-logo logo-suat" title="Shenzhen University of Advanced Technology"></div>
+        <div class="institution-logo logo-suat" title="深圳理工大学"></div>
         <div class="experience-content">
-          <p class="exp-title"><strong>Shenzhen University of Advanced Technology</strong></p>
-          <p class="exp-detail">Master of Engineering in Electronic Information</p>
-          <p class="exp-period">2025 - Present</p>
+          <p class="exp-title"><strong>深圳理工大学</strong><span class="exp-badge">联合培养</span></p>
+          <p class="exp-detail">电子信息 · 工程硕士（Master of Engineering）</p>
+          <p class="exp-period">2025 – 至今</p>
         </div>
       </div>
     </div>
 
     <div class="card">
       <div class="experience-item">
-        <div class="institution-logo logo-sustech" title="Southern University of Science and Technology"></div>
+        <div class="institution-logo logo-sustech" title="南方科技大学"></div>
         <div class="experience-content">
-          <p class="exp-title"><strong>Southern University of Science and Technology</strong></p>
-          <p class="exp-detail">Master of Engineering in Electronic Information</p>
-          <p class="exp-period">2025 - Present</p>
+          <p class="exp-title"><strong>南方科技大学</strong><span class="exp-badge">联合培养</span></p>
+          <p class="exp-detail">电子信息 · 工程硕士（Master of Engineering）</p>
+          <p class="exp-period">2025 – 至今</p>
         </div>
       </div>
     </div>
 
     <div class="card">
       <div class="experience-item">
-        <div class="institution-logo logo-ahu" title="Anhui University"></div>
+        <div class="institution-logo logo-ahu" title="安徽大学"></div>
         <div class="experience-content">
-          <p class="exp-title"><strong>Anhui University</strong></p>
-          <p class="exp-detail">Bachelor of Engineering in Electronic Science and Technology</p>
-          <p class="exp-period">2020 - 2024</p>
+          <p class="exp-title"><strong>安徽大学</strong></p>
+          <p class="exp-detail">电子科学与技术 · 工学学士（Bachelor of Engineering）</p>
+          <p class="exp-period">2020 – 2024</p>
         </div>
       </div>
     </div>
@@ -63,14 +70,14 @@ title: About
 
 <!-- Experience -->
 <div class="section" id="experience">
-  <h3 class="section-title">Experience</h3>
+  <h3 class="section-title">实践经历</h3>
   <div class="section-body">
     <div class="card timeline-item">
       <div class="experience-item">
         <div class="experience-content">
-          <p class="exp-title"><strong>Freelance Developer</strong></p>
-          <p class="exp-detail">Full-stack development & automation</p>
-          <p class="exp-period">2024 - Present</p>
+          <p class="exp-title"><strong>独立开发者（Freelance Developer）</strong></p>
+          <p class="exp-detail">全栈开发、AI 工作流与自动化工具</p>
+          <p class="exp-period">2024 – 至今</p>
         </div>
       </div>
     </div>
@@ -79,7 +86,7 @@ title: About
 
 <!-- Projects -->
 <div class="section" id="projects">
-  <h3 class="section-title">Projects</h3>
+  <h3 class="section-title">开源项目</h3>
   <div class="section-body">
     {% for p in site.data.projects %}
       {% assign stats = site.data.projects_stats[p.repo] %}
@@ -108,7 +115,7 @@ title: About
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-mode]) {
+  html:not([data-mode]):not([data-bs-theme]) {
     --about-accent: #e28a67;
     --about-accent-rgb: 226, 138, 103;
     --about-secondary: #a59f94;
@@ -116,33 +123,41 @@ title: About
   }
 }
 
-html[data-mode="dark"] {
+html[data-mode="dark"],
+html[data-bs-theme="dark"] {
   --about-accent: #e28a67;
   --about-accent-rgb: 226, 138, 103;
   --about-secondary: #a59f94;
   --about-logo-bg: rgba(255, 255, 255, 0.92);
 }
 
-/* Photo */
+/* Photo — landscape coastal portrait, distinct from circular sidebar avatar */
 .about-photo-wrapper {
-  text-align: center;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--main-border-color, rgba(var(--about-accent-rgb), 0.22));
 }
 
-.about-photo {
+.about-banner-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  object-fit: cover;
+  object-position: 48% 68%;
+  margin: 0 !important;
+}
+
+.exp-badge {
   display: inline-block;
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  background-image: url("/assets/img/about-photo.png");
-  background-size: cover;
-  background-position: center;
-  border: 3px solid rgba(var(--about-accent-rgb), 0.3);
-  transition: border-color 0.3s;
-  cursor: default;
-}
-
-.about-photo:hover {
-  border-color: var(--about-accent);
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--about-accent);
+  background: rgba(var(--about-accent-rgb), 0.10);
+  vertical-align: middle;
 }
 
 /* Section */

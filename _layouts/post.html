@@ -192,51 +192,24 @@ script_includes:
     if (!el) return;
 
     function isCodeBlock(target) {
-      /* Allow copying from code blocks (pre, code, or their descendants) */
-      return target.closest('pre') || target.closest('code');
+      return target && (target.closest('pre') || target.closest('code'));
     }
 
-    /* Block copy (Ctrl+C), but allow code blocks */
+    /* Allow free selection, right-click and short copies; append attribution when copying >40 chars of prose */
     el.addEventListener('copy', function(e) {
       var selection = window.getSelection();
-      /* If selection is entirely within a code block, allow it */
-      if (selection.rangeCount > 0) {
-        var range = selection.getRangeAt(0);
-        var container = range.commonAncestorContainer;
-        if (container.nodeType === 3) container = container.parentElement;
-        if (isCodeBlock(container)) return; /* allow code copy */
-      }
+      if (!selection || selection.rangeCount === 0) return;
+      var text = selection.toString();
+      if (!text || text.trim().length <= 40) return;
+      var container = selection.getRangeAt(0).commonAncestorContainer;
+      if (container.nodeType === 3) container = container.parentElement;
+      if (isCodeBlock(container)) return;
+      if (!e.clipboardData) return;
       e.preventDefault();
       e.clipboardData.setData(
         'text/plain',
-        '\u5185\u5bb9\u5df2\u4fdd\u62a4\uff0c\u8bf7\u52ff\u590d\u5236\u3002\u5982\u9700\u8f6c\u8f7d\u8bf7\u8054\u7cfb\u4f5c\u8005\u3002' +
-        '\n\n' +
-        'Content protected. Please contact the author for reprint permission.\n' +
-        window.location.href
+        text + '\n\n\u2014\u2014 \u6458\u81ea Fu Qilin \u4e2a\u4eba\u535a\u5ba2\uff1a' + window.location.href
       );
-    });
-
-    /* Block cut (Ctrl+X), but allow code blocks */
-    el.addEventListener('cut', function(e) {
-      var target = e.target;
-      if (isCodeBlock(target)) return;
-      e.preventDefault();
-    });
-
-    /* Block right-click, but allow on code blocks */
-    el.addEventListener('contextmenu', function(e) {
-      var target = e.target;
-      if (isCodeBlock(target)) return;
-      e.preventDefault();
-      return false;
-    });
-
-    /* Block drag (prevents drag-to-other-app) */
-    el.addEventListener('dragstart', function(e) {
-      var target = e.target;
-      if (isCodeBlock(target)) return;
-      e.preventDefault();
-      return false;
     });
   })();
 </script>

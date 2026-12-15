@@ -78,7 +78,7 @@ layout: default
         <div class="cat-guide-main">
           <div class="cat-guide-head">
             <span class="cat-guide-dot"></span>
-            <span class="cat-guide-name">{{ c.name }}</span>
+            <span class="cat-guide-name">{{ c.label | default: c.name }}</span>
             <span class="cat-guide-count">{{ ccount }} 篇</span>
           </div>
           <p class="cat-guide-desc">{{ c.description }}</p>
@@ -142,7 +142,11 @@ layout: default
                   {% if post.categories.size > 0 %}
                     <span class="post-cats">
                       {% for category in post.categories %}
-                        <span class="cat-pill"><i class="cat-pill-dot" aria-hidden="true"></i>{{ category }}</span>
+                        {% assign cat_label = category %}
+                        {% for c in site.data.categories %}
+                          {% if c.name == category and c.label %}{% assign cat_label = c.label %}{% endif %}
+                        {% endfor %}
+                        <span class="cat-pill"><i class="cat-pill-dot" aria-hidden="true"></i>{{ cat_label }}</span>
                       {% endfor %}
                     </span>
                   {% endif %}
@@ -296,7 +300,7 @@ layout: default
 .featured-count {
   display: inline-block; margin-top: .45rem; font-size: .72rem;
   padding: .14rem .55rem; border-radius: 999px;
-  background: var(--pill-bg, #f1f3f6); color: var(--text-muted-color);
+  background: var(--pill-bg, #f1f3f6); color: var(--pill-text, #454c54);
 }
 .featured-arrow {
   margin-left: auto; flex: 0 0 auto; color: var(--text-muted-color);

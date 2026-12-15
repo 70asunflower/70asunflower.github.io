@@ -10,6 +10,22 @@
 
 /* append your custom style below */
 
+/* Keep all 6 sidebar bottom icons cleanly aligned on a single row */
+#sidebar .sidebar-bottom {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  flex-wrap: nowrap !important;
+}
+
+#sidebar .sidebar-bottom > a:not(:last-child) {
+  margin-right: 0.48rem;
+}
+
+#sidebar .sidebar-bottom .icon-border {
+  margin-left: 0.45rem;
+  margin-right: 0.45rem;
+}
+
 /* CSDN custom icon - grayscale by default to match Chirpy sidebar, brand color on hover */
 .sidebar-bottom a[aria-label="csdn"] i.fab.fa-csdn {
   display: inline-block;
@@ -48,17 +64,8 @@
   opacity: 1;
 }
 
-/* --- Copy Protection --- */
+/* --- Reader-friendly selection (attribution appended via JS on long prose copy) --- */
 .no-copy-protect {
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
-  user-select: none;
-}
-
-/* Allow selection on code blocks (for reference lookup) */
-.no-copy-protect pre,
-.no-copy-protect code {
   -webkit-user-select: text;
   -moz-user-select: text;
   -ms-user-select: text;
@@ -76,7 +83,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-mode]) {
+  html:not([data-mode]):not([data-bs-theme]) {
     --brand: #ecc94b;
     --brand-line: #ecc94b;
     --brand-soft: rgba(236, 201, 75, 0.13);
@@ -86,7 +93,8 @@
   }
 }
 
-html[data-mode="dark"] {
+html[data-mode="dark"],
+html[data-bs-theme="dark"] {
   --brand: #ecc94b;
   --brand-line: #ecc94b;
   --brand-soft: rgba(236, 201, 75, 0.13);
