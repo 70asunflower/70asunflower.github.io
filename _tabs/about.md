@@ -140,9 +140,8 @@ html[data-bs-theme="dark"] {
 
 .about-banner-photo {
   display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 360px;
+  width: 100% !important;
+  height: clamp(220px, 38vw, 380px);
   object-fit: cover;
   object-position: 48% 68%;
   margin: 0 !important;
