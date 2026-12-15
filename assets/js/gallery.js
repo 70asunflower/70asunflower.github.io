@@ -100,9 +100,13 @@ if (dataEl) {
   }
 
   if (cityListEl) {
-    cityListEl.addEventListener('mouseleave', () => {
+    const onCityListExit = () => {
       cityRows.forEach((row) => row.classList.remove('is-focused'));
       globeView.scheduleResume(1800);
+    };
+    cityListEl.addEventListener('mouseleave', onCityListExit);
+    cityListEl.addEventListener('focusout', (e) => {
+      if (!cityListEl.contains(e.relatedTarget)) onCityListExit();
     });
   }
 
@@ -475,12 +479,11 @@ if (dataEl) {
       if (
         currentView === 'landing' &&
         !e.metaKey && !e.ctrlKey && !e.altKey &&
-        e.key.length === 1 || e.key === 'Enter' || e.key === ' '
+        (e.key.length === 1 || e.key === 'Enter' || e.key === ' ') &&
+        e.target === document.body
       ) {
-        if (currentView === 'landing' && e.target === document.body) {
-          e.preventDefault();
-          switchView('index', null, true);
-        }
+        e.preventDefault();
+        switchView('index', null, true);
       }
       return;
     }

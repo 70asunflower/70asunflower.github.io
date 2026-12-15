@@ -341,7 +341,16 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       const rad = ph / 2;
 
       ctx.beginPath();
-      ctx.roundRect(lx, ly, pw, ph, rad);
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(lx, ly, pw, ph, rad);
+      } else {
+        ctx.moveTo(lx + rad, ly);
+        ctx.arcTo(lx + pw, ly, lx + pw, ly + ph, rad);
+        ctx.arcTo(lx + pw, ly + ph, lx, ly + ph, rad);
+        ctx.arcTo(lx, ly + ph, lx, ly, rad);
+        ctx.arcTo(lx, ly, lx + pw, ly, rad);
+        ctx.closePath();
+      }
       ctx.fillStyle = 'rgba(9, 13, 22, 0.84)';
       ctx.fill();
       ctx.strokeStyle = isHighlight ? 'rgba(236, 201, 75, 0.58)' : 'rgba(255, 255, 255, 0.2)';

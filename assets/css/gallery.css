@@ -396,24 +396,6 @@ body:not([data-view="landing"]) .g-nav,
   pointer-events: auto;
 }
 
-.g-globe-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  flex-shrink: 0;
-  cursor: grab;
-  touch-action: pan-y;
-}
-
-.g-globe-canvas[hidden],
-.g-globe-fallback[hidden] {
-  display: none !important;
-}
-
-.g-globe-canvas:active {
-  cursor: grabbing;
-}
-
 .g-globe-fallback {
   position: absolute;
   inset: 11%;
@@ -421,30 +403,8 @@ body:not([data-view="landing"]) .g-nav,
   height: 78%;
 }
 
-.g-globe-readout {
-  margin-top: 10px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.g-globe-coords {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-  min-height: 20px;
-}
-
-.g-globe-hint {
-  font-size: 12px;
-  color: var(--ink-dim);
-}
-
-.g-cities-col {
-  display: flex;
-  flex-direction: column;
+.g-globe-fallback[hidden] {
+  display: none !important;
 }
 
 .g-cities-head {
@@ -1268,23 +1228,12 @@ body:not([data-view="landing"]) .g-nav,
   z-index: 1;
 }
 
-.tk-map-host.is-loading::after,
-.g-globe-map.is-loading::after {
+.tk-map-host.is-loading::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 50%, rgba(214, 178, 94, 0.08), transparent 62%);
   pointer-events: none;
-}
-
-.tk-map-err {
-  margin: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  color: var(--ink-muted);
 }
 
 .tk-map-controls {
@@ -1444,7 +1393,7 @@ body:not([data-view="landing"]) .g-nav,
   filter: invert(1) opacity(0.85);
 }
 
-/* High-Res 3D Globe Stage & City Beacons */
+/* Full-Viewport 3D Globe Canvas */
 .g-globe-map {
   position: relative;
   width: 100%;
@@ -1461,75 +1410,6 @@ body:not([data-view="landing"]) .g-nav,
 
 #globe-fallback[hidden] {
   display: none !important;
-}
-
-.g-globe-map .maplibregl-canvas {
-  outline: none;
-}
-
-.globe-pin {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  pointer-events: none;
-}
-
-.globe-pin-ring {
-  position: absolute;
-  left: -5px;
-  top: 50%;
-  width: 20px;
-  height: 20px;
-  margin-top: -10px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(236, 201, 75, 0.65);
-  opacity: 0;
-  transform: scale(0.6);
-  pointer-events: none;
-}
-
-.globe-pin.is-active .globe-pin-ring {
-  animation: globePulse 2.2s ease-out infinite;
-}
-
-.globe-pin-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px rgba(9, 9, 11, 0.9), 0 0 12px rgba(236, 201, 75, 0.65);
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-
-.globe-pin.is-active .globe-pin-dot,
-.globe-pin:hover .globe-pin-dot {
-  background: #fff3c4;
-  transform: scale(1.25);
-}
-
-.globe-pin-label {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  color: #f8f6f0;
-  background: rgba(9, 9, 11, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(8px);
-  white-space: nowrap;
-  transition: border-color 0.2s ease, color 0.2s ease;
-}
-
-.globe-pin.is-active .globe-pin-label,
-.globe-pin:hover .globe-pin-label {
-  border-color: rgba(236, 201, 75, 0.65);
-  color: var(--accent);
-}
-
-@keyframes globePulse {
-  0% { opacity: 0.9; transform: scale(0.65); }
-  100% { opacity: 0; transform: scale(2.1); }
 }
 
 .tk-info {
