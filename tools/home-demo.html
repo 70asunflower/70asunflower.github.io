@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>付琦麟 Fu Qilin · 个人主页预览</title>
+<style>
+@font-face{font-family:Book;src:url(../assets/fonts/cormorant-garamond-400-italic.woff2);font-style:italic}
+@font-face{font-family:Plex;src:url(../assets/fonts/ibm-plex-mono-400.woff2)}
+:root{--paper:#fcfbf7;--ink:#22231f;--muted:#64645e;--soft:#75756d;--line:#e5e3da;--gold:#ffca38;--hover:#906400;--nav:rgba(252,251,247,.94);color-scheme:light}
+:root.dark{--paper:#191a19;--ink:#f8f6ed;--muted:#c5c3bc;--soft:#adaba3;--line:#3b3c39;--hover:#ffda72;--nav:#191a19ef;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:94px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,figure{margin:0}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font:inherit;background:none;border:0;padding:0;color:inherit}
+:focus-visible{outline:3px solid #c68c13;outline-offset:5px}
+svg{display:block}
+.symbols{position:absolute;width:0;height:0;overflow:hidden}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(1100px,86%);margin:auto}
+header{position:sticky;top:0;z-index:5;background:var(--nav);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar,.brand,nav,.actions,.buttons,.btn,.meta,.heading,.more,.title,figcaption,footer,.social{display:flex;align-items:center}
+.bar{height:78px;justify-content:space-between}
+.brand{gap:11px;font-size:23px;letter-spacing:-1px;font-weight:700}
+.flower{width:38px;height:38px;transition:transform .45s}
+.brand:hover .flower{transform:rotate(30deg)}
+nav{gap:42px;font-size:15px;font-weight:500}
+nav a{position:relative;padding:9px 1px;color:var(--muted)}
+nav a.active,nav a:hover{color:var(--ink)}
+nav a.active:after{content:"";position:absolute;bottom:3px;left:0;width:100%;height:3px;border-radius:4px;background:var(--gold)}
+.actions{gap:14px}
+.actions>*{display:grid;place-items:center;width:32px;height:40px}
+.actions .i{width:22px;height:22px}
+.actions .menu,.sun,.dark .moon{display:none}
+.dark .sun{display:block}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;padding:68px 0 72px;gap:5%;position:relative}
+.meta,.kicker,.date{font:12px/1.5 Plex,monospace;letter-spacing:.07em}
+.meta{gap:10px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#62a674;box-shadow:0 0 0 4px #69b47c1c;margin:0 3px}
+.meta time{padding-left:11px;border-left:1px solid var(--line)}
+h1{display:flex;align-items:baseline;font-size:clamp(48px,5.1vw,70px);line-height:1.22;letter-spacing:-.045em;gap:.36em;margin:21px 0 28px}
+.signature{position:relative;font:italic 1.02em/1 Book,Georgia,serif;letter-spacing:-.045em;white-space:nowrap}
+.underline{position:absolute;width:102%;height:23%;bottom:-16%;left:0;color:var(--gold);z-index:-1}
+.lead{font-size:clamp(17px,1.42vw,20px);font-weight:600;margin-bottom:6px}
+.bio{color:var(--muted);max-width:28em;font-size:16px;line-height:1.95;text-wrap:balance}
+.buttons{gap:14px;margin-top:28px}
+.btn{gap:10px;border:1px solid var(--line);border-radius:30px;height:46px;padding:0 22px;font-weight:600;font-size:14px;transition:transform .2s,border-color .2s}
+.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn:hover{transform:translateY(-2px);border-color:var(--ink)}
+.photo{width:84%;max-width:376px;justify-self:center;position:relative;transform:rotate(4deg);padding:12px 12px 0;background:#fffefb;color:#393832;box-shadow:0 12px 26px #4a3e2818,0 2px 6px #4a3e2815;border:1px solid #e8e6dc;transition:transform .4s}
+.photo:hover{transform:rotate(1deg)}
+.photo img{width:100%;aspect-ratio:1.32;display:block;object-fit:cover;object-position:50% 85%}
+.photo:before{content:"";position:absolute;left:31%;top:-14px;width:38%;height:35px;transform:rotate(-10deg);background:repeating-linear-gradient(90deg,#bd995511 0 1px,transparent 1px 4px),#ecd8aabb;clip-path:polygon(0 0,100% 0,98% 18%,100% 33%,98% 50%,100% 70%,98% 87%,99% 100%,0 100%,2% 84%,0 73%,2% 55%,0 42%,2% 29%,0 15%)}
+figcaption{height:46px;justify-content:center;gap:8px;font:15px KaiTi,STKaiti,serif;letter-spacing:.09em}
+figcaption .i{width:16px}
+.rays,.doodle{position:absolute;pointer-events:none}
+.rays{width:16%;right:-14%;top:3%;color:#efb314}
+.doodle{width:36%;left:-42%;bottom:6%;color:var(--ink);transform:rotate(-6deg)}
+.block{border-top:1px solid var(--line);padding:38px 0 46px}
+.heading,footer,.title{justify-content:space-between}
+.heading{margin-bottom:23px}
+h2{display:flex;align-items:baseline;gap:16px;font-size:26px;letter-spacing:-.035em;line-height:1.35}
+.kicker{font-weight:400;color:var(--soft);letter-spacing:.12em}
+.more{font-size:14px;gap:6px;color:var(--muted)}
+.more .i,.title .i{width:17px;height:17px}
+.more:hover,.actions>*:hover,.social a:hover,.entry:hover,.series a:hover{color:var(--hover)}
+.projects{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.art{border-radius:16px;display:grid;place-items:center;aspect-ratio:1.85;overflow:hidden;position:relative;color:#20211e}
+.art:before{position:absolute;inset:0;content:"";background:radial-gradient(#41300922 .8px,transparent 1px) center/9px 9px;mask-image:linear-gradient(120deg,#000,transparent 55%,#000)}
+.art svg{height:100%;width:100%;position:absolute;transition:transform .4s cubic-bezier(.2,.7,.2,1);stroke:currentColor;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.project:hover .art svg{transform:scale(1.07) rotate(-3deg)}
+.chat{background:#ffe391}.books{background:#cddafa}.chip{background:#bde5d3}
+.title{margin:15px 2px 4px;font-size:21px;letter-spacing:-.03em}
+.title .i{width:20px;height:20px;transition:transform .2s}
+.project:hover .title .i{transform:translate(3px,-3px)}
+.project p,.series p{font-size:14px;color:var(--muted);margin:0 2px}
+.reading{display:grid;grid-template-columns:1.85fr 1fr;gap:7%}
+.entry{display:grid;grid-template-columns:64px auto 18px;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:15px 0;font-weight:500}
+.entry:last-child{border:0}
+.entry .i{width:16px}
+.date{color:var(--soft)}
+.series a{display:block;padding:14px 0}
+.series a+a{border-top:1px solid var(--line)}
+.series strong{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.series small{font:12px Plex,monospace;white-space:nowrap;color:var(--muted)}
+.gallery{background:#16383c;color:#fffef4;border-radius:20px;padding:48px;display:flex;align-items:center;position:relative;overflow:hidden;isolation:isolate}
+.gallery .kicker{color:#c0dad9}
+.gallery h2{font-size:34px;margin:8px 0}
+.gallery p{font-size:15px;color:#d6e6df}
+.gallery .more{margin-top:28px;color:#ffdb77}
+.gallery .map{position:absolute;right:0;top:0;height:100%;width:56%;z-index:-1;transition:transform .4s}
+.gallery:hover .map{transform:scale(1.045)}
+footer{padding:40px 0;color:var(--muted);font-size:13px}
+.social{gap:22px}
+.mascot{width:36px;height:36px;border-radius:50%;margin-right:12px;vertical-align:middle}
+@media(max-width:1000px){
+ .wrap{width:90%}.hero{gap:3%;padding:54px 0}.doodle{display:none}.photo{width:88%}
+ .bio{font-size:15px}.projects{gap:16px}.title{font-size:18px}.reading{gap:4%;grid-template-columns:1.5fr 1fr}
+ nav{gap:26px}.kicker{font-size:11px}h2{font-size:23px;gap:12px}
+}
+@media(max-width:760px){
+ .bar{height:62px}.brand{font-size:20px;gap:7px}.flower{width:32px;height:32px}
+ .actions{gap:8px}.actions .menu{display:grid}
+ nav{display:none;position:absolute;top:100%;left:0;right:0;padding:8px 5% 12px;justify-content:space-between;gap:0;background:var(--paper);border-bottom:1px solid var(--line)}
+ nav.open{display:flex}
+ .hero{display:block;padding:36px 0 30px}
+ h1{font-size:clamp(39px,8vw,52px);gap:.32em;margin:15px 0 19px}
+ .lead{font-size:16px}.bio{max-width:95%;line-height:1.8}
+ .buttons{margin-top:20px}.btn{padding:0 18px;height:42px}
+ .photo{display:block;margin:36px auto 6px;width:min(75%,320px);padding:8px 8px 0;transform:rotate(3deg)}
+ .photo img{aspect-ratio:1.8;object-position:50% 86%}
+ .photo:before{height:24px;top:-10px}figcaption{height:32px;font-size:13px}
+ .block{padding:28px 0}.heading{margin-bottom:16px}
+ .projects,.reading{grid-template-columns:1fr;gap:26px}
+ .art{aspect-ratio:2.15}.title{margin:10px 0 2px;font-size:20px}.more{font-size:13px}
+ h2{font-size:22px;gap:10px}.kicker{font-size:10px}
+ .entry{font-size:15px;grid-template-columns:48px auto 16px;gap:8px;padding:13px 0}
+ .gallery{padding:26px 24px 185px}.gallery h2{font-size:27px}.gallery .map{width:100%;height:190px;top:auto;bottom:0}
+ .gallery .map text{font-size:21px}.gallery .more{margin-top:14px}footer{flex-wrap:wrap;gap:18px;padding:28px 0}
+}
+@media(max-width:430px){
+ .wrap{width:89%}.meta{font-size:11px}.hero{padding-top:30px}
+ .lead{font-size:15px}.bio{font-size:14px;max-width:100%}
+ .gallery p{font-size:13px}.social{gap:14px}
+}
+@media(max-width:365px){.heading .kicker{display:none}.actions{gap:3px}h1{font-size:36px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body id="home">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.78-.24.78-.54v-2.14c-3.2.7-3.87-1.35-3.87-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.74-1.54-2.55-.3-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.11-.29-.51-1.46.12-3.04 0 0 .97-.31 3.17 1.18A11 11 0 0 1 12 6.27c.98 0 1.95.13 2.87.39 2.19-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.42.36.78 1.06.78 2.14v3.14c0 .3.21.65.79.54A11.5 11.5 0 0 0 12 .7Z"/></symbol>
+ <symbol id="star" viewBox="0 0 24 24"><path d="M12 1Q12 12 23 12Q12 12 12 23Q12 12 1 12Q12 12 12 1Z"/></symbol>
+</svg>
+<header>
+ <div class="bar wrap">
+  <a class="brand" href="#home">
+   <svg class="flower" viewBox="0 0 48 48" aria-hidden="true">
+    <g fill="#ffca38" stroke="#25251d" stroke-width="1.65">
+     <path id="petals" d="M19.8 10Q19 1.5 24 1.5T28.2 10Q31 1.8 35.25 4.5T34.6 14Q42 8 44 13T38 20Q47 19 46.5 24T38 28Q47 32 43 36T34 34Q39 42 35 44T28 38Q29 47 24 46.5T20 38Q17 46 13 44T14 34Q6 39 4.5 35T10 28Q1 29 1.5 24T10 20Q1 17 4.6 13T14 14Q8 6 13 4.5T19.8 10Z"/>
+     <circle cx="24" cy="24" r="12" fill="#ffdf72"/>
+    </g>
+    <path stroke="#28241c" stroke-width="2.4" stroke-linecap="round" d="M20 20v2m8-2v2"/>
+    <path fill="none" stroke="#28241c" stroke-width="1.8" stroke-linecap="round" d="M18.5 26q5.5 8 11 0"/>
+   </svg> Fu Qilin
+  </a>
+  <nav id="nav" aria-label="主导航">
+   <a href="#home" class="active">首页</a><a href="#projects">项目</a><a href="#writing">文章</a><a href="#photography">摄影</a><a href="https://70asunflower.github.io/about/">关于我</a>
+  </nav>
+  <div class="actions">
+   <a href="https://github.com/70asunflower" aria-label="GitHub"><svg class="i"><use href="#git"/></svg></a>
+   <button id="theme" aria-label="切换深色模式" aria-pressed="false">
+    <svg class="i moon" viewBox="0 0 24 24"><path d="M21 13.3A8 8 0 0 1 10.7 3 9.1 9.1 0 1 0 21 13.3Z"/></svg>
+    <svg class="i sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+   </button>
+   <button class="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="nav"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <section class="hero">
+  <div>
+   <div class="meta"><span class="dot"></span>SHANGHAI, CN <time id="clock"></time></div>
+   <h1>付琦麟 <span class="signature">Fu Qilin<svg class="underline" viewBox="0 0 218 17" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M1 12Q66 -5 206 4Q226 9 208 10Q110 5 6 17Q0 18 1 12Z"/></svg></span></h1>
+   <p class="lead">电子信息硕士研究生，也是一名独立开发者。</p>
+   <p class="bio">我关注 AI、计算机体系结构与天基算力。平时喜欢写代码、读技术书，偶尔带着相机去看海。</p>
+   <div class="buttons">
+    <a class="btn primary" href="#projects">看看我的项目 <svg class="i" style="transform:rotate(45deg)"><use href="#arrow"/></svg></a>
+    <a class="btn" href="mailto:1982043113@qq.com"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg>联系我</a>
+   </div>
+  </div>
+  <a class="photo" href="#photography">
+   <svg class="doodle" aria-hidden="true" viewBox="0 0 160 90" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+    <path stroke-dasharray="5 6" d="M3 36C43 77 103 64 85 35S40 61 95 59Q128 58 150 13"/>
+    <path d="m134 20 18-10 1 21"/>
+   </svg>
+   <svg class="rays" aria-hidden="true" viewBox="0 0 60 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M8 24 16 3m5 31 25-19M29 47l25-3"/></svg>
+   <figure><img src="../assets/img/about-coast.webp" alt="付琦麟站在海边山脊上" width="1024">
+    <figcaption><svg class="i" viewBox="0 0 24 24"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></svg>深圳 · 东西涌</figcaption>
+   </figure>
+  </a>
+ </section>
+ <section class="block" id="projects">
+  <div class="heading"><h2>精选项目 <span class="kicker">PROJECTS</span></h2><a class="more" href="https://github.com/70asunflower?tab=repositories">全部项目 <svg class="i"><use href="#out"/></svg></a></div>
+  <div class="projects">
+   <a class="project" href="https://github.com/70asunflower/ChatShot">
+    <div class="art chat">
+     <svg viewBox="0 0 340 185" aria-hidden="true">
+      <g transform="rotate(-9 170 93)">
+       <path fill="#252622" d="M128 57h88q19 0 19 19v36q0 19-19 19h-60l-28 17v-17q-19 0-19-19V76q0-19 19-19Z"/>
+       <path fill="#fffdf4" d="M122 50h88q19 0 19 19v36q0 19-19 19h-60l-28 17v-17q-19 0-19-19V69q0-19 19-19Z"/>
+       <path fill="#ffc83e" d="M143 71h8l5-7h20l5 7h9q5 0 5 6v25q0 6-6 6h-46q-6 0-6-6V77q0-6 6-6Z"/>
+       <circle fill="#fff" cx="166" cy="89" r="12.5"/><circle fill="#232521" cx="166" cy="89" r="6"/>
+       <path d="M184 78h4"/>
+      </g>
+      <path d="M92 67V50h17m117-19h17v17m6 64v17h-17m-119 18H96v-17"/>
+      <use href="#star" x="244" y="53" width="26" height="26" fill="#fff"/>
+      <use href="#star" x="73" y="92" width="19" height="19" fill="#fff"/>
+     </svg>
+    </div>
+    <h3 class="title">ChatShot <svg class="i"><use href="#out"/></svg></h3>
+    <p>选中 AI 对话里的精彩片段，拼成一张长图。</p>
+   </a>
+   <a class="project" href="https://github.com/70asunflower/ai-learning-journey">
+    <div class="art books">
+     <svg viewBox="0 0 340 185" aria-hidden="true">
+      <g id="book">
+       <path fill="#20211e" d="m105 105 71-29 66 25v21l-66 29-69-26q-11-5-2-20Z"/>
+       <path fill="#fffef6" d="m174 128 66-28q-4 10 0 17l-66 29Z"/>
+       <path fill="#87a3e2" d="m105 102 66-28 69 26-66 29Z"/>
+       <path fill="#88aaff" d="m105 102 69 27q-6 8 0 19l-69-26q-10-9 0-20Z"/>
+       <path stroke-width="1.5" d="m188 131 46-20m-17 11 17-7M115 107q-4 6 0 16m5-14q-4 6 0 16"/>
+      </g>
+      <g transform="translate(-8 -25)"><use href="#book"/></g>
+      <g transform="translate(2 -50)"><use href="#book"/></g>
+      <path fill="#a3bdff" d="m107 52 66-28 69 26-66 29Z"/>
+      <path fill="#ffcc48" d="m192 115 16-7v23l-8-3-8 10Z"/>
+      <g transform="matrix(.94 .36 -.84 .39 139 50)" stroke-width="6"><path d="m0 0 12-35L24 0M5-13h14m11-22h16m-8 0V0m-8 0h16"/></g>
+      <use href="#star" x="80" y="36" width="26" height="26" fill="#fff"/>
+      <use href="#star" x="245" y="116" width="19" height="19" fill="#fff"/>
+      <path d="m251 62 11-9m-9 19 15-1"/>
+     </svg>
+    </div>
+    <h3 class="title">AI Learning Journey <svg class="i"><use href="#out"/></svg></h3>
+    <p>从微调、量化到推理部署，我的 AI 学习笔记。</p>
+   </a>
+   <a class="project" href="https://github.com/70asunflower/ic-chip-design-learning">
+    <div class="art chip">
+     <svg viewBox="0 0 340 185" aria-hidden="true">
+      <g stroke-width="2" stroke="#3d806d">
+       <g id="traces">
+        <path d="m135 62-29-16H73m39 31-46-23m38 39H54L41 80m84 26-35 18H64m90-74-30-16V21"/>
+        <g fill="#fff"><circle cx="70" cy="46" r="3.5"/><circle cx="63" cy="52" r="3.5"/><circle cx="39" cy="78" r="3.5"/><circle cx="60" cy="124" r="3.5"/><circle cx="124" cy="18" r="3.5"/></g>
+       </g>
+       <use href="#traces" transform="rotate(180 170 93)"/>
+      </g>
+      <path fill="#293832" d="m95 82 75-42 75 42v22l-75 42-75-42Z"/>
+      <g id="pins" fill="#ffdb77" stroke-width="2">
+       <path id="pin" d="m100 92 8 4v10l-12 7v6l-8-4v-7l12-7Z"/>
+       <use href="#pin" x="13" y="7.4"/><use href="#pin" x="26" y="14.8"/><use href="#pin" x="39" y="22.2"/><use href="#pin" x="52" y="29.6"/>
+      </g>
+      <use href="#pins" transform="translate(340) scale(-1 1)"/>
+      <g fill="#ffdb77" stroke-width="2"><path id="backpins" d="m100 80-10-6 7-4 10 6 6-4-10-6 7-4 10 6 6-4-10-6 7-4 10 6 6-4-10-6 7-4 10 6 6-4-10-6 7-4 10 6v36Z"/><use href="#backpins" transform="translate(340) scale(-1 1)"/></g>
+      <path fill="#75c5a4" d="m95 82 75-42 75 42-75 42Z"/>
+      <path fill="#fffdf3" d="m121 82 49-27 49 27-49 27Z"/>
+      <path fill="#f9cc5d" d="m139 82 31-17 31 17-31 17Z"/>
+      <path stroke-width="1.8" d="m154 74 32 17m0-17-32 17"/>
+      <use href="#star" x="242" y="29" width="22" height="22" fill="#fff"/>
+      <use href="#star" x="84" y="134" width="16" height="16" fill="#fff"/>
+     </svg>
+    </div>
+    <h3 class="title">IC Chip Design Learning <svg class="i"><use href="#out"/></svg></h3>
+    <p>从 RTL 到流片，整理数字芯片设计的学习路线。</p>
+   </a>
+  </div>
+ </section>
+ <section id="writing" class="block reading">
+  <div>
+   <div class="heading"><h2>最近文章 <span class="kicker">WRITING</span></h2><a class="more" href="https://70asunflower.github.io/archives/">所有文章 <svg class="i"><use href="#arrow"/></svg></a></div>
+   <a class="entry" href="https://70asunflower.github.io/posts/perplexity-llm-metric-guide/"><time class="date" datetime="2026-12-07">12.07</time>大模型的「困惑度」到底在衡量什么？<svg class="i"><use href="#arrow"/></svg></a>
+   <a class="entry" href="https://70asunflower.github.io/posts/kopia-backup-tutorial-windows/"><time class="date" datetime="2026-11-03">11.03</time>Kopia 备份新手图文教程（Windows）<svg class="i"><use href="#arrow"/></svg></a>
+   <a class="entry" href="https://70asunflower.github.io/posts/one-repo-five-agents/"><time class="date" datetime="2026-11-01">11.01</time>不再给每个 Agent 复制一份技能<svg class="i"><use href="#arrow"/></svg></a>
+   <a class="entry" href="https://70asunflower.github.io/posts/transistors-to-logic-gates-cmos-guide/"><time class="date" datetime="2026-10-15">10.15</time>从晶体管到逻辑门，理解 CMOS 设计<svg class="i"><use href="#arrow"/></svg></a>
+   <a class="entry" href="https://70asunflower.github.io/posts/cad-as-code-3d-parametric-modeling-web-review/"><time class="date" datetime="2026-09-14">09.14</time>用 AI 做 3D 参数化建模与交互审查<svg class="i"><use href="#arrow"/></svg></a>
+  </div>
+  <div class="series">
+   <div class="heading"><h2>专栏 <span class="kicker">SERIES</span></h2></div>
+   <a href="https://70asunflower.github.io/posts/the-data-center-as-a-computer-ai-guide/">
+    <strong>数据中心架构 <small>35 篇 ↗</small></strong>
+    <p>用 AI 辅助读《The Data Center as a Computer》，从网络拓扑读到加速器。</p>
+   </a>
+   <a href="https://70asunflower.github.io/posts/research-and-methodology/">
+    <strong>科研与方法论 <small>8 篇 ↗</small></strong>
+    <p>如何判断选题有没有新意，设计可信的实验，把结果写成有说服力的论证。</p>
+   </a>
+  </div>
+ </section>
+ <a id="photography" class="gallery" href="https://70asunflower.github.io/gallery/">
+  <div>
+   <span class="kicker">PHOTOGRAPHY &nbsp; / &nbsp; 2026.12.12</span>
+   <h2>东西涌海岸线</h2>
+   <p>在深圳，沿着山海之间的小路走了 6.08 公里。</p>
+   <span class="more">进入摄影地图 <svg class="i"><use href="#arrow"/></svg></span>
+  </div>
+  <svg class="map" viewBox="0 0 570 260" aria-hidden="true">
+   <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#e9fffd" fill="none" opacity=".14"/></pattern>
+   <linearGradient id="fade"><stop stop-color="#16383c"/><stop offset=".25" stop-color="#16383c" stop-opacity="0"/></linearGradient></defs>
+   <rect width="100%" height="100%" fill="url(#grid)"/><rect width="100%" height="100%" fill="url(#fade)"/>
+   <!-- Projected from assets/data/tracks/dongxichong.json -->
+   <polyline points="470,39 473,41 477,45 480,48 482,51 486,54 489,57 490,58 487,55 484,53 481,56 477,57 479,62 481,65 478,68 475,71 472,74 471,77 472,80 469,83 468,86 468,89 469,94 470,96 468,97 465,100 464,102 462,102 461,104 461,105 461,106 459,105 455,104 452,103 451,100 447,102 445,105 443,105 441,106 437,110 434,111 432,111 430,110 428,109 426,109 423,106 420,106 417,104 413,105 411,107 409,110 405,111 402,113 399,113 395,111 392,112 388,115 387,118 387,119 377,121 374,122 372,124 369,128 367,127 366,130 362,133 361,136 354,139 350,140 347,140 343,139 341,138 337,137 333,137 329,137 324,136 320,136 317,137 313,139 314,140 312,141 309,140 309,144 308,145 305,147 303,151 301,151 299,156 296,159 294,162 293,163 290,164 286,165 284,164 280,163 275,162 271,162 268,161 267,160 264,161 261,160 258,158 253,156 250,156 246,156 242,158 238,156 235,157 234,161 236,164 237,167 236,171 233,175 231,177 229,180 229,182 229,184 231,185 233,188 235,192 237,194 240,196 242,201 241,204 242,207 242,210 243,215 241,216 238,215 235,212 232,211 229,208 225,207 223,208 219,207 215,207 211,207 207,207 203,206 199,206 195,206 193,205 190,202 186,201 183,199 180,196 178,191 176,188 174,186 171,181 169,179 168,175 167,170 166,166 164,163 162,160 158,158 154,156 150,156 145,156 142,155 141,152 137,149 134,149 132,145 130,142 126,139 124,137 121,134 118,130 115,127 113,125 111,121 110,122 109,120 109,118 106,116 106,120 103,117 100,113 100,112" stroke="#ffdb77" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+   <g fill="#ffdb77" stroke="#16383c" stroke-width="2"><circle cx="470" cy="39" r="7"/><circle cx="100" cy="112" r="7"/></g>
+   <g fill="white" font-size="15"><text text-anchor="end" x="458" y="35">东涌</text><text x="70" y="94">西涌四号门</text></g>
+  </svg>
+ </a>
+</main>
+<footer class="wrap">
+ <span><img class="mascot" src="../assets/img/xiaoxin-gaze.webp" width="36" height="36" alt="小新">© 2026 Fu Qilin</span>
+ <div class="social"><a href="https://github.com/70asunflower">GitHub</a><a href="https://blog.csdn.net/Qnesp">CSDN</a><a href="https://www.xiaohongshu.com/user/profile/6156e8f5000000000202354c">小红书</a><a href="#home">回到顶部 ↑</a></div>
+</footer>
+<script>
+const clock = document.querySelector('#clock');
+const shanghai = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function tick(){ clock.textContent = shanghai.format(new Date()); }
+tick();
+setInterval(tick,1000);
+
+const theme = document.querySelector('#theme');
+theme.onclick = () => {
+  const dark = document.documentElement.classList.toggle('dark');
+  theme.setAttribute('aria-pressed',String(dark));
+};
+
+const menu = document.querySelector('.menu');
+const nav = document.querySelector('nav');
+function toggleMenu(open){
+  nav.classList.toggle('open',open);
+  menu.setAttribute('aria-expanded',String(open));
+}
+menu.onclick = () => toggleMenu(!nav.classList.contains('open'));
+document.addEventListener('click',event => {
+  if(!menu.contains(event.target)) toggleMenu(false);
+});
+document.addEventListener('keydown',event => {
+  if(event.key==='Escape' && nav.classList.contains('open')){
+    toggleMenu(false);
+    menu.focus();
+  }
+});
+
+const links = Array.from(nav.querySelectorAll('a[href^="#"]'));
+const sections = links.map(link => document.querySelector(link.hash));
+function highlightSection(){
+  let active = 0;
+  sections.forEach((section,index) => {
+    if(section.getBoundingClientRect().top <= 135) active = index;
+  });
+  if(window.innerHeight + window.scrollY >= document.documentElement.scrollHeight-2) {
+    const writing = document.querySelector('#writing');
+    active = location.hash==='#writing' && writing.getBoundingClientRect().top >= 90
+      ? sections.indexOf(writing) : sections.length-1;
+  }
+  links.forEach((link,index) => {
+    link.classList.toggle('active',index===active);
+    if(index===active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll',highlightSection,{passive:true});
+window.addEventListener('resize',highlightSection);
+window.addEventListener('hashchange',highlightSection);
+highlightSection();
+</script>
+</body>
+</html>
