@@ -13,38 +13,13 @@ main {--edge:var(--main-border-color);--quiet:color-mix(in srgb,var(--text-muted
 main a {color:var(--heading-color);transition:color .18s,border-color .18s}
 main a:hover {color:var(--brand);border-bottom-color:transparent}
 .intro {display:grid;grid-template-columns:34% 1fr;overflow:hidden;background:var(--card-bg);border:1px solid var(--edge);border-radius:13px}
-.mascot {
-  position:relative;min-height:252px;overflow:hidden;
-  padding:0;border:0;background:#88c8e5;cursor:pointer;touch-action:manipulation;
+.mascot.shimmer {
+  min-height:252px;
+  background:#88c8e5 url("../img/xiaoxin-gaze.webp") center / cover no-repeat;
 }
-.mascot:focus-visible {outline:3px solid var(--brand-line);outline-offset:-4px;z-index:1}
-.mascot svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.mascot use {opacity:0;transform-origin:0 0}
-.mascot.firing .orb {animation:charge .88s ease-out both}
-.mascot.firing .ray {animation:beam .64s .14s ease-out both}
-.mascot.firing .ring {animation:pulse .48s .18s linear both}
-.mascot.firing .echo {animation-delay:.33s}
-@keyframes charge {
-  0% {opacity:0;transform:scale(.18)}
-  20% {opacity:1;transform:scale(1.24)}
-  42%,72% {opacity:1;transform:scale(.85)}
-  100% {opacity:0;transform:scale(.25)}
-}
-@keyframes beam {
-  0% {opacity:0;transform:scale(.01,.25)}
-  22% {opacity:1;transform:scale(1,1.1)}
-  68% {opacity:1;transform:scale(1,.84)}
-  100% {opacity:0;transform:scale(1,.05)}
-}
-@keyframes pulse {
-  0% {opacity:0;transform:translateX(25px) scale(.35)}
-  12% {opacity:1}
-  75% {opacity:.95}
-  100% {opacity:0;transform:translateX(860px) scale(1.72)}
-}
+.mascot.shimmer::before {inset:0;pointer-events:none}
 @media(prefers-reduced-motion:reduce){
-  .mascot.firing :is(.orb,.ray,.ring) {animation:none}
-  .mascot.firing .orb {opacity:.95}
+  .mascot.shimmer::before {content:none;animation:none}
   .category,.category i {transition:none}
 }
 .bio {align-self:center;padding:1.55rem clamp(1.3rem,2.4vw,2.35rem)}
@@ -101,7 +76,7 @@ main a:hover {color:var(--brand);border-bottom-color:transparent}
 @media(max-width:767.98px){
  #topbar-wrapper {margin-bottom:.35rem}
  .intro {display:block;position:relative}
- .mascot {position:absolute;top:1.25rem;left:1.1rem;width:clamp(70px,21vw,96px);aspect-ratio:1;min-height:0;border-radius:12px;overflow:hidden}
+ .mascot.shimmer {position:absolute;top:1.25rem;left:1.1rem;width:clamp(70px,21vw,96px);aspect-ratio:1;min-height:0;border-radius:12px}
  .bio {padding:1.2rem 1.1rem}
  .bio h1,.bio .identity {margin-left:calc(clamp(70px,21vw,96px) + 1rem)}
  .bio h1 {font-size:1.35rem;margin-bottom:.45rem}
