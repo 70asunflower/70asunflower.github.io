@@ -3,6 +3,7 @@ import { loadMapLibre, buildMapStyle, setBasemapVisibility } from './maplibre-lo
 
 const trackCache = new Map();
 const activeCleanups = [];
+let renderVersion = 0;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function svgEl(tag, attrs, parent) {
@@ -95,8 +96,9 @@ function buildTrackCard(track) {
   const infoWrap = document.createElement('div');
   infoWrap.className = 'tk-info';
 
+  const roundTrip = track.start && track.start === track.end;
   const routeMeta = [
-    track.start && track.end ? `${track.start} → ${track.end}` : '',
+    roundTrip ? `${track.start}出发并返回` : track.start && track.end ? `${track.start} → ${track.end}` : '',
     track.date || '',
   ].filter(Boolean).join(' · ');
 
@@ -232,7 +234,9 @@ function buildTrackCard(track) {
     eDot.setAttribute('cx', ep[0].toFixed(1));
     eDot.setAttribute('cy', ep[1].toFixed(1));
     eDot.setAttribute('opacity', '1');
-    elevReadout.textContent = `${pt[3].toFixed(2)} km · 海拔 ${Math.round(pt[2])} m`;
+    // The device's reported distance may differ from the sum of GPS segments.
+    const km = (pt[3] / totalKm) * (track.distance_km || totalKm);
+    elevReadout.textContent = `${km.toFixed(2)} km · 海拔 ${Math.round(pt[2])} m`;
 
     if (cursorMarker && cursorEl) {
       cursorMarker.setLngLat([pt[1], pt[0]]);
@@ -388,9 +392,11 @@ function buildTrackCard(track) {
         new maplibregl.Marker({ element: makePinEl('is-start', track.start || '起点'), anchor: 'center' })
           .setLngLat(coordsGeo[0])
           .addTo(map);
-        new maplibregl.Marker({ element: makePinEl('is-end', track.end || '终点'), anchor: 'center' })
-          .setLngLat(coordsGeo[coordsGeo.length - 1])
-          .addTo(map);
+        if (!roundTrip) {
+          new maplibregl.Marker({ element: makePinEl('is-end', track.end || '终点'), anchor: 'center' })
+            .setLngLat(coordsGeo[coordsGeo.length - 1])
+            .addTo(map);
+        }
         new maplibregl.Marker({ element: makePinEl('is-peak', `${Math.round(pts[peakIdx][2])}m`), anchor: 'center' })
           .setLngLat(coordsGeo[peakIdx])
           .addTo(map);
@@ -423,6 +429,7 @@ function buildTrackCard(track) {
 }
 
 export async function renderCityTracks(container, trackRefs) {
+  const version = ++renderVersion;
   while (activeCleanups.length) {
     const fn = activeCleanups.pop();
     try { fn(); } catch (err) { /* ignore */ }
@@ -436,16 +443,18 @@ export async function renderCityTracks(container, trackRefs) {
 
   container.hidden = false;
   for (const ref of trackRefs) {
+    if (version !== renderVersion) return;
     if (!ref || !ref.data) continue;
     try {
       const data = await fetchTrack(ref.data);
+      if (version !== renderVersion) return;
       const card = buildTrackCard(data);
       if (card) container.appendChild(card);
     } catch (err) {
       /* Ignore individual track load failure */
     }
   }
-  if (!container.children.length) {
-    container.hidden = true;
+  if (version === renderVersion && !container.children.length) {
+    container.textContent = '轨迹加载失败，请刷新重试。';
   }
 }

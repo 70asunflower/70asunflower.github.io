@@ -17,7 +17,8 @@ if (dataEl) {
     albumMap[a.id] = a;
   });
 
-  const activeAlbums = albums.filter((a) => photos.some((p) => p.album === a.id));
+  const activeAlbums = albums.filter((a) => a.tracks?.length || photos.some((p) => p.album === a.id));
+  const allTracks = activeAlbums.flatMap((a) => a.tracks || []);
 
   /* DOM refs */
   const nav = document.getElementById('g-nav');
@@ -179,6 +180,10 @@ if (dataEl) {
     });
 
     visiblePhotos = photos.filter((p) => currentCity === 'all' || p.album === currentCity);
+    const tracks = currentCity === 'all' ? allTracks : albumMap[currentCity].tracks || [];
+    const counts = [];
+    if (visiblePhotos.length) counts.push(`${visiblePhotos.length} 帧`);
+    if (tracks.length) counts.push(`${tracks.length} 条轨迹`);
 
     items.forEach((item) => {
       const a = item.getAttribute('data-album');
@@ -191,17 +196,16 @@ if (dataEl) {
     }
 
     if (emptyEl) {
-      emptyEl.hidden = visiblePhotos.length > 0;
+      emptyEl.hidden = counts.length > 0;
     }
 
     if (currentCity === 'all') {
       if (albumTitleEl) albumTitleEl.textContent = '全部作品';
-      if (albumEnEl) albumEnEl.textContent = 'All Photographs';
-      if (albumSubEl) albumSubEl.textContent = '按时间与脚步收录的所有画面';
+      if (albumEnEl) albumEnEl.textContent = 'All Works';
+      if (albumSubEl) albumSubEl.textContent = '摄影作品与徒步轨迹';
       if (albumStatsEl) {
-        albumStatsEl.textContent = `${activeAlbums.length} 座城市 · ${visiblePhotos.length} 帧`;
+        albumStatsEl.textContent = [`${activeAlbums.length} 座城市`, ...counts].join(' · ');
       }
-      renderCityTracks(tracksEl, []);
     } else {
       const info = albumMap[currentCity];
       if (albumTitleEl) albumTitleEl.textContent = info.name || currentCity;
@@ -211,11 +215,16 @@ if (dataEl) {
         const parts = [];
         if (Array.isArray(info.coords)) parts.push(formatCoords(info.coords));
         if (info.year) parts.push(info.year);
-        parts.push(`${visiblePhotos.length} 帧`);
+        parts.push(...counts);
         albumStatsEl.textContent = parts.join(' · ');
       }
-      renderCityTracks(tracksEl, info.tracks || []);
     }
+    // Keep photos first in All Works, and show the route maps first in a city.
+    if (grid && tracksEl) {
+      if (currentCity === 'all') grid.after(tracksEl);
+      else grid.before(tracksEl);
+    }
+    renderCityTracks(tracksEl, tracks);
   }
 
   /* Bind navigation buttons & city index */

@@ -6,9 +6,12 @@
 {% assign hero_pos = g.hero.position | default: '50% 62%' %}
 {% assign photo_count = photos | size %}
 {% assign active_city_count = 0 %}
+{% assign track_count = 0 %}
 {% for a in albums %}
   {% assign a_list = photos | where: "album", a.id %}
-  {% if a_list.size > 0 %}
+  {% assign a_tracks = a.tracks | size %}
+  {% assign track_count = track_count | plus: a_tracks %}
+  {% if a_list.size > 0 or a_tracks > 0 %}
     {% assign active_city_count = active_city_count | plus: 1 %}
   {% endif %}
 {% endfor %}
@@ -93,7 +96,7 @@
       </div>
 
       <div class="g-landing-foot">
-        <span>{{ active_city_count }} 座城市 · {{ photo_count }} 帧 · 按任意键进入</span>
+        <span>{{ active_city_count }} 座城市 · {{ photo_count }} 帧 · {{ track_count }} 条轨迹 · 按任意键进入</span>
       </div>
     </section>
 
@@ -116,13 +119,14 @@
         <div class="g-cities-col">
           <div class="g-cities-head">
             <h2 class="g-cities-title">城市索引</h2>
-            <span class="g-cities-meta">{{ active_city_count }} 座城市 · {{ photo_count }} 帧</span>
+            <span class="g-cities-meta">{{ photo_count }} 帧 · {{ track_count }} 条轨迹</span>
           </div>
 
           <div class="g-city-list" role="list">
             {% for a in albums %}
               {% assign a_photos = photos | where: "album", a.id %}
-              {% if a_photos.size > 0 %}
+              {% assign a_tracks = a.tracks | size %}
+              {% if a_photos.size > 0 or a_tracks > 0 %}
               <button
                 type="button"
                 class="g-city-row"
@@ -134,7 +138,11 @@
                   {% if a.en %}<span class="g-city-en">{{ a.en }}</span>{% endif %}
                 </span>
                 <span class="g-city-right">
-                  <span class="g-city-count">{% if a.year %}{{ a.year }} · {% endif %}{{ a_photos | size }} 帧</span>
+                  <span class="g-city-count">
+                    {% if a_photos.size > 0 %}{{ a_photos.size }} 帧{% endif %}
+                    {% if a_photos.size > 0 and a_tracks > 0 %} · {% endif %}
+                    {% if a_tracks > 0 %}{{ a_tracks }} 条轨迹{% endif %}
+                  </span>
                   <span class="g-city-arrow" aria-hidden="true">→</span>
                 </span>
               </button>
@@ -163,14 +171,15 @@
         <div class="g-city-pills" role="tablist" aria-label="快速切换城市">
           <button type="button" class="g-pill" data-city-pill="all" role="tab" aria-selected="false">
             <span>全部</span>
-            <span class="g-pill-n">{{ photo_count }}</span>
+            <span class="g-pill-n">{{ photo_count | plus: track_count }}</span>
           </button>
           {% for a in albums %}
             {% assign a_photos = photos | where: "album", a.id %}
-            {% if a_photos.size > 0 %}
+            {% assign a_tracks = a.tracks | size %}
+            {% if a_photos.size > 0 or a_tracks > 0 %}
             <button type="button" class="g-pill" data-city-pill="{{ a.id }}" role="tab" aria-selected="false">
               <span>{{ a.name }}</span>
-              <span class="g-pill-n">{{ a_photos | size }}</span>
+              <span class="g-pill-n">{{ a_photos.size | plus: a_tracks }}</span>
             </button>
             {% endif %}
           {% endfor %}

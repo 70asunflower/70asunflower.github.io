@@ -336,7 +336,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       const tw = ctx.measureText(label).width;
       const pw = tw + 16;
       const ph = 22;
-      const lx = px + 11;
+      const lx = album.label_side === 'left' ? px - 11 - pw : px + 11;
       const ly = py - ph / 2;
       const rad = ph / 2;
 

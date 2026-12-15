@@ -13,12 +13,31 @@ albums:
   coords:
   - 22.5431
   - 114.0579
-  subtitle: 山海之间，海风与慢步栈道
+  subtitle: 从梧桐山到东西涌海岸线
   year: '2026'
   tracks:
   - id: dongxichong
     name: 东西涌海岸线穿越
     data: /assets/data/tracks/dongxichong.json
+  - id: wutong-mountain
+    name: 梧桐山穿越
+    data: /assets/data/tracks/wutong-mountain.json
+- id: hong-kong
+  name: 香港
+  en: Hong Kong
+  coords:
+  - 22.3193
+  - 114.1694
+  label_side: left
+  subtitle: 塔门的海岸与石澳的山脊
+  year: '2026'
+  tracks:
+  - id: dragons-back
+    name: 龙脊与石澳徒步
+    data: /assets/data/tracks/dragons-back.json
+  - id: tap-mun
+    name: 塔门岛徒步
+    data: /assets/data/tracks/tap-mun.json
 photos:
 - id: coast-walk
   title: 海岸山径

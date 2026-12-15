@@ -331,6 +331,9 @@ body:not([data-view="landing"]) .g-nav,
 
 .g-landing-foot {
   position: absolute;
+  width: max-content;
+  max-width: 92%;
+  text-align: center;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
@@ -1185,6 +1188,16 @@ body:not([data-view="landing"]) .g-nav,
 
 .g-tracks[hidden] {
   display: none !important;
+}
+
+.g-grid + .g-tracks {
+  margin-top: 34px;
+}
+
+@media (max-width: 400px) {
+  .g-city-names { flex-direction: column; gap: 2px; }
+  .g-city-row { gap: 8px; }
+  .g-city-right { gap: 6px; }
 }
 
 .track-card {
