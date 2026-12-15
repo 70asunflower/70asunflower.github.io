@@ -9,6 +9,3 @@
 - repo: 70asunflower/ChatShot
   name: ChatShot
   desc: "浏览器扩展（Chrome MV3）：把 AI 对话一键截成精美长图"
-- repo: 70asunflower/my-dashboards
-  name: My Dashboards
-  desc: "个人数据看板：科研与投资数据的零依赖单文件可视化"
