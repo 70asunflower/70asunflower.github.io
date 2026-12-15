@@ -58,9 +58,24 @@ main a:hover {color:var(--brand);border-bottom-color:transparent}
 .byline {font-size:.82rem;color:var(--quiet);gap:.6rem;font-variant-numeric:tabular-nums}
 .byline i {font-size:.78rem;margin-right:-.2rem}
 .byline span:before {content:"";display:inline-block;background:var(--accent);border-radius:50%;width:6px;height:6px;vertical-align:2px;margin:0 .45rem 0 .2rem}
-.categories {grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1.5rem}
-.category {justify-content:space-between;border-top:1px solid var(--edge);padding:.8rem 0;font-size:.95rem}
-.category small {color:var(--quiet)}
+.category {
+ gap:.9rem;padding:1rem 1.1rem;border-radius:12px;
+ background:var(--card-bg);border:1px solid var(--edge);
+ box-shadow:var(--card-shadow);transition:border-color .18s,transform .18s;
+}
+.category-body {flex:1;min-width:0}
+.category-head {display:flex;align-items:center;gap:.55rem}
+.category-head::before {content:"";width:8px;height:8px;background:var(--dot);border-radius:50%}
+.category strong {font-size:1rem;font-weight:600}
+.category small {margin-left:auto;color:var(--quiet);font-size:.8rem;font-variant-numeric:tabular-nums}
+.category p {margin:.3rem 0 0;font-size:.875rem;line-height:1.55;color:var(--quiet);text-wrap:pretty}
+.category i {font-size:.78rem;color:var(--text-muted-color);opacity:.65;transition:transform .18s}
+.category:is(:hover,:focus-visible) {color:var(--heading-color);border-color:var(--brand-border)}
+.category:is(:hover,:focus-visible) i {color:var(--brand);opacity:1}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .category:hover {transform:translateY(-2px)}
+ .category:hover i {transform:translateX(3px)}
+}
 #categories .section-head {margin-top:1rem}
 #search-results a {display:block;width:100%;border-bottom:1px solid var(--main-border-color);padding:1rem 0}
 @media(max-width:767.98px){
@@ -86,7 +101,11 @@ main a:hover {color:var(--brand);border-bottom-color:transparent}
  .article-link {padding:1rem 0}
  .article-link h3 {font-size:1.03rem}
  .article-link p {font-size:.89rem}
- .categories {grid-template-columns:1fr 1fr}
+ .categories {gap:.7rem}
+ .category {padding:.85rem .95rem;gap:.7rem}
+}
+@media(max-width:640px){
+ .categories {grid-template-columns:1fr}
 }
 @media(max-width:500px){
  .works {display:flex;flex-direction:column;gap:0;border:1px solid var(--edge);border-radius:10px;background:var(--card-bg);padding:0 .95rem}
@@ -201,14 +220,64 @@ main a:hover {color:var(--brand);border-bottom-color:transparent}
  </a>
 </section>
 <section id="categories">
- <div class="section-head"><h2><i class="fas fa-layer-group fa-fw"></i>更多分类</h2><a href="https://70asunflower.github.io/categories/" class="more">全部分类<i class="fas fa-arrow-right"></i></a></div>
+ <div class="section-head"><h2><i class="fas fa-layer-group fa-fw"></i>分类导览</h2><a href="https://70asunflower.github.io/categories/" class="more">全部分类<i class="fas fa-arrow-right"></i></a></div>
  <div class="categories">
-  <a class="category" href="https://70asunflower.github.io/posts/memo/">技术备忘<small>24 篇</small></a>
-  <a class="category" href="https://70asunflower.github.io/posts/books/">读书笔记<small>3 篇</small></a>
-  <a class="category" href="https://70asunflower.github.io/posts/my-products/">自建作品<small>2 篇</small></a>
-  <a class="category" href="https://70asunflower.github.io/posts/tutorial/">实用教程<small>4 篇</small></a>
-  <a class="category" href="https://70asunflower.github.io/categories/%E5%B7%A5%E7%A8%8B%E5%AE%9E%E8%B7%B5/">工程实践<small>2 篇</small></a>
-  <a class="category" href="https://70asunflower.github.io/categories/%E6%95%B0%E5%AD%97ic/">数字 IC<small>1 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E5%88%86%E5%B8%83%E5%BC%8F%E8%AE%A1%E7%AE%97/" style="--dot:#c8645a">
+   <div class="category-body">
+    <div class="category-head"><strong>分布式计算</strong><small>35 篇</small></div>
+    <p>数据中心架构、网络拓扑与分布式系统</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E7%A7%91%E7%A0%94%E5%8F%8A%E6%96%B9%E6%B3%95%E8%AE%BA/" style="--dot:#c99a32">
+   <div class="category-body">
+    <div class="category-head"><strong>科研及方法论</strong><small>8 篇</small></div>
+    <p>从选题和实验设计到论文写作</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/posts/memo/" style="--dot:#5f9e7e">
+   <div class="category-body">
+    <div class="category-head"><strong>技术备忘</strong><small>24 篇</small></div>
+    <p>AI 推理、芯片与计算机体系结构随记</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/posts/books/" style="--dot:#8c74a8">
+   <div class="category-body">
+    <div class="category-head"><strong>读书笔记</strong><small>3 篇</small></div>
+    <p>书里的观点，以及读完后的思考</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/posts/my-products/" style="--dot:#5a9894">
+   <div class="category-body">
+    <div class="category-head"><strong>自建作品</strong><small>2 篇</small></div>
+    <p>自己开发的小工具、设计取舍与用法</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/posts/tutorial/" style="--dot:#5b89b8">
+   <div class="category-body">
+    <div class="category-head"><strong>实用教程</strong><small>4 篇</small></div>
+    <p>建站、数据备份与模型评估的实操步骤</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E5%B7%A5%E7%A8%8B%E5%AE%9E%E8%B7%B5/" style="--dot:#5a9894">
+   <div class="category-body">
+    <div class="category-head"><strong>工程实践</strong><small>2 篇</small></div>
+    <p>多 Agent 协作与 3D 参数化建模</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E6%95%B0%E5%AD%97ic/" style="--dot:#8c74a8">
+   <div class="category-body">
+    <div class="category-head"><strong>数字 IC</strong><small>1 篇</small></div>
+    <p>从晶体管到 CMOS 逻辑门的设计原理</p>
+   </div>
+   <i class="fas fa-chevron-right" aria-hidden="true"></i>
+  </a>
  </div>
 </section>
 </div>
