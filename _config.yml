@@ -19,8 +19,8 @@ title: Fu Qilin # the main title (keep short for browser tab)
 tagline: "AI · 芯片 · 系统 · 阅读 · 创造" # it will display as the subtitle
 
 description: >- # used by seo meta and the atom feed
-  Fu Qilin(70asunflower)的个人主页。关注 AI 推理系统、加速器架构与数字 IC,
-  记录 CUDA / vLLM / TVM、AI 芯片产业分析与个人作品集。
+  Fu Qilin(70asunflower)的个人主页。关注 AI、计算机体系结构与天基算力，
+  记录技术笔记、读书笔记与开源项目。
 
 # Fill in the protocol & hostname for your site.
 # E.g. 'https://username.github.io', note that it does not end with a '/'.

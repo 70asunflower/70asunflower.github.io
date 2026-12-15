@@ -6,11 +6,12 @@
 set -e
 
 PY=""
-if command -v python3 >/dev/null 2>&1; then
-  PY=python3
-elif command -v python >/dev/null 2>&1; then
-  PY=python
-fi
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "import sys" >/dev/null 2>&1; then
+    PY="$candidate"
+    break
+  fi
+done
 
 if [ -z "$PY" ]; then
   echo "check-headings: python not found, skipping guard (CI will catch it)"

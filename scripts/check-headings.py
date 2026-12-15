@@ -23,19 +23,16 @@ NL = chr(10)
 
 H1_LINE = re.compile(r"^#\s+\S")
 FENCE = re.compile(r"^\s*```")
-FM_SPLIT = re.compile(r"^---\s*" + NL, re.M)
+FM_SPLIT = re.compile(r"^---\s*\r?\n", re.M)
 
 
 def body_of(path):
     txt = open(path, encoding="utf-8").read()
-    # Strip front matter if present (delimited by a leading --- line).
+    # Strip YAML front matter (delimited by opening and closing --- lines).
     if txt.lstrip().startswith("---"):
-        parts = FM_SPLIT.split(txt, maxsplit=1)
-        # parts[0] is text before first ---, parts[1] is inside+after fm
-        if len(parts) >= 2:
-            # drop the front matter block up to the closing ---
-            rest = parts[1].split(NL, 1)
-            txt = rest[1] if len(rest) > 1 else ""
+        parts = FM_SPLIT.split(txt, maxsplit=2)
+        if len(parts) >= 3:
+            return parts[2]
     return txt
 
 

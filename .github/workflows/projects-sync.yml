@@ -1,7 +1,7 @@
 name: Sync Projects Data
 
 # 每日拉取 _data/projects.yml 中仓库的 stars/pushed_at/language，
-# 写入 _data/projects_stats.json 供 about 页渲染；数据变更自动触发站点重新部署。
+# 写入 _data/projects_stats.json 供 about 页渲染（随下次站点部署一并生效）。
 
 on:
   schedule:

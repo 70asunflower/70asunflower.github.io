@@ -22,13 +22,11 @@
     var pfReady = null;
     function loadPagefind() {
       if (pfReady) return pfReady;
-      pfReady = new Promise(function (resolve, reject) {
-        if (window.pagefind) return resolve(window.pagefind);
-        var s = document.createElement('script');
-        s.src = '{{ "/pagefind/pagefind.js" | relative_url }}';
-        s.onload = function () { window.pagefind ? resolve(window.pagefind) : reject(new Error('pagefind missing')); };
-        s.onerror = function () { reject(new Error('pagefind index not available')); };
-        document.head.appendChild(s);
+      pfReady = import('{{ "/pagefind/pagefind.js" | relative_url }}').then(function (pf) {
+        if (pf && typeof pf.init === 'function') {
+          return Promise.resolve(pf.init()).then(function () { return pf; });
+        }
+        return pf;
       });
       return pfReady;
     }
@@ -40,7 +38,7 @@
         return pf.search(query);
       }).then(function (res) {
         if (mySeq !== seq) return; /* 过期响应丢弃 */
-        var results = res.results.slice(0, 15);
+        var results = (res && res.results ? res.results : []).slice(0, 15);
         if (!results.length) { render(NO_RESULTS); return; }
         return Promise.all(results.map(function (r) { return r.data(); })).then(function (datas) {
           if (mySeq !== seq) return;
