@@ -216,11 +216,16 @@ function buildTrackCard(track) {
     [Math.max(...lngs), Math.max(...lats)],
   ];
 
+  function routeBoundsOptions() {
+    // Keep the peak label below the controls, including when buttons wrap.
+    const top = mapBar.offsetTop + mapBar.offsetHeight + 40;
+    return { padding: { top, bottom: 38, left: 48, right: 48 }, maxZoom: 15.5 };
+  }
+
   function fitRoute(animate = true) {
     if (!map) return;
     map.fitBounds(bounds, {
-      padding: { top: 44, bottom: 38, left: 48, right: 48 },
-      maxZoom: 15.5,
+      ...routeBoundsOptions(),
       duration: animate ? 650 : 0,
     });
   }
@@ -325,7 +330,7 @@ function buildTrackCard(track) {
         container: mapHost,
         style: buildMapStyle('satellite', { globe: false }),
         bounds,
-        fitBoundsOptions: { padding: { top: 44, bottom: 38, left: 48, right: 48 }, maxZoom: 15.5 },
+        fitBoundsOptions: routeBoundsOptions(),
         attributionControl: false,
         dragRotate: false,
         pitchWithRotate: false,
