@@ -1,0 +1,21 @@
+# 可选的首页短标题与摘要，未配置的文章沿用原文。
+perplexity-llm-metric-guide:
+  title: "大模型的「困惑度」到底在衡量什么？"
+  summary: "从下一个词的概率讲起，用 PyTorch 算一遍困惑度，再看不同分词器为什么会影响结果。"
+  short: "大模型的困惑度"
+kopia-backup-tutorial-windows:
+  title: "Kopia 备份新手图文教程（Windows）"
+  summary: "从第一次创建仓库到恢复文件，一步步设置自动备份，检查备份能否正常使用。"
+  short: "Kopia 备份入门"
+one-repo-five-agents:
+  title: "不再给每个 Agent 复制一份技能"
+  summary: "五个 AI Agent 共用一套技能。用一个仓库和目录联结，解决副本不同步和链接失效的问题。"
+  short: "五个 Agent 共用一套技能"
+transistors-to-logic-gates-cmos-guide:
+  title: "从晶体管到逻辑门，理解 CMOS 设计"
+  summary: "从 CMOS 对偶原则出发，推导 NAND、NOR、AOI21 和 XOR 的晶体管结构。"
+  short: "从晶体管到逻辑门"
+cad-as-code-3d-parametric-modeling-web-review:
+  title: "用 AI Agent 做 3D 参数化建模与交互审查"
+  summary: "用 Python 定义模型，把几何建模、文件导出与浏览器里的三维审查串起来。"
+  short: "AI 辅助 3D 参数化建模"
