@@ -2,7 +2,7 @@
 layout: gallery
 icon: fas fa-camera
 order: 4
-title: 摄影
-description: Fu Qilin 的业余摄影作品集，按地点与主题整理，支持全屏灯箱与 EXIF 参数查看。
+title: 我看见的世界
+description: 付琦麟（Fu Qilin）的「我看见的世界」——记录走过的山海、徒步轨迹与日常光影。
 image: /assets/img/gallery/coast-walk.webp
 ---

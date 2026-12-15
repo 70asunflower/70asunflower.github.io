@@ -332,7 +332,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
 
       /* Minimal dark pill city label */
       const label = album.name;
-      ctx.font = '500 12px "Inter", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      ctx.font = '500 12px "Source Sans Pro", "PingFang SC", "Microsoft Yahei", sans-serif';
       const tw = ctx.measureText(label).width;
       const pw = tw + 16;
       const ph = 22;
