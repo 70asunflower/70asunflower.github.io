@@ -131,17 +131,27 @@ html[data-bs-theme="dark"] {
   --about-logo-bg: rgba(255, 255, 255, 0.92);
 }
 
-/* Photo — landscape coastal portrait, distinct from circular sidebar avatar */
+/* Photo — landscape coastal portrait; override Chirpy's auto-injected .img-link wrapper */
 .about-photo-wrapper {
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--main-border-color, rgba(var(--about-accent-rgb), 0.22));
 }
 
+.about-photo-wrapper a.img-link,
+.about-photo-wrapper .popup {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
 .about-banner-photo {
   display: block;
   width: 100% !important;
-  height: clamp(220px, 38vw, 380px);
+  max-width: none !important;
+  height: clamp(240px, 38vw, 380px);
   object-fit: cover;
   object-position: 48% 68%;
   margin: 0 !important;
