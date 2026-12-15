@@ -336,8 +336,17 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       const tw = ctx.measureText(label).width;
       const pw = tw + 16;
       const ph = 22;
-      const lx = album.label_side === 'left' ? px - 11 - pw : px + 11;
-      const ly = py - ph / 2;
+      let lx = px + 11;
+      let ly = py - ph / 2;
+      if (album.label_side === 'left') {
+        lx = px - 11 - pw;
+      } else if (album.label_side === 'top') {
+        lx = px - pw / 2;
+        ly = py - 11 - ph;
+      } else if (album.label_side === 'bottom') {
+        lx = px - pw / 2;
+        ly = py + 11;
+      }
       const rad = ph / 2;
 
       ctx.beginPath();
@@ -359,7 +368,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
 
       ctx.fillStyle = isHighlight ? '#f5dca0' : '#f3f1ec';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, lx + 8, py + 0.5);
+      ctx.fillText(label, lx + 8, ly + ph / 2 + 0.5);
 
       ctx.restore();
     });

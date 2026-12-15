@@ -3,8 +3,29 @@ import { loadMapLibre, buildMapStyle, setBasemapVisibility } from './maplibre-lo
 
 const trackCache = new Map();
 const activeCleanups = [];
+const activeMapPool = [];
+const MAX_ACTIVE_MAPS = 5;
 let renderVersion = 0;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function registerActiveMap(entry) {
+  const idx = activeMapPool.indexOf(entry);
+  if (idx !== -1) activeMapPool.splice(idx, 1);
+  activeMapPool.push(entry);
+  while (activeMapPool.length > MAX_ACTIVE_MAPS) {
+    // Prefer evicting an off-screen map first; otherwise oldest mounted.
+    const offIdx = activeMapPool.findIndex((m) => !m.isVisible());
+    const evict = activeMapPool.splice(offIdx !== -1 ? offIdx : 0, 1)[0];
+    if (evict && evict !== entry) {
+      try { evict.unmount(); } catch (err) { /* ignore */ }
+    }
+  }
+}
+
+function unregisterActiveMap(entry) {
+  const idx = activeMapPool.indexOf(entry);
+  if (idx !== -1) activeMapPool.splice(idx, 1);
+}
 
 function svgEl(tag, attrs, parent) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -76,7 +97,7 @@ function buildTrackCard(track) {
   mapWrap.appendChild(buildUnderlaySvg(track, pts));
 
   const mapHost = document.createElement('div');
-  mapHost.className = 'tk-map-host is-loading';
+  mapHost.className = 'tk-map-host';
   mapHost.setAttribute('aria-label', `${track.name} 交互式卫星徒步地图`);
   mapWrap.appendChild(mapHost);
 
@@ -134,6 +155,10 @@ function buildTrackCard(track) {
   /* Elevation chart SVG */
   const elevBox = document.createElement('div');
   elevBox.className = 'tk-elev-box';
+  const totalKm = Math.max(pts[pts.length - 1][3], 0.01);
+  const eles = pts.map((p) => p[2]);
+  const hasElevation = eles.some((v) => typeof v === 'number' && Math.abs(v) > 0.05)
+    || (track.max_elevation_m != null && track.max_elevation_m > 0);
   const elevHeader = document.createElement('div');
   elevHeader.className = 'tk-elev-head';
   const elevTitle = document.createElement('span');
@@ -150,10 +175,8 @@ function buildTrackCard(track) {
   const ePadR = 4;
   const ePadT = 10;
   const ePadB = 18;
-  const totalKm = Math.max(pts[pts.length - 1][3], 0.01);
-  const eles = pts.map((p) => p[2]);
   const minE = Math.min(0, Math.min(...eles));
-  const maxE = Math.max(Math.max(...eles) * 1.08, 10);
+  const maxE = Math.max(Math.max(...eles) * 1.08, 60);
 
   const eProj = pts.map((p) => [
     ePadL + (p[3] / totalKm) * (EW - ePadL - ePadR),
@@ -188,16 +211,23 @@ function buildTrackCard(track) {
   const eDot = svgEl('circle', { cx: 0, cy: 0, r: 4, fill: '#fff', stroke: '#d6b25e', 'stroke-width': 2, opacity: 0 }, elevSvg);
 
   elevBox.appendChild(elevSvg);
-  infoWrap.appendChild(elevBox);
+  if (hasElevation) {
+    infoWrap.appendChild(elevBox);
+  }
   card.append(mapWrap, infoWrap);
 
-  /* --- Synced MapLibre Map + Trail Playback State --- */
+  /* --- Synced MapLibre Map + Trail Playback State (Lazy-Mounted with WebGL Pool) --- */
   let map = null;
+  let mounting = false;
+  let inView = false;
+  let currentMode = 'satellite';
   let cursorMarker = null;
   let cursorEl = null;
   let playRaf = 0;
   let playing = false;
   let destroyed = false;
+  let resizeObs = null;
+  let io = null;
 
   const playBtn = mapBar.querySelector('[data-tk-play]');
   const resetBtn = mapBar.querySelector('[data-tk-reset]');
@@ -310,116 +340,24 @@ function buildTrackCard(track) {
   elevSvg.addEventListener('pointermove', handleElevPointer);
   elevSvg.addEventListener('pointerdown', handleElevPointer);
   elevSvg.addEventListener('pointerleave', clearPoint);
-  if (playBtn) playBtn.addEventListener('click', startPlayback);
-  if (resetBtn) resetBtn.addEventListener('click', () => fitRoute(true));
+  if (playBtn) playBtn.addEventListener('click', () => { ensureMapMounted(); startPlayback(); });
+  if (resetBtn) resetBtn.addEventListener('click', () => { ensureMapMounted(); fitRoute(true); });
 
   modeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-tk-mode');
+      currentMode = next;
       modeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-      if (map) setBasemapVisibility(map, next);
+      if (map) {
+        setBasemapVisibility(map, next);
+      } else {
+        ensureMapMounted();
+      }
     });
   });
 
-  /* Mount MapLibre asynchronously once card enters DOM */
-  let resizeObs = null;
-  loadMapLibre()
-    .then((maplibregl) => {
-      if (destroyed) return;
-      map = new maplibregl.Map({
-        container: mapHost,
-        style: buildMapStyle('satellite', { globe: false }),
-        bounds,
-        fitBoundsOptions: routeBoundsOptions(),
-        attributionControl: false,
-        dragRotate: false,
-        pitchWithRotate: false,
-      });
-
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-
-      let lastW = mapHost.clientWidth;
-      let lastH = mapHost.clientHeight;
-      if (typeof ResizeObserver !== 'undefined') {
-        resizeObs = new ResizeObserver(() => {
-          if (!map || destroyed) return;
-          const w = mapHost.clientWidth;
-          const h = mapHost.clientHeight;
-          if (w > 40 && h > 40 && (w !== lastW || h !== lastH)) {
-            lastW = w;
-            lastH = h;
-            map.resize();
-            fitRoute(false);
-          }
-        });
-        resizeObs.observe(mapHost);
-      }
-
-      map.on('load', () => {
-        if (destroyed) return;
-        mapHost.classList.remove('is-loading');
-        mapHost.classList.add('is-ready');
-        map.resize();
-        fitRoute(false);
-
-        map.addSource('hike-route', {
-          type: 'geojson',
-          data: {
-            type: 'Feature',
-            geometry: { type: 'LineString', coordinates: coordsGeo },
-          },
-        });
-
-        /* Dark casing + warm-gold glow + crisp trail line */
-        map.addLayer({
-          id: 'hike-route-casing',
-          type: 'line',
-          source: 'hike-route',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': 'rgba(9, 9, 11, 0.72)', 'line-width': 6.5 },
-        });
-        map.addLayer({
-          id: 'hike-route-glow',
-          type: 'line',
-          source: 'hike-route',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': 'rgba(236, 201, 75, 0.34)', 'line-width': 10, 'line-blur': 4 },
-        });
-        map.addLayer({
-          id: 'hike-route-line',
-          type: 'line',
-          source: 'hike-route',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#f0c85a', 'line-width': 3 },
-        });
-
-        /* Start, End, Peak, and Live Cursor Markers */
-        new maplibregl.Marker({ element: makePinEl('is-start', track.start || '起点'), anchor: 'center' })
-          .setLngLat(coordsGeo[0])
-          .addTo(map);
-        if (!roundTrip) {
-          new maplibregl.Marker({ element: makePinEl('is-end', track.end || '终点'), anchor: 'center' })
-            .setLngLat(coordsGeo[coordsGeo.length - 1])
-            .addTo(map);
-        }
-        new maplibregl.Marker({ element: makePinEl('is-peak', `${Math.round(pts[peakIdx][2])}m`), anchor: 'center' })
-          .setLngLat(coordsGeo[peakIdx])
-          .addTo(map);
-
-        cursorEl = document.createElement('div');
-        cursorEl.className = 'tk-live-cursor';
-        cursorMarker = new maplibregl.Marker({ element: cursorEl, anchor: 'center' })
-          .setLngLat(coordsGeo[0])
-          .addTo(map);
-      });
-    })
-    .catch(() => {
-      mapHost.classList.remove('is-loading');
-    });
-
-  activeCleanups.push(() => {
-    destroyed = true;
-    stopPlayback();
+  function unmountMap() {
+    unregisterActiveMap(poolEntry);
     if (resizeObs) {
       resizeObs.disconnect();
       resizeObs = null;
@@ -428,6 +366,149 @@ function buildTrackCard(track) {
       map.remove();
       map = null;
     }
+    cursorMarker = null;
+    cursorEl = null;
+    mounting = false;
+    mapHost.classList.remove('is-ready', 'is-loading');
+    mapHost.innerHTML = '';
+  }
+
+  const poolEntry = {
+    isVisible: () => inView,
+    unmount: unmountMap,
+  };
+
+  function ensureMapMounted() {
+    if (destroyed || map || mounting) return;
+    mounting = true;
+    mapHost.classList.add('is-loading');
+    registerActiveMap(poolEntry);
+
+    loadMapLibre()
+      .then((maplibregl) => {
+        if (destroyed || !mounting) return;
+        map = new maplibregl.Map({
+          container: mapHost,
+          style: buildMapStyle(currentMode, { globe: false }),
+          bounds,
+          fitBoundsOptions: routeBoundsOptions(),
+          attributionControl: false,
+          dragRotate: false,
+          pitchWithRotate: false,
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+
+        let lastW = mapHost.clientWidth;
+        let lastH = mapHost.clientHeight;
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObs = new ResizeObserver(() => {
+            if (!map || destroyed) return;
+            const w = mapHost.clientWidth;
+            const h = mapHost.clientHeight;
+            if (w > 40 && h > 40 && (w !== lastW || h !== lastH)) {
+              lastW = w;
+              lastH = h;
+              map.resize();
+              fitRoute(false);
+            }
+          });
+          resizeObs.observe(mapHost);
+        }
+
+        map.on('load', () => {
+          if (destroyed || !map) return;
+          mounting = false;
+          mapHost.classList.remove('is-loading');
+          mapHost.classList.add('is-ready');
+          map.resize();
+          fitRoute(false);
+
+          map.addSource('hike-route', {
+            type: 'geojson',
+            data: {
+              type: 'Feature',
+              geometry: { type: 'LineString', coordinates: coordsGeo },
+            },
+          });
+
+          /* Dark casing + warm-gold glow + crisp trail line */
+          map.addLayer({
+            id: 'hike-route-casing',
+            type: 'line',
+            source: 'hike-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': 'rgba(9, 9, 11, 0.72)', 'line-width': 6.5 },
+          });
+          map.addLayer({
+            id: 'hike-route-glow',
+            type: 'line',
+            source: 'hike-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': 'rgba(236, 201, 75, 0.34)', 'line-width': 10, 'line-blur': 4 },
+          });
+          map.addLayer({
+            id: 'hike-route-line',
+            type: 'line',
+            source: 'hike-route',
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#f0c85a', 'line-width': 3 },
+          });
+
+          /* Start, End, Peak, and Live Cursor Markers */
+          new maplibregl.Marker({ element: makePinEl('is-start', track.start || '起点'), anchor: 'center' })
+            .setLngLat(coordsGeo[0])
+            .addTo(map);
+          if (!roundTrip) {
+            new maplibregl.Marker({ element: makePinEl('is-end', track.end || '终点'), anchor: 'center' })
+              .setLngLat(coordsGeo[coordsGeo.length - 1])
+              .addTo(map);
+          }
+          if (hasElevation) {
+            new maplibregl.Marker({ element: makePinEl('is-peak', `${Math.round(pts[peakIdx][2])}m`), anchor: 'center' })
+              .setLngLat(coordsGeo[peakIdx])
+              .addTo(map);
+          }
+
+          cursorEl = document.createElement('div');
+          cursorEl.className = 'tk-live-cursor';
+          cursorMarker = new maplibregl.Marker({ element: cursorEl, anchor: 'center' })
+            .setLngLat(coordsGeo[0])
+            .addTo(map);
+        });
+      })
+      .catch(() => {
+        mounting = false;
+        unregisterActiveMap(poolEntry);
+        mapHost.classList.remove('is-loading');
+      });
+  }
+
+  /* Mount MapLibre lazily when card approaches viewport to stay within browser WebGL limits */
+  if (typeof IntersectionObserver !== 'undefined') {
+    io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          inView = entry.isIntersecting;
+          if (inView) ensureMapMounted();
+        });
+      },
+      { rootMargin: '280px 0px' },
+    );
+    io.observe(mapWrap);
+  } else {
+    inView = true;
+    ensureMapMounted();
+  }
+
+  activeCleanups.push(() => {
+    destroyed = true;
+    stopPlayback();
+    if (io) {
+      io.disconnect();
+      io = null;
+    }
+    unmountMap();
   });
 
   return card;

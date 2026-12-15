@@ -13,15 +13,39 @@ albums:
   coords:
   - 22.5431
   - 114.0579
-  subtitle: 从梧桐山到东西涌海岸线
-  year: '2026'
+  subtitle: 从梧桐山、梅沙尖到东西涌与前海湾
+  year: 2025 – 2026
   tracks:
   - id: dongxichong
     name: 东西涌海岸线穿越
     data: /assets/data/tracks/dongxichong.json
+  - id: qianhai-bay-walk
+    name: 前海湾山海连城绿道
+    data: /assets/data/tracks/qianhai-bay-walk.json
+  - id: dadingling-greenway
+    name: 光明大顶岭绿道环线
+    data: /assets/data/tracks/dadingling-greenway.json
   - id: wutong-mountain
     name: 梧桐山穿越
     data: /assets/data/tracks/wutong-mountain.json
+  - id: xianhu-donghu
+    name: 仙湖植物园—翠竹徒步
+    data: /assets/data/tracks/xianhu-donghu.json
+  - id: shekou-taiziwan
+    name: 蛇口—太子湾滨海漫步
+    data: /assets/data/tracks/shekou-taiziwan.json
+  - id: meilin-yinhushan
+    name: 梅林后山—银湖山穿越
+    data: /assets/data/tracks/meilin-yinhushan.json
+  - id: maluanshan-meishajian
+    name: 马峦山—梅沙尖穿越
+    data: /assets/data/tracks/maluanshan-meishajian.json
+  - id: hongqiao-park
+    name: 光明虹桥公园环线
+    data: /assets/data/tracks/hongqiao-park.json
+  - id: dananshan-hike
+    name: 大南山穿越
+    data: /assets/data/tracks/dananshan-hike.json
 - id: hong-kong
   name: 香港
   en: Hong Kong
@@ -29,15 +53,46 @@ albums:
   - 22.3193
   - 114.1694
   label_side: left
-  subtitle: 塔门的海岸与石澳的山脊
-  year: '2026'
+  subtitle: 麦理浩径、龙脊山脊与塔门海岸
+  year: 2025 – 2026
   tracks:
   - id: dragons-back
     name: 龙脊与石澳徒步
     data: /assets/data/tracks/dragons-back.json
+  - id: victoria-harbour-walk
+    name: 维港两岸徒步
+    data: /assets/data/tracks/victoria-harbour-walk.json
   - id: tap-mun
     name: 塔门岛徒步
     data: /assets/data/tracks/tap-mun.json
+  - id: maclehose-sec2
+    name: 麦理浩径二段穿越
+    data: /assets/data/tracks/maclehose-sec2.json
+- id: huizhou
+  name: 惠州
+  en: Huizhou
+  coords:
+  - 23.1115
+  - 114.4158
+  label_side: top
+  subtitle: 惠东大南山的山脊穿越
+  year: '2026'
+  tracks:
+  - id: huizhou-dananshan
+    name: 惠东大南山穿越
+    data: /assets/data/tracks/huizhou-dananshan.json
+- id: shanghai
+  name: 上海
+  en: Shanghai
+  coords:
+  - 31.2304
+  - 121.4737
+  subtitle: 共青森林公园的林间步道
+  year: '2026'
+  tracks:
+  - id: gongqing-forest-park
+    name: 共青森林公园漫步
+    data: /assets/data/tracks/gongqing-forest-park.json
 photos:
 - id: coast-walk
   title: 海岸山径
