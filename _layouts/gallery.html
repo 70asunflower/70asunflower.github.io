@@ -101,7 +101,7 @@
       <div class="g-index-inner">
         <div class="g-globe-col">
           <div class="g-globe-stage" id="globe-stage">
-            <canvas id="globe-canvas" class="g-globe-canvas" aria-label="可交互 3D 地球，标注已拍摄城市"></canvas>
+            <div id="globe-map" class="g-globe-map" aria-label="可交互高清 3D 地球，标注已拍摄城市"></div>
             <svg class="g-globe-fallback" id="globe-fallback" viewBox="0 0 240 240" fill="none" aria-hidden="true" hidden>
               <circle cx="120" cy="120" r="96" stroke="rgba(255,255,255,0.2)" stroke-width="1"></circle>
               <ellipse cx="120" cy="120" rx="52" ry="96" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
@@ -113,7 +113,14 @@
           </div>
           <div class="g-globe-readout">
             <span class="g-globe-coords" id="globe-coords"></span>
-            <span class="g-globe-hint">拖拽旋转地球 · 悬停城市定位</span>
+            <div class="g-globe-bar">
+              <div class="tk-seg" role="group" aria-label="切换地球底图">
+                <button type="button" class="tk-seg-btn is-active" data-globe-mode="satellite">卫星地球</button>
+                <button type="button" class="tk-seg-btn" data-globe-mode="dark">暗黑地图</button>
+              </div>
+              <button type="button" class="tk-ctrl-btn" id="globe-reset">复位全景</button>
+            </div>
+            <span class="g-globe-hint">拖拽旋转 · 滚轮缩放 · 悬停城市飞越定位</span>
           </div>
         </div>
 

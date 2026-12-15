@@ -1,4 +1,4 @@
-import createGlobe from './lib/cobe.js';
+import { createGlobeView } from './lib/globe-view.js';
 import { renderCityTracks } from './lib/track-card.js';
 
 const dataEl = document.getElementById('gallery-data');
@@ -26,9 +26,11 @@ if (dataEl) {
   const viewAlbum = document.getElementById('view-album');
   const navBtns = Array.from(document.querySelectorAll('[data-nav]'));
 
-  const globeCanvas = document.getElementById('globe-canvas');
+  const globeMapEl = document.getElementById('globe-map');
   const globeFallback = document.getElementById('globe-fallback');
   const globeCoordsEl = document.getElementById('globe-coords');
+  const globeResetBtn = document.getElementById('globe-reset');
+  const globeModeBtns = Array.from(document.querySelectorAll('[data-globe-mode]'));
   const cityRows = Array.from(document.querySelectorAll('.g-city-row'));
 
   const cityPills = Array.from(document.querySelectorAll('[data-city-pill]'));
@@ -75,207 +77,53 @@ if (dataEl) {
     return `${Math.abs(lat).toFixed(2)}° ${ns} · ${Math.abs(lng).toFixed(2)}° ${ew}`;
   }
 
-  function locationToAngles(lat, lng) {
-    return [
-      Math.PI * 1.5 - (lng * Math.PI) / 180,
-      (lat * Math.PI) / 180,
-    ];
-  }
-
-  function shortestAngleDelta(from, to) {
-    const twoPi = Math.PI * 2;
-    let d = ((to - from) % twoPi + twoPi) % twoPi;
-    if (d > Math.PI) d -= twoPi;
-    return d;
-  }
-
-  /* ===== 3D Globe Controller (COBE v2, self-hosted) ===== */
+  /* ===== High-Res 3D Globe Controller (MapLibre GL v5) ===== */
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const globeState = {
-    instance: null,
-    rafId: 0,
-    running: false,
-    failed: false,
-    phi: 2.72,
-    theta: 0.36,
-    targetPhi: null,
-    targetTheta: null,
-    focusedCityId: activeAlbums[0] ? activeAlbums[0].id : null,
-    dragging: false,
-    dragStartX: 0,
-    dragStartY: 0,
-    dragBasePhi: 0,
-    dragBaseTheta: 0,
-    width: 0,
-  };
-
-  function setGlobeReadout(album) {
-    if (!globeCoordsEl) return;
-    if (album && Array.isArray(album.coords)) {
-      globeCoordsEl.textContent = `${formatCoords(album.coords)} — ${album.name}`;
-    } else if (album) {
-      globeCoordsEl.textContent = album.name;
-    } else {
-      globeCoordsEl.textContent = '';
-    }
-  }
-
-  function buildMarkers() {
-    return activeAlbums
-      .filter((a) => Array.isArray(a.coords) && a.coords.length === 2)
-      .map((a) => {
-        const focused = a.id === globeState.focusedCityId;
-        return {
-          location: a.coords,
-          size: focused ? 0.085 : 0.05,
-          color: focused ? [0.95, 0.80, 0.42] : [0.76, 0.66, 0.42],
-        };
+  const globeView = createGlobeView({
+    container: globeMapEl,
+    fallbackEl: globeFallback,
+    coordsEl: globeCoordsEl,
+    albums: activeAlbums,
+    onSelectCity: (cityId) => switchView('album', cityId, true),
+    onHoverCity: (cityId) => {
+      cityRows.forEach((row) => {
+        row.classList.toggle('is-focused', row.getAttribute('data-city') === cityId);
       });
-  }
-
-  function buildArcs() {
-    const pts = activeAlbums.filter((a) => Array.isArray(a.coords) && a.coords.length === 2);
-    const arcs = [];
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      arcs.push({ from: pts[i].coords, to: pts[i + 1].coords });
-    }
-    return arcs;
-  }
+    },
+  });
 
   function focusCityOnGlobe(cityId) {
-    const album = albumMap[cityId];
-    globeState.focusedCityId = cityId;
     cityRows.forEach((row) => {
       row.classList.toggle('is-focused', row.getAttribute('data-city') === cityId);
     });
-    setGlobeReadout(album);
-    if (album && Array.isArray(album.coords)) {
-      const [phi, theta] = locationToAngles(album.coords[0], album.coords[1]);
-      globeState.targetPhi = phi;
-      globeState.targetTheta = Math.max(-0.85, Math.min(0.85, theta));
-    }
-  }
-
-  function mountGlobe() {
-    if (!globeCanvas || globeState.failed) return;
-    const rect = globeCanvas.getBoundingClientRect();
-    const size = Math.max(220, Math.round(rect.width || 440));
-    if (globeState.instance && Math.abs(size - globeState.width) < 12) return;
-
-    if (globeState.instance) {
-      globeState.instance.destroy();
-      globeState.instance = null;
-    }
-
-    const isMobile = window.innerWidth <= 768;
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-    globeState.width = size;
-
-    const first = activeAlbums.find((a) => Array.isArray(a.coords));
-    if (first && globeState.targetPhi === null) {
-      const [phi, theta] = locationToAngles(first.coords[0], first.coords[1]);
-      globeState.phi = phi - 0.35;
-      globeState.theta = Math.max(-0.85, Math.min(0.85, theta));
-      globeState.targetPhi = phi;
-      globeState.targetTheta = globeState.theta;
-      setGlobeReadout(first);
-    }
-
-    try {
-      globeState.instance = createGlobe(globeCanvas, {
-        devicePixelRatio: dpr,
-        width: size,
-        height: size,
-        phi: globeState.phi,
-        theta: globeState.theta,
-        dark: 1,
-        diffuse: 1.4,
-        mapSamples: isMobile ? 8000 : 16000,
-        mapBrightness: 5.5,
-        mapBaseBrightness: 0.04,
-        baseColor: [0.24, 0.24, 0.27],
-        markerColor: [0.88, 0.72, 0.36],
-        glowColor: [0.16, 0.15, 0.13],
-        arcColor: [0.84, 0.70, 0.37],
-        arcWidth: 0.45,
-        arcHeight: 0.22,
-        scale: 1.02,
-        markers: buildMarkers(),
-        arcs: buildArcs(),
-      });
-    } catch (err) {
-      globeState.failed = true;
-      globeCanvas.hidden = true;
-      if (globeFallback) globeFallback.hidden = false;
-    }
-  }
-
-  function tickGlobe() {
-    if (!globeState.running) return;
-    if (globeState.instance) {
-      if (!globeState.dragging) {
-        if (globeState.targetPhi !== null) {
-          const dPhi = shortestAngleDelta(globeState.phi, globeState.targetPhi);
-          const dTheta = globeState.targetTheta - globeState.theta;
-          globeState.phi += dPhi * 0.085;
-          globeState.theta += dTheta * 0.085;
-        } else if (!prefersReducedMotion) {
-          globeState.phi += 0.0028;
-        }
-      }
-      globeState.instance.update({
-        phi: globeState.phi,
-        theta: globeState.theta,
-        markers: buildMarkers(),
-      });
-    }
-    globeState.rafId = window.requestAnimationFrame(tickGlobe);
+    globeView.focusCity(cityId);
   }
 
   function startGlobe() {
-    mountGlobe();
-    if (globeState.running || globeState.failed) return;
-    globeState.running = true;
-    globeState.rafId = window.requestAnimationFrame(tickGlobe);
+    globeView.show();
   }
 
   function stopGlobe() {
-    globeState.running = false;
-    if (globeState.rafId) {
-      window.cancelAnimationFrame(globeState.rafId);
-      globeState.rafId = 0;
-    }
+    globeView.hide();
   }
 
-  /* Globe pointer drag interaction */
-  if (globeCanvas) {
-    globeCanvas.addEventListener('pointerdown', (e) => {
-      globeState.dragging = true;
-      globeState.targetPhi = null;
-      globeState.dragStartX = e.clientX;
-      globeState.dragStartY = e.clientY;
-      globeState.dragBasePhi = globeState.phi;
-      globeState.dragBaseTheta = globeState.theta;
-      globeCanvas.setPointerCapture(e.pointerId);
+  if (globeResetBtn) {
+    globeResetBtn.addEventListener('click', () => {
+      cityRows.forEach((row) => row.classList.remove('is-focused'));
+      globeView.resetView();
     });
-
-    globeCanvas.addEventListener('pointermove', (e) => {
-      if (!globeState.dragging) return;
-      const dx = e.clientX - globeState.dragStartX;
-      const dy = e.clientY - globeState.dragStartY;
-      globeState.phi = globeState.dragBasePhi + dx * 0.008;
-      globeState.theta = Math.max(-1.0, Math.min(1.0, globeState.dragBaseTheta + dy * 0.006));
-    });
-
-    const endDrag = () => {
-      globeState.dragging = false;
-    };
-    globeCanvas.addEventListener('pointerup', endDrag);
-    globeCanvas.addEventListener('pointercancel', endDrag);
   }
+
+  globeModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-globe-mode');
+      globeModeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+      globeView.setMode(next);
+    });
+  });
 
   window.addEventListener('resize', () => {
-    if (currentView === 'index') mountGlobe();
+    if (currentView === 'index') globeView.resize();
   });
 
   /* Sticky nav blur on scroll */
