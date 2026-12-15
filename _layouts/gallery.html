@@ -2,14 +2,22 @@
 {% assign empty_arr = "" | split: "" %}
 {% assign albums = g.albums | default: empty_arr %}
 {% assign photos = g.photos | default: empty_arr %}
-{% assign hero_src = g.hero.src | default: '/assets/img/about-coast.webp' %}
-{% assign hero_pos = g.hero.position | default: '50% 50%' %}
+{% assign hero_src = g.hero.src | default: '/assets/img/gallery/coast-walk.webp' %}
+{% assign hero_pos = g.hero.position | default: '50% 62%' %}
+{% assign photo_count = photos | size %}
+{% assign active_city_count = 0 %}
+{% for a in albums %}
+  {% assign a_list = photos | where: "album", a.id %}
+  {% if a_list.size > 0 %}
+    {% assign active_city_count = active_city_count | plus: 1 %}
+  {% endif %}
+{% endfor %}
 <!DOCTYPE html>
 <html lang="{{ site.lang | default: 'zh-CN' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0d">
+  <meta name="theme-color" content="#09090b">
   {% seo %}
   <link rel="icon" type="image/svg+xml" href="{{ '/assets/img/favicons/favicon.svg' | relative_url }}">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ '/assets/img/favicons/favicon-32x32.png' | relative_url }}">
@@ -19,101 +27,168 @@
     <script data-goatcounter="https://{{ site.analytics.goatcounter.id }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   {% endif %}
 </head>
-<body class="gallery-body">
+<body class="gallery-body" data-view="landing">
+  <!-- Layer 4: Global Minimal Navigation -->
   <header class="g-nav" id="g-nav">
     <div class="g-nav-inner">
       <a class="g-back" href="{{ '/' | relative_url }}">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M19 12H5"></path>
           <path d="M12 19l-7-7 7-7"></path>
         </svg>
         <span>返回博客</span>
       </a>
-      <a class="g-brand" href="#top">
+
+      <button type="button" class="g-brand" data-go="landing" aria-label="返回画廊入口">
         <span class="g-brand-author">{{ site.title }}</span>
         <span class="g-brand-sep" aria-hidden="true">/</span>
-        <span class="g-brand-title">{{ g.title | default: 'Gallery' }}</span>
-      </a>
+        <span class="g-brand-title">{{ g.short_title | default: 'Gallery' }}</span>
+      </button>
+
       <nav class="g-nav-links" aria-label="画廊导航">
-        <a href="#works">作品</a>
+        <button type="button" class="g-nav-btn" data-go="index" data-nav="index">地球索引</button>
+        <button type="button" class="g-nav-btn" data-go="all" data-nav="all">全部作品</button>
         <a href="{{ '/about/' | relative_url }}">关于</a>
       </nav>
     </div>
   </header>
 
-  <main id="top">
-    <section class="g-hero" aria-label="画廊封面">
+  <main>
+    <!-- Layer 1: Entrance / Opening Wall -->
+    <section class="g-view g-landing is-active" id="view-landing" aria-label="画廊入口">
+      {% if photo_count >= 4 %}
+      <div class="g-wall" aria-hidden="true">
+        {% for p in photos limit: 16 %}
+        <div class="g-wall-tile">
+          <img src="{{ p.thumb | default: p.src | relative_url }}" alt="" loading="eager" decoding="async">
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
       <img
-        class="g-hero-img"
+        class="g-landing-cover"
         src="{{ hero_src | relative_url }}"
-        alt="{{ g.hero.caption | default: g.title | default: 'Gallery Cover' }}"
+        alt="{{ g.hero.caption | default: g.title }}"
         style="object-position: {{ hero_pos }};"
         loading="eager"
         fetchpriority="high"
       >
-      <div class="g-hero-scrim" aria-hidden="true"></div>
-      <div class="g-hero-content">
-        <div class="g-hero-text">
-          <h1 class="g-hero-title">{{ g.title | default: 'Gallery' }}</h1>
-          <p class="g-hero-sub">{{ g.subtitle | default: '业余快门，记录走过的山海与日常' }}</p>
-        </div>
-        <div class="g-hero-actions">
-          <span class="g-hero-meta">{{ photos | size }} 帧{% if albums.size > 0 %} · {{ albums | size }} 个相册{% endif %}</span>
-          <a class="g-enter-btn" href="#works">
-            <span>浏览作品</span>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14"></path>
-              <path d="M19 12l-7 7-7-7"></path>
+      {% endif %}
+      <div class="g-landing-scrim" aria-hidden="true"></div>
+
+      <div class="g-landing-center">
+        <h1 class="g-landing-title">{{ g.title | default: "Fu Qilin's Gallery" }}</h1>
+        <p class="g-landing-sub">{{ g.subtitle | default: '业余快门，记录走过的山海与城市' }}</p>
+        <button type="button" class="g-enter-btn" data-go="index">
+          <span>Enter Gallery</span>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+            <path d="M12 5l7 7-7 7"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="g-landing-foot">
+        <span>{{ active_city_count }} 座城市 · {{ photo_count }} 帧</span>
+      </div>
+    </section>
+
+    <!-- Layer 2: 3D Globe & City Index -->
+    <section class="g-view g-index" id="view-index" aria-label="城市地球索引" hidden>
+      <div class="g-index-inner">
+        <div class="g-globe-col">
+          <div class="g-globe-stage" id="globe-stage">
+            <canvas id="globe-canvas" class="g-globe-canvas" aria-label="可交互 3D 地球，标注已拍摄城市"></canvas>
+            <svg class="g-globe-fallback" id="globe-fallback" viewBox="0 0 240 240" fill="none" aria-hidden="true" hidden>
+              <circle cx="120" cy="120" r="96" stroke="rgba(255,255,255,0.2)" stroke-width="1"></circle>
+              <ellipse cx="120" cy="120" rx="52" ry="96" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
+              <ellipse cx="120" cy="120" rx="96" ry="34" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
+              <line x1="24" y1="120" x2="216" y2="120" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
+              <line x1="120" y1="24" x2="120" y2="216" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
+              <circle cx="152" cy="108" r="4.5" fill="#d6b25e"></circle>
             </svg>
-          </a>
+          </div>
+          <div class="g-globe-readout">
+            <span class="g-globe-coords" id="globe-coords"></span>
+            <span class="g-globe-hint">拖拽旋转地球 · 悬停城市定位</span>
+          </div>
+        </div>
+
+        <div class="g-cities-col">
+          <div class="g-cities-head">
+            <h2 class="g-cities-title">城市索引</h2>
+            <span class="g-cities-meta">{{ active_city_count }} 座城市 · {{ photo_count }} 帧</span>
+          </div>
+
+          <div class="g-city-list" role="list">
+            {% for a in albums %}
+              {% assign a_photos = photos | where: "album", a.id %}
+              {% if a_photos.size > 0 %}
+              <button
+                type="button"
+                class="g-city-row"
+                data-city="{{ a.id }}"
+                role="listitem"
+              >
+                <span class="g-city-names">
+                  <span class="g-city-zh">{{ a.name }}</span>
+                  {% if a.en %}<span class="g-city-en">{{ a.en }}</span>{% endif %}
+                </span>
+                <span class="g-city-right">
+                  <span class="g-city-count">{% if a.year %}{{ a.year }} · {% endif %}{{ a_photos | size }} 帧</span>
+                  <span class="g-city-arrow" aria-hidden="true">→</span>
+                </span>
+              </button>
+              {% endif %}
+            {% endfor %}
+          </div>
+
+          <div class="g-cities-foot">
+            <button type="button" class="g-text-link" data-go="all">查看全部作品 →</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="g-works" id="works" aria-label="摄影作品">
-      <div class="g-toolbar">
-        <div class="g-filters" role="tablist" aria-label="按相册筛选">
-          <button type="button" class="g-filter is-active" data-album="all" role="tab" aria-selected="true">
+    <!-- Layer 3: City Album / All Works View -->
+    <section class="g-view g-album" id="view-album" aria-label="城市相册" hidden>
+      <div class="g-album-bar">
+        <button type="button" class="g-back-index" data-go="index">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="M12 19l-7-7 7-7"></path>
+          </svg>
+          <span>地球索引</span>
+        </button>
+
+        <div class="g-city-pills" role="tablist" aria-label="快速切换城市">
+          <button type="button" class="g-pill" data-city-pill="all" role="tab" aria-selected="false">
             <span>全部</span>
-            <span class="g-count">{{ photos | size }}</span>
+            <span class="g-pill-n">{{ photo_count }}</span>
           </button>
           {% for a in albums %}
             {% assign a_photos = photos | where: "album", a.id %}
-            <button type="button" class="g-filter" data-album="{{ a.id }}" role="tab" aria-selected="false">
+            {% if a_photos.size > 0 %}
+            <button type="button" class="g-pill" data-city-pill="{{ a.id }}" role="tab" aria-selected="false">
               <span>{{ a.name }}</span>
-              <span class="g-count">{{ a_photos | size }}</span>
+              <span class="g-pill-n">{{ a_photos | size }}</span>
             </button>
+            {% endif %}
           {% endfor %}
         </div>
-        <div class="g-status" id="g-status" aria-live="polite"></div>
       </div>
 
-      {% if albums.size > 1 %}
-      <div class="g-album-strip" id="g-album-strip" aria-label="相册索引">
-        {% for a in albums %}
-          {% assign a_photos = photos | where: "album", a.id %}
-          {% assign a_cover = a.cover | default: a_photos.first.thumb | default: a_photos.first.src %}
-          {% if a_cover %}
-          <button type="button" class="g-album-card" data-album-jump="{{ a.id }}">
-            <span class="g-album-thumb">
-              <img src="{{ a_cover | relative_url }}" alt="{{ a.name }}" loading="lazy" decoding="async">
-            </span>
-            <span class="g-album-info">
-              <span class="g-album-name">{{ a.name }}</span>
-              <span class="g-album-meta">{% if a.year %}{{ a.year }} · {% endif %}{{ a_photos | size }} 帧</span>
-            </span>
-          </button>
-          {% endif %}
-        {% endfor %}
-      </div>
-      {% endif %}
+      <header class="g-album-head">
+        <div class="g-album-title-row">
+          <h2 class="g-album-title" id="album-title"></h2>
+          <span class="g-album-en" id="album-en"></span>
+        </div>
+        <div class="g-album-meta-row">
+          <p class="g-album-sub" id="album-sub"></p>
+          <span class="g-album-stats" id="album-stats"></span>
+        </div>
+      </header>
 
-      <div class="g-album-header" id="g-album-header" hidden>
-        <h2 class="g-album-heading" id="g-album-heading"></h2>
-        <p class="g-album-desc" id="g-album-desc"></p>
-      </div>
-
-      {% assign photo_count = photos | size %}
       <div class="g-grid {% if photo_count == 1 %}is-single{% elsif photo_count == 2 %}is-double{% endif %}" id="g-grid">
         {% for p in photos %}
           {% assign ratio = "" %}
@@ -143,7 +218,7 @@
                 {% endif %}
               </figcaption>
             </button>
-            {% if photo_count == 1 and p.caption %}
+            {% if p.caption %}
             <div class="g-single-note">
               <div class="g-single-head">
                 <span class="g-single-title">{{ p.title }}</span>
@@ -158,30 +233,32 @@
         {% endfor %}
       </div>
 
-      <p class="g-empty" id="g-empty" {% if photo_count > 0 %}hidden{% endif %}>这个相册暂时还没有照片。</p>
+      <p class="g-empty" id="g-empty" hidden>这个城市暂时还没有照片。</p>
+
+      <footer class="g-footer" data-pagefind-ignore>
+        {% if g.gear and g.gear.size > 0 %}
+        <div class="g-gear">
+          <span class="g-gear-label">器材</span>
+          <ul class="g-gear-list">
+            {% for item in g.gear %}
+            <li><strong>{{ item.name }}</strong>{% if item.note %}<span>{{ item.note }}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        <div class="g-footer-bar">
+          <div class="g-footer-links">
+            <a href="{{ '/' | relative_url }}">返回博客首页</a>
+            <button type="button" data-go="index">城市地球索引</button>
+            <a href="{{ '/about/' | relative_url }}">关于我</a>
+          </div>
+          <span class="g-copy">© {{ 'now' | date: '%Y' }} {{ site.social.name | default: site.title }}</span>
+        </div>
+      </footer>
     </section>
   </main>
 
-  <footer class="g-footer" data-pagefind-ignore>
-    {% if g.gear and g.gear.size > 0 %}
-    <div class="g-gear">
-      <span class="g-gear-label">器材</span>
-      <ul class="g-gear-list">
-        {% for item in g.gear %}
-        <li><strong>{{ item.name }}</strong>{% if item.note %}<span>{{ item.note }}</span>{% endif %}</li>
-        {% endfor %}
-      </ul>
-    </div>
-    {% endif %}
-    <div class="g-footer-bar">
-      <div class="g-footer-links">
-        <a href="{{ '/' | relative_url }}">返回博客首页</a>
-        <a href="{{ '/about/' | relative_url }}">关于我</a>
-      </div>
-      <span class="g-copy">© {{ 'now' | date: '%Y' }} {{ site.social.name | default: site.title }}</span>
-    </div>
-  </footer>
-
+  <!-- Fullscreen Detail Lightbox -->
   <div class="g-lightbox" id="g-lightbox" role="dialog" aria-modal="true" aria-label="图片详情灯箱" hidden data-pagefind-ignore>
     <div class="lb-topbar">
       <span class="lb-counter" id="lb-counter"></span>
@@ -234,6 +311,6 @@
     "photos": {{ photos | jsonify }}
   }
   </script>
-  <script src="{{ '/assets/js/gallery.js' | relative_url }}" defer></script>
+  <script type="module" src="{{ '/assets/js/gallery.js' | relative_url }}"></script>
 </body>
 </html>

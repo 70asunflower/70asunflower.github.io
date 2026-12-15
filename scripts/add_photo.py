@@ -29,6 +29,46 @@ THUMB_DIR = GALLERY_DIR / "thumbs"
 SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 EXIF_IFD_TAG = 0x8769
 
+# Built-in city lookup: slug -> (Chinese name, English name, [lat, lng])
+CITY_PRESETS = {
+    "shenzhen": ("深圳", "Shenzhen", [22.5431, 114.0579]),
+    "shanghai": ("上海", "Shanghai", [31.2304, 121.4737]),
+    "beijing": ("北京", "Beijing", [39.9042, 116.4074]),
+    "hefei": ("合肥", "Hefei", [31.8206, 117.2272]),
+    "guangzhou": ("广州", "Guangzhou", [23.1291, 113.2644]),
+    "hangzhou": ("杭州", "Hangzhou", [30.2741, 120.1551]),
+    "nanjing": ("南京", "Nanjing", [32.0603, 118.7969]),
+    "suzhou": ("苏州", "Suzhou", [31.2989, 120.5853]),
+    "chengdu": ("成都", "Chengdu", [30.5728, 104.0668]),
+    "chongqing": ("重庆", "Chongqing", [29.5630, 106.5516]),
+    "xian": ("西安", "Xi'an", [34.3416, 108.9398]),
+    "xiamen": ("厦门", "Xiamen", [24.4798, 118.0894]),
+    "qingdao": ("青岛", "Qingdao", [36.0671, 120.3826]),
+    "wuhan": ("武汉", "Wuhan", [30.5928, 114.3055]),
+    "changsha": ("长沙", "Changsha", [28.2282, 112.9388]),
+    "dali": ("大理", "Dali", [25.6065, 100.2676]),
+    "lijiang": ("丽江", "Lijiang", [26.8550, 100.2277]),
+    "hongkong": ("香港", "Hong Kong", [22.3193, 114.1694]),
+    "macau": ("澳门", "Macau", [22.1987, 113.5439]),
+    "taipei": ("台北", "Taipei", [25.0330, 121.5654]),
+    "tokyo": ("东京", "Tokyo", [35.6762, 139.6503]),
+    "yokohama": ("横滨", "Yokohama", [35.4437, 139.6380]),
+    "osaka": ("大阪", "Osaka", [34.6937, 135.5023]),
+    "kyoto": ("京都", "Kyoto", [35.0116, 135.7681]),
+    "kobe": ("神户", "Kobe", [34.6901, 135.1955]),
+    "sapporo": ("札幌", "Sapporo", [43.0618, 141.3545]),
+    "seoul": ("首尔", "Seoul", [37.5665, 126.9780]),
+    "singapore": ("新加坡", "Singapore", [1.3521, 103.8198]),
+    "melbourne": ("墨尔本", "Melbourne", [-37.8136, 144.9631]),
+    "sydney": ("悉尼", "Sydney", [-33.8688, 151.2093]),
+    "brisbane": ("布里斯班", "Brisbane", [-27.4698, 153.0251]),
+    "goldcoast": ("黄金海岸", "Gold Coast", [-28.0167, 153.4000]),
+    "london": ("伦敦", "London", [51.5074, -0.1278]),
+    "paris": ("巴黎", "Paris", [48.8566, 2.3522]),
+    "newyork": ("纽约", "New York", [40.7128, -74.0060]),
+    "sanfrancisco": ("旧金山", "San Francisco", [37.7749, -122.4194]),
+}
+
 
 def slugify(name: str) -> str:
     s = re.sub(r"[^\w\-]+", "-", name.strip().lower())
@@ -189,8 +229,10 @@ def collect_inputs(paths: list[str]) -> list[Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Import photos into _data/gallery.yml")
     parser.add_argument("inputs", nargs="+", help="Image file(s) or folder(s)")
-    parser.add_argument("--album", required=True, help="Album slug id (e.g. shenzhen, street, coast)")
-    parser.add_argument("--album-name", default="", help="Display name if creating a new album")
+    parser.add_argument("--album", required=True, help="Album/city slug id (e.g. shenzhen, shanghai, tokyo)")
+    parser.add_argument("--album-name", default="", help="Chinese display name if creating a new city/album")
+    parser.add_argument("--album-en", default="", help="English display name if creating a new city/album")
+    parser.add_argument("--coords", default="", help="City coordinates 'lat,lng' for 3D globe (auto-filled for known cities)")
     parser.add_argument("--album-subtitle", default="", help="Subtitle if creating a new album")
     parser.add_argument("--id", dest="photo_id", default="", help="Custom slug id (single image only)")
     parser.add_argument("--title", default="", help="Photo title (single image or prefix)")
@@ -212,10 +254,23 @@ def main() -> int:
     data = load_gallery()
     album_id = slugify(args.album)
     if not any(a.get("id") == album_id for a in data["albums"]):
+        preset = CITY_PRESETS.get(album_id.replace("-", ""))
         new_album = {
             "id": album_id,
-            "name": args.album_name or args.album,
+            "name": args.album_name or (preset[0] if preset else args.album),
         }
+        en_name = args.album_en or (preset[1] if preset else "")
+        if en_name:
+            new_album["en"] = en_name
+        coords = None
+        if args.coords:
+            parts = [p.strip() for p in args.coords.split(",")]
+            if len(parts) == 2:
+                coords = [round(float(parts[0]), 4), round(float(parts[1]), 4)]
+        elif preset:
+            coords = preset[2]
+        if coords:
+            new_album["coords"] = coords
         if args.album_subtitle:
             new_album["subtitle"] = args.album_subtitle
         data["albums"].append(new_album)
