@@ -1,3 +1,44 @@
+/* ===== Self-hosted Editorial Typography ===== */
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/assets/fonts/cormorant-garamond-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/assets/fonts/cormorant-garamond-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("/assets/fonts/cormorant-garamond-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/fonts/ibm-plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ===== 4-Layer Darkroom Photography Gallery ===== */
 :root {
   --bg: #09090b;
@@ -10,9 +51,10 @@
   --ink-dim: #8c8a84;
   --accent: #d6b25e;
   --accent-soft: rgba(214, 178, 94, 0.14);
-  --font-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  /* Never fall back to bare `serif` so Windows won't render SimSun */
+  --font-serif: "Cormorant Garamond", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
   --max-w: 1320px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -136,7 +178,9 @@ body:not([data-view="landing"]) .g-nav,
 
 .g-brand-title {
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--ink);
 }
 
@@ -234,12 +278,12 @@ body:not([data-view="landing"]) .g-nav,
 }
 
 .g-landing-title {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   font-family: var(--font-serif);
-  font-size: clamp(2.5rem, 5.5vw, 4.5rem);
+  font-size: clamp(3rem, 6.4vw, 5.2rem);
   font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: 0.02em;
+  line-height: 1.04;
+  letter-spacing: 0.015em;
   color: #f8f6f0;
   text-shadow: 0 4px 28px rgba(0, 0, 0, 0.5);
 }
@@ -442,9 +486,11 @@ body:not([data-view="landing"]) .g-nav,
 }
 
 .g-city-en {
-  font-size: 13.5px;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(16px, 1.5vw, 19px);
   color: var(--ink-dim);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .g-city-right {
@@ -595,9 +641,10 @@ body:not([data-view="landing"]) .g-nav,
 
 .g-album-en {
   font-family: var(--font-serif);
-  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-style: italic;
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem);
   color: var(--ink-dim);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .g-album-meta-row {
