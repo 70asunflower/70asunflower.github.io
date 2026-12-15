@@ -97,23 +97,22 @@
       </div>
     </section>
 
-    <!-- Layer 2: 3D Globe & City Index -->
+    <!-- Layer 2: Full-Viewport 3D Globe Backdrop & City Index -->
     <section class="g-view g-index" id="view-index" aria-label="城市地球索引" hidden>
-      <div class="g-index-inner">
-        <div class="g-globe-col">
-          <div class="g-globe-stage" id="globe-stage">
-            <div id="globe-map" class="g-globe-map" aria-label="3D 卫星地球，标注已去过并留有照片的城市"></div>
-            <svg class="g-globe-fallback" id="globe-fallback" viewBox="0 0 240 240" fill="none" aria-hidden="true" hidden>
-              <circle cx="120" cy="120" r="96" stroke="rgba(255,255,255,0.2)" stroke-width="1"></circle>
-              <ellipse cx="120" cy="120" rx="52" ry="96" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
-              <ellipse cx="120" cy="120" rx="96" ry="34" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
-              <line x1="24" y1="120" x2="216" y2="120" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
-              <line x1="120" y1="24" x2="120" y2="216" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
-              <circle cx="152" cy="108" r="4.5" fill="#d6b25e"></circle>
-            </svg>
-          </div>
-        </div>
+      <div class="g-globe-stage" id="globe-stage" aria-hidden="true">
+        <div id="globe-map" class="g-globe-map"></div>
+        <svg class="g-globe-fallback" id="globe-fallback" viewBox="0 0 240 240" fill="none" hidden>
+          <circle cx="120" cy="120" r="96" stroke="rgba(255,255,255,0.2)" stroke-width="1"></circle>
+          <ellipse cx="120" cy="120" rx="52" ry="96" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
+          <ellipse cx="120" cy="120" rx="96" ry="34" stroke="rgba(255,255,255,0.12)" stroke-width="1"></ellipse>
+          <line x1="24" y1="120" x2="216" y2="120" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
+          <line x1="120" y1="24" x2="120" y2="216" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
+          <circle cx="152" cy="108" r="4.5" fill="#d6b25e"></circle>
+        </svg>
+      </div>
+      <div class="g-index-scrim" aria-hidden="true"></div>
 
+      <div class="g-index-inner">
         <div class="g-cities-col">
           <div class="g-cities-head">
             <h2 class="g-cities-title">城市索引</h2>

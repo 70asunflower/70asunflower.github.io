@@ -197,9 +197,12 @@ export function createGlobeView({ container, fallbackEl, albums }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const baseR = Math.min(width, height) * 0.415;
+    const isMobile = width <= 860;
+    const cx = isMobile ? width * 0.5 : width * 0.34;
+    const cy = isMobile ? height * 0.31 : height * 0.52;
+    const baseR = isMobile
+      ? Math.min(width * 0.41, height * 0.23)
+      : Math.min(width * 0.32, height * 0.40);
     const R = baseR * zoom;
 
     const proj = d3
@@ -352,17 +355,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       ctx.restore();
     });
 
-    /* Soft circular radial feather when zoomed in so canvas never has a rectangular box edge */
-    if (zoom > 1.08) {
-      const feather = Math.min(1, (zoom - 1.08) / 0.5);
-      const maxD = Math.min(width, height) * 0.5;
-      const vig = ctx.createRadialGradient(cx, cy, maxD * 0.58, cx, cy, maxD * 0.99);
-      vig.addColorStop(0, 'rgba(9, 9, 11, 0)');
-      vig.addColorStop(0.75, `rgba(9, 9, 11, ${(0.55 * feather).toFixed(3)})`);
-      vig.addColorStop(1, `rgba(9, 9, 11, ${feather.toFixed(3)})`);
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, width, height);
-    }
+    /* No rectangular box or radial cage — zoomed globe flows freely across the full viewport behind the city list */
 
     if (visible) {
       rafId = window.requestAnimationFrame(draw);
@@ -460,7 +453,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       if (!album || !Array.isArray(album.coords)) return;
       targetLon = album.coords[1];
       targetLat = Math.max(-55, Math.min(55, album.coords[0]));
-      targetZoom = window.innerWidth <= 860 ? 1.85 : 2.35;
+      targetZoom = window.innerWidth <= 860 ? 2.1 : 2.65;
     },
     scheduleResume(delayMs = 1800) {
       clearResumeTimer();
