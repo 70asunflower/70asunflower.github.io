@@ -1,0 +1,23 @@
+title: Gallery
+subtitle: 业余快门，记录走过的山海与日常
+hero:
+  src: /assets/img/gallery/coast-walk.webp
+  position: 50% 62%
+  caption: 海岸山径
+gear: []
+albums:
+- id: coast
+  name: 山海
+  subtitle: 海风、山脊与远方的船
+  year: '2026'
+photos:
+- id: coast-walk
+  title: 海岸山径
+  album: coast
+  src: /assets/img/gallery/coast-walk.webp
+  thumb: /assets/img/gallery/thumbs/coast-walk.webp
+  width: 1024
+  height: 682
+  location: 海岸线
+  date: '2026'
+  caption: 沿着山脊步道望向海面，阴天的海风安静而辽阔。
