@@ -1310,3 +1310,110 @@ body:not([data-view="landing"]) .g-nav,
     padding: 18px;
   }
 }
+
+/* ===== Live Photo Badge & Smooth Video Overlay ===== */
+.g-frame {
+  position: relative;
+}
+
+.g-live-badge {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: rgba(243, 241, 236, 0.92);
+  background: rgba(9, 9, 11, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.g-card.is-live-playing .g-live-badge {
+  color: var(--accent);
+  border-color: rgba(214, 178, 94, 0.55);
+  background: rgba(9, 9, 11, 0.72);
+}
+
+.g-live-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.g-card.is-live-playing .g-live-video {
+  opacity: 1;
+}
+
+/* Lightbox Live Controls & Stage Media Wrapper */
+.lb-live-btn {
+  height: 38px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: rgba(243, 241, 236, 0.88);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.lb-live-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.lb-live-btn.is-playing {
+  color: var(--accent);
+  border-color: rgba(214, 178, 94, 0.56);
+  background: rgba(214, 178, 94, 0.12);
+}
+
+.lb-live-btn[hidden],
+.lb-icon-btn[hidden] {
+  display: none !important;
+}
+
+.lb-media-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+}
+
+.lb-live-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.lb-media-box.is-live-playing .lb-live-video {
+  opacity: 1;
+}

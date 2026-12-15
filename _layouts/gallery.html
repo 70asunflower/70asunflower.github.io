@@ -201,7 +201,7 @@
             {% assign ratio = p.width | append: " / " | append: p.height %}
           {% endif %}
           <figure class="g-item" data-id="{{ p.id }}" data-album="{{ p.album | default: 'uncategorized' }}">
-            <button type="button" class="g-card" data-open-photo="{{ p.id }}" aria-label="查看大图：{{ p.title | default: p.id }}">
+            <button type="button" class="g-card" data-open-photo="{{ p.id }}"{% if p.live %} data-live="{{ p.live | relative_url }}"{% endif %} aria-label="查看大图：{{ p.title | default: p.id }}{% if p.live %}（实况照片）{% endif %}">
               <div class="g-frame"{% if ratio != "" %} style="aspect-ratio: {{ ratio }};"{% endif %}>
                 <img
                   src="{{ p.thumb | default: p.src | relative_url }}"
@@ -212,6 +212,16 @@
                   decoding="async"
                 >
               </div>
+              {% if p.live %}
+              <span class="g-live-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="12" cy="12" r="9" stroke-dasharray="2.5 2.5"></circle>
+                  <circle cx="12" cy="12" r="5"></circle>
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle>
+                </svg>
+                <span>LIVE</span>
+              </span>
+              {% endif %}
               <figcaption class="g-overlay">
                 <span class="g-overlay-title">{{ p.title }}</span>
                 {% if p.location or p.date %}
@@ -268,6 +278,26 @@
     <div class="lb-topbar">
       <span class="lb-counter" id="lb-counter"></span>
       <div class="lb-controls">
+        <button type="button" class="lb-live-btn" id="lb-live-btn" title="播放实况 (L)" aria-label="播放实况照片" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke-dasharray="2.5 2.5"></circle>
+            <circle cx="12" cy="12" r="5"></circle>
+            <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span>LIVE</span>
+        </button>
+        <button type="button" class="lb-icon-btn" id="lb-mute-btn" title="开启或静音声音 (M)" aria-label="开启声音" hidden>
+          <svg class="icon-muted" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <svg class="icon-unmuted" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
         <button type="button" class="lb-icon-btn" id="lb-info-btn" title="显示或隐藏信息 (I)" aria-label="显示或隐藏信息">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10"></circle>
