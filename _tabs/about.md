@@ -21,8 +21,8 @@ title: About
 <div class="section" id="about-me">
   <h3 class="section-title">关于我</h3>
   <div class="section-body">
-    <p>你好，我是 <strong>付琦麟（Fu Qilin）</strong>，现居上海的电子信息硕士研究生，主要关注 AI 推理系统、加速器架构与数字 IC 设计。</p>
-    <p>平时喜欢写技术长文、拆解底层原理，也做一些顺手的小工具。相信 learning by doing——每个项目都是一次把知识落地的机会。</p>
+    <p>你好，我是 <strong>付琦麟（Fu Qilin）</strong>，现居上海的电子信息硕士研究生，目前主要关注 AI、计算机体系结构与天基算力。</p>
+    <p>这里用来记录我读过的资料、写过的技术笔记和折腾出来的小工具。习惯边学边做，在真实问题里把概念摸透。</p>
     <p><strong><a href="https://github.com/70asunflower" target="_blank" rel="noopener">查看我的 GitHub →</a></strong></p>
   </div>
 </div>
