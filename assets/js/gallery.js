@@ -1,4 +1,5 @@
 import createGlobe from './lib/cobe.js';
+import { renderCityTracks } from './lib/track-card.js';
 
 const dataEl = document.getElementById('gallery-data');
 if (dataEl) {
@@ -35,6 +36,7 @@ if (dataEl) {
   const albumEnEl = document.getElementById('album-en');
   const albumSubEl = document.getElementById('album-sub');
   const albumStatsEl = document.getElementById('album-stats');
+  const tracksEl = document.getElementById('g-tracks');
   const grid = document.getElementById('g-grid');
   const emptyEl = document.getElementById('g-empty');
   const items = Array.from(document.querySelectorAll('.g-item'));
@@ -358,6 +360,7 @@ if (dataEl) {
       if (albumStatsEl) {
         albumStatsEl.textContent = `${activeAlbums.length} 座城市 · ${visiblePhotos.length} 帧`;
       }
+      renderCityTracks(tracksEl, []);
     } else {
       const info = albumMap[currentCity];
       if (albumTitleEl) albumTitleEl.textContent = info.name || currentCity;
@@ -370,6 +373,7 @@ if (dataEl) {
         parts.push(`${visiblePhotos.length} 帧`);
         albumStatsEl.textContent = parts.join(' · ');
       }
+      renderCityTracks(tracksEl, info.tracks || []);
     }
   }
 

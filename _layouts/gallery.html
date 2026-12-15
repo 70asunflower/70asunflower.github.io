@@ -189,6 +189,8 @@
         </div>
       </header>
 
+      <div class="g-tracks" id="g-tracks" hidden aria-label="徒步轨迹路线"></div>
+
       <div class="g-grid {% if photo_count == 1 %}is-single{% elsif photo_count == 2 %}is-double{% endif %}" id="g-grid">
         {% for p in photos %}
           {% assign ratio = "" %}

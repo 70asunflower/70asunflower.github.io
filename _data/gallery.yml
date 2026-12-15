@@ -1,31 +1,32 @@
-title: "Fu Qilin's Gallery"
+title: Fu Qilin's Gallery
 short_title: Gallery
 subtitle: 业余快门，记录走过的山海与城市
 hero:
   src: /assets/img/gallery/coast-walk.webp
-  position: "50% 62%"
+  position: 50% 62%
   caption: 海岸山径
-
-# 选填：填入相机、镜头或手机后会自动在页脚展示，留空则自动隐藏
 gear: []
-
-# 城市 / 相册索引：地球打点、城市列表与城市相册页全部由此自动生成，绝无死链
 albums:
-  - id: shenzhen
-    name: 深圳
-    en: Shenzhen
-    coords: [22.5431, 114.0579]
-    subtitle: 山海之间，海风与慢步栈道
-    year: "2026"
-
+- id: shenzhen
+  name: 深圳
+  en: Shenzhen
+  coords:
+  - 22.5431
+  - 114.0579
+  subtitle: 山海之间，海风与慢步栈道
+  year: '2026'
+  tracks:
+  - id: dongxichong
+    name: 东西涌海岸线穿越
+    data: /assets/data/tracks/dongxichong.json
 photos:
-  - id: coast-walk
-    title: 海岸山径
-    album: shenzhen
-    src: /assets/img/gallery/coast-walk.webp
-    thumb: /assets/img/gallery/thumbs/coast-walk.webp
-    width: 1024
-    height: 682
-    location: 深圳 · 海岸线
-    date: "2026"
-    caption: 沿着山脊步道望向海面，阴天的海风安静而辽阔。
+- id: coast-walk
+  title: 海岸山径
+  album: shenzhen
+  src: /assets/img/gallery/coast-walk.webp
+  thumb: /assets/img/gallery/thumbs/coast-walk.webp
+  width: 1024
+  height: 682
+  location: 深圳 · 东西涌
+  date: '2026-12-12'
+  caption: 沿着山脊步道望向海面，阴天的海风安静而辽阔。
