@@ -28,9 +28,7 @@ if (dataEl) {
 
   const globeMapEl = document.getElementById('globe-map');
   const globeFallback = document.getElementById('globe-fallback');
-  const globeCoordsEl = document.getElementById('globe-coords');
-  const globeResetBtn = document.getElementById('globe-reset');
-  const globeModeBtns = Array.from(document.querySelectorAll('[data-globe-mode]'));
+  const cityListEl = document.querySelector('.g-city-list');
   const cityRows = Array.from(document.querySelectorAll('.g-city-row'));
 
   const cityPills = Array.from(document.querySelectorAll('[data-city-pill]'));
@@ -82,14 +80,7 @@ if (dataEl) {
   const globeView = createGlobeView({
     container: globeMapEl,
     fallbackEl: globeFallback,
-    coordsEl: globeCoordsEl,
     albums: activeAlbums,
-    onSelectCity: (cityId) => switchView('album', cityId, true),
-    onHoverCity: (cityId) => {
-      cityRows.forEach((row) => {
-        row.classList.toggle('is-focused', row.getAttribute('data-city') === cityId);
-      });
-    },
   });
 
   function focusCityOnGlobe(cityId) {
@@ -100,6 +91,7 @@ if (dataEl) {
   }
 
   function startGlobe() {
+    cityRows.forEach((row) => row.classList.remove('is-focused'));
     globeView.show();
   }
 
@@ -107,20 +99,12 @@ if (dataEl) {
     globeView.hide();
   }
 
-  if (globeResetBtn) {
-    globeResetBtn.addEventListener('click', () => {
+  if (cityListEl) {
+    cityListEl.addEventListener('mouseleave', () => {
       cityRows.forEach((row) => row.classList.remove('is-focused'));
-      globeView.resetView();
+      globeView.scheduleResume(1800);
     });
   }
-
-  globeModeBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.getAttribute('data-globe-mode');
-      globeModeBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
-      globeView.setMode(next);
-    });
-  });
 
   window.addEventListener('resize', () => {
     if (currentView === 'index') globeView.resize();
