@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fu Qilin · 原版精修预览</title>
+<link rel="stylesheet" href="https://70asunflower.github.io/assets/css/jekyll-theme-chirpy.css">
+<link rel="stylesheet" href="../assets/lib/fonts/main.css">
+<link rel="stylesheet" href="../assets/lib/fontawesome-free/css/all.min.css">
+<script src="https://70asunflower.github.io/assets/js/dist/theme.min.js"></script>
+<style>
+/* Only the homepage content and a few sidebar details differ from Chirpy. */
+#sidebar .site-title {color:var(--heading-color);font-size:1.72rem}
+#sidebar .site-subtitle {font-size:.92rem}
+#sidebar .nav-link {font-size:.94rem}
+#sidebar .nav-item.active i {color:var(--brand)}
+#topbar-wrapper {margin-bottom:.65rem}
+#panel-wrapper .access {margin-top:1.6rem}
+#panel-wrapper .panel-heading {font-size:1.02rem}
+#access-lastmod .content a {font-size:.91rem}
+#panel-wrapper .post-tag {border-radius:6px;padding:.13rem .52rem}
+#panel-wrapper .text-truncate {line-height:2.25!important}
+main {--edge:var(--main-border-color);--quiet:color-mix(in srgb,var(--text-muted-color),var(--heading-color) 22%)}
+main a {color:var(--heading-color);transition:color .18s,border-color .18s}
+main a:hover {color:var(--brand);border-bottom-color:transparent}
+.intro {display:grid;grid-template-columns:34% 1fr;overflow:hidden;background:var(--card-bg);border:1px solid var(--edge);border-radius:13px}
+.mascot {position:relative;min-height:252px;background:#88c8e5}
+.mascot img {position:absolute;width:100%;height:100%;inset:0;object-fit:cover;object-position:50% 55%}
+.bio {align-self:center;padding:1.55rem clamp(1.3rem,2.4vw,2.35rem)}
+.bio h1 {font-size:clamp(1.52rem,2.1vw,1.86rem);font-weight:600;line-height:1.4;letter-spacing:0;margin:0 0 .85rem}
+.bio h1 span {padding-bottom:.1rem;border-bottom:3px solid var(--brand-line)}
+.bio p {font-size:.99rem;line-height:1.85;margin:0}
+.interests,.contacts,.section-head,.work-top,.byline,.category {display:flex;align-items:center}
+.interests {flex-wrap:wrap;gap:.45rem;margin:.9rem 0 1.25rem}
+.interests span {font-size:.8rem;background:var(--pill-bg);color:var(--pill-text);border-radius:6px;padding:.15rem .55rem}
+.contacts {gap:1.4rem;font-size:.93rem}
+.contacts i {margin-right:.4rem}
+.contacts a:last-child {color:var(--quiet);font-size:.88rem}
+.contacts a:last-child i,.more i {font-size:.72rem;margin-left:.35rem}
+.section-head {justify-content:space-between;margin:2rem 0 1rem}
+.section-head h2 {font-size:1.42rem;margin:0;line-height:1.5;font-weight:600}
+.section-head h2 i {font-size:1.12rem;color:var(--brand);margin-right:.65rem;vertical-align:2px}
+.more {font-size:.88rem;color:var(--quiet)}
+.works,.categories {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.work {background:var(--card-bg);border:1px solid var(--edge);border-radius:11px;padding:1.15rem 1.2rem;display:block}
+.work:hover {border-color:var(--brand);color:var(--heading-color)}
+.work-top {gap:.68rem}
+.work-top>i:first-child {color:var(--brand);font-size:1.05rem}
+.work strong {font-size:1.05rem;line-height:1.5;font-weight:600}
+.work small {margin-left:auto;white-space:nowrap;color:var(--quiet);font-size:.8rem}
+.work p,.article-link p {font-size:.92rem;line-height:1.7;color:var(--quiet);margin:.52rem 0 0;text-wrap:pretty}
+#latest .section-head {margin-bottom:.25rem}
+.article-link {display:block;padding:1.15rem 0 1.25rem;border-top:1px solid var(--edge)}
+.article-link:first-of-type {border:0}
+.article-link h3 {color:inherit;font-size:1.13rem;font-weight:600;line-height:1.55;margin:0}
+.article-link p {margin:.38rem 0 .58rem}
+.byline {font-size:.82rem;color:var(--quiet);gap:.6rem;font-variant-numeric:tabular-nums}
+.byline i {font-size:.78rem;margin-right:-.2rem}
+.byline span:before {content:"";display:inline-block;background:var(--accent);border-radius:50%;width:6px;height:6px;vertical-align:2px;margin:0 .45rem 0 .2rem}
+.categories {grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1.5rem}
+.category {justify-content:space-between;border-top:1px solid var(--edge);padding:.8rem 0;font-size:.95rem}
+.category small {color:var(--quiet)}
+#categories .section-head {margin-top:1rem}
+#search-results a {display:block;width:100%;border-bottom:1px solid var(--main-border-color);padding:1rem 0}
+@media(max-width:767.98px){
+ #topbar-wrapper {margin-bottom:.35rem}
+ .intro {display:block;position:relative}
+ .mascot {position:absolute;top:1.25rem;left:1.1rem;width:clamp(70px,21vw,96px);aspect-ratio:1;min-height:0;border-radius:12px;overflow:hidden}
+ .bio {padding:1.2rem 1.1rem}
+ .bio h1,.bio .identity {margin-left:calc(clamp(70px,21vw,96px) + 1rem)}
+ .bio h1 {font-size:1.35rem;margin-bottom:.45rem}
+ .bio .identity {font-size:.87rem;line-height:1.65;min-height:calc(clamp(70px,21vw,96px) - 38px);text-wrap:balance}
+ .bio .detail {font-size:.93rem;line-height:1.7;margin-top:.85rem;text-wrap:balance}
+ .interests {margin:.65rem 0 .95rem}
+ .contacts {font-size:.9rem;gap:1rem}
+ .section-head {margin:1.6rem 0 .75rem}
+ .section-head h2 {font-size:1.26rem}
+ .works {gap:.65rem}
+ .work {padding:.92rem .82rem}
+ .work-top {gap:.45rem}
+ .work-top>i:first-child {font-size:.86rem}
+ .work strong {font-size:.93rem}
+ .work small {display:none}
+ .work p {font-size:.84rem;line-height:1.6;margin-top:.45rem}
+ .article-link {padding:1rem 0}
+ .article-link h3 {font-size:1.03rem}
+ .article-link p {font-size:.89rem}
+ .categories {grid-template-columns:1fr 1fr}
+}
+@media(max-width:500px){
+ .works {display:flex;flex-direction:column;gap:0;border:1px solid var(--edge);border-radius:10px;background:var(--card-bg);padding:0 .95rem}
+ .work {border:0;background:none;border-radius:0;padding:.8rem 0}
+ .work+.work {border-top:1px solid var(--edge)}
+ .work strong {font-size:.98rem}
+ .work-top {gap:.6rem}
+ .work small {display:block}
+ .work p {font-size:.84rem;margin:.2rem 0 0 1.7rem;text-wrap:balance}
+ .more {font-size:.82rem}
+}
+@media(max-width:350px){
+ .bio h1 {font-size:1.18rem}
+ .contacts {gap:.75rem}
+ .work small {display:none}
+}
+</style>
+</head>
+<body id="home">
+<aside aria-label="Sidebar" id="sidebar" class="d-flex flex-column align-items-end">
+<header class="profile-wrapper"> <a href="#home" id="avatar" class="rounded-circle"><img src="../assets/img/avatar.jpg" width="112" height="112" alt="avatar" onerror="this.style.display='none'"></a> <a class="site-title d-block" href="#home">Fu Qilin</a><p class="site-subtitle fst-italic mb-0">AI · 芯片 · 系统 · 阅读 · 创造</p>
+</header>
+<nav class="flex-column flex-grow-1 w-100 ps-0">
+<ul class="nav">
+<li class="nav-item active"> <a href="#home" class="nav-link"> <i class="fa-fw fas fa-home"></i> <span>首页</span> </a>
+<li class="nav-item"> <a href="https://70asunflower.github.io/categories/" class="nav-link"> <i class="fa-fw fas fa-stream"></i> <span>分类</span> </a>
+<li class="nav-item"> <a href="https://70asunflower.github.io/tags/" class="nav-link"> <i class="fa-fw fas fa-tags"></i> <span>标签</span> </a>
+<li class="nav-item"> <a href="https://70asunflower.github.io/archives/" class="nav-link"> <i class="fa-fw fas fa-archive"></i> <span>归档</span> </a>
+<li class="nav-item"> <a href="https://70asunflower.github.io/gallery/" class="nav-link"> <i class="fa-fw fas fa-camera"></i> <span>摄影</span> </a>
+<li class="nav-item"> <a href="https://70asunflower.github.io/about/" class="nav-link"> <i class="fa-fw fas fa-info-circle"></i> <span>关于</span> </a>
+</ul>
+</nav><div class="sidebar-bottom d-flex flex-wrap align-items-center w-100"><div class="btn-group dropup">
+<button type="button" class="btn btn-link nav-link" aria-label="Switch Mode" id="mode-toggle" data-bs-toggle="dropdown" ><i class="fa-regular fa-sun" data-theme-mode="light"></i><i class="fa-regular fa-moon" data-theme-mode="dark"></i><i class="fa-solid fa-display" data-theme-mode="system"></i></button>
+<ul class="dropdown-menu rounded-3 mb-1 p-1">
+<li>
+<button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="light"><i class="fa-regular fa-sun" data-theme-mode="light"></i>浅色</button>
+<li>
+<button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="dark"><i class="fa-regular fa-moon" data-theme-mode="dark"></i>深色</button>
+<li>
+<button class="dropdown-item d-flex align-items-center" type="button" data-theme-mode="system"><i class="fa-solid fa-display" data-theme-mode="system"></i>跟随系统</button>
+</ul></div><span class="icon-border"></span> <a href="https://github.com/70asunflower" aria-label="github" target="_blank" rel="noopener noreferrer" > <i class="fab fa-github"></i> </a> <a href="https://blog.csdn.net/Qnesp?spm=1011.2415.3001.5343" aria-label="csdn" target="_blank" rel="noopener noreferrer" > <i class="fab fa-csdn"></i> </a> <a href="https://www.xiaohongshu.com/user/profile/6156e8f5000000000202354c" aria-label="xiaohongshu" target="_blank" rel="noopener noreferrer" > <i class="fab fa-xiaohongshu"></i> </a> <a href="javascript:void(location.href = 'mailto:' + ['1982043113','qq.com'].join('@'))" aria-label="email" > <i class="fas fa-envelope"></i> </a> <a href="https://70asunflower.github.io/feed.xml" aria-label="rss" > <i class="fas fa-rss"></i> </a></div>
+</aside><div id="main-wrapper" class="d-flex justify-content-center"><div class="container d-flex flex-column px-xxl-5">
+<header id="topbar-wrapper" class="flex-shrink-0" aria-label="Top Bar"><div id="topbar" class="d-flex align-items-center justify-content-between px-lg-3 h-100" >
+<nav id="breadcrumb" aria-label="Breadcrumb"> <span>首页</span>
+</nav>
+<button type="button" id="sidebar-trigger" class="btn btn-link" aria-label="Sidebar"> <i class="fas fa-bars fa-fw"></i> </button><div id="topbar-title"> Fu Qilin</div>
+<button type="button" id="search-trigger" class="btn btn-link" aria-label="Search"> <i class="fas fa-search fa-fw"></i> </button> <search id="search" class="align-items-center ms-3 ms-lg-0"> <i class="fas fa-search fa-fw"></i> <input class="form-control" id="search-input" type="search" aria-label="search" autocomplete="off" placeholder="搜索文章标题…" > </search>
+<button type="button" class="btn btn-link text-decoration-none" id="search-cancel">取消</button></div>
+</header><div class="row flex-grow-1"><main aria-label="Main Content" class="col-12 col-lg-11 col-xl-9 px-md-4">
+<div class="px-xl-1">
+<section class="intro" aria-label="关于我">
+ <div class="mascot"><img src="../assets/img/xiaoxin-gaze.webp" alt="蜡笔小新" title="动感光波 → 嗯？不对，是我在写博客 🖍️" width="1170" height="1170"></div>
+ <div class="bio">
+  <h1>你好，我是<span>付琦麟</span></h1>
+  <p class="identity">现居上海，电子信息硕士研究生。</p>
+  <p class="detail">写技术笔记，聊读过的书，分享自己做的小工具。</p>
+  <div class="interests"><span>AI</span><span>计算机体系结构</span><span>天基算力</span></div>
+  <div class="contacts">
+   <a href="https://github.com/70asunflower"><i class="fab fa-github"></i>GitHub</a>
+   <a href="mailto:1982043113@qq.com"><i class="fas fa-envelope"></i>邮箱</a>
+   <a href="https://70asunflower.github.io/about/">关于我<i class="fas fa-arrow-right"></i></a>
+  </div>
+ </div>
+</section>
+<section>
+ <div class="section-head"><h2><i class="fas fa-star fa-fw"></i>代表作</h2></div>
+ <div class="works">
+  <a class="work" href="https://70asunflower.github.io/posts/the-data-center-as-a-computer-ai-guide/">
+   <div class="work-top"><i class="fas fa-server fa-fw"></i><strong>数据中心架构精读</strong><small>35 篇</small></div>
+   <p>读《The Data Center as a Computer》，从网络拓扑到加速器。</p>
+  </a>
+  <a class="work" href="https://70asunflower.github.io/posts/research-and-methodology/">
+   <div class="work-top"><i class="fas fa-flask fa-fw"></i><strong>科研与方法论</strong><small>8 篇</small></div>
+   <p>怎么判断选题有没有新意？怎样用实验结果支撑论文的观点？</p>
+  </a>
+  <a class="work" href="https://github.com/70asunflower/ChatShot">
+   <div class="work-top"><i class="fab fa-chrome fa-fw"></i><strong>ChatShot</strong><small>开源项目</small></div>
+   <p>选中几段 AI 对话，拼成一张长图，保留代码、表格和公式的排版。</p>
+  </a>
+  <a class="work" href="https://github.com/70asunflower/ai-learning-journey">
+   <div class="work-top"><i class="fas fa-book-open fa-fw"></i><strong>AI Learning Journey</strong><small>学习笔记</small></div>
+   <p>学习大模型微调、量化和推理部署时，我用过的资料和做的笔记。</p>
+  </a>
+ </div>
+</section>
+<section id="latest">
+ <div class="section-head"><h2><i class="fas fa-pen-fancy fa-fw"></i>最新文章</h2><a href="https://70asunflower.github.io/archives/" class="more">全部文章<i class="fas fa-arrow-right"></i></a></div>
+ <a class="article-link" href="https://70asunflower.github.io/posts/perplexity-llm-metric-guide/">
+  <h3>大模型的「困惑度」到底在衡量什么？</h3>
+  <p>从下一个词的概率讲起，用 PyTorch 算一遍困惑度，再看不同分词器为什么会影响结果。</p>
+  <div class="byline"><i class="far fa-calendar"></i><time datetime="2026-12-07">2026/12/07</time><span style="--accent:#5b89b8">教程</span></div>
+ </a>
+ <a class="article-link" href="https://70asunflower.github.io/posts/kopia-backup-tutorial-windows/">
+  <h3>Kopia 备份新手图文教程（Windows）</h3>
+  <p>从第一次创建仓库到恢复文件，一步步设置自动备份，检查备份能否正常使用。</p>
+  <div class="byline"><i class="far fa-calendar"></i><time datetime="2026-11-03">2026/11/03</time><span style="--accent:#5b89b8">教程</span></div>
+ </a>
+ <a class="article-link" href="https://70asunflower.github.io/posts/one-repo-five-agents/">
+  <h3>不再给每个 Agent 复制一份技能</h3>
+  <p>五个 AI Agent 共用一套技能。用一个仓库和目录联结，解决副本不同步和链接失效的问题。</p>
+  <div class="byline"><i class="far fa-calendar"></i><time datetime="2026-11-01">2026/11/01</time><span style="--accent:#5a9894">工程实践</span></div>
+ </a>
+ <a class="article-link" href="https://70asunflower.github.io/posts/transistors-to-logic-gates-cmos-guide/">
+  <h3>从晶体管到逻辑门，理解 CMOS 设计</h3>
+  <p>从 CMOS 对偶原则出发，推导 NAND、NOR、AOI21 和 XOR 的晶体管结构。</p>
+  <div class="byline"><i class="far fa-calendar"></i><time datetime="2026-10-15">2026/10/15</time><span style="--accent:#8c74a8">数字 IC</span></div>
+ </a>
+ <a class="article-link" href="https://70asunflower.github.io/posts/cad-as-code-3d-parametric-modeling-web-review/">
+  <h3>用 AI Agent 做 3D 参数化建模与交互审查</h3>
+  <p>用 Python 定义模型，把几何建模、文件导出与浏览器里的三维审查串起来。</p>
+  <div class="byline"><i class="far fa-calendar"></i><time datetime="2026-09-14">2026/09/14</time><span style="--accent:#5a9894">工程实践</span></div>
+ </a>
+</section>
+<section id="categories">
+ <div class="section-head"><h2><i class="fas fa-layer-group fa-fw"></i>更多分类</h2><a href="https://70asunflower.github.io/categories/" class="more">全部分类<i class="fas fa-arrow-right"></i></a></div>
+ <div class="categories">
+  <a class="category" href="https://70asunflower.github.io/posts/memo/">技术备忘<small>24 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/posts/books/">读书笔记<small>3 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/posts/my-products/">自建作品<small>2 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/posts/tutorial/">实用教程<small>4 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E5%B7%A5%E7%A8%8B%E5%AE%9E%E8%B7%B5/">工程实践<small>2 篇</small></a>
+  <a class="category" href="https://70asunflower.github.io/categories/%E6%95%B0%E5%AD%97ic/">数字 IC<small>1 篇</small></a>
+ </div>
+</section>
+</div>
+</main>
+<aside aria-label="Panel" id="panel-wrapper" class="col-xl-3 ps-2 text-muted"><div class="access">
+<section id="access-lastmod"><h2 class="panel-heading">最近更新</h2>
+<ul class="content list-unstyled ps-0 pb-1 ms-1 mt-2">
+<li class="text-truncate lh-lg"> <a href="https://70asunflower.github.io/posts/perplexity-llm-metric-guide/">大模型的困惑度</a>
+<li class="text-truncate lh-lg"> <a href="https://70asunflower.github.io/posts/kopia-backup-tutorial-windows/">Kopia 备份入门</a>
+<li class="text-truncate lh-lg"> <a href="https://70asunflower.github.io/posts/one-repo-five-agents/">五个 Agent 共用一套技能</a>
+<li class="text-truncate lh-lg"> <a href="https://70asunflower.github.io/posts/transistors-to-logic-gates-cmos-guide/">从晶体管到逻辑门</a>
+<li class="text-truncate lh-lg"> <a href="https://70asunflower.github.io/posts/cad-as-code-3d-parametric-modeling-web-review/">AI 辅助 3D 参数化建模</a>
+</ul>
+</section>
+<section><h2 class="panel-heading">热门标签</h2><div class="d-flex flex-wrap mt-3 mb-1 me-3"> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/ai-infra/">ai-infra</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/datacenter/">datacenter</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/distributed-computing/">distributed-computing</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/wsc/">wsc</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/inference/">inference</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/gpu/">gpu</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/%E7%A0%94%E7%A9%B6%E7%94%9F/">研究生</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/ai-chip/">ai-chip</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/chip-design/">chip-design</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/cuda/">cuda</a></div>
+</section></div>
+</aside></div><div class="row"><div id="tail-wrapper" class="col-12 col-lg-11 col-xl-9 px-md-4"><footer aria-label="Site Info" class=" d-flex flex-column justify-content-center text-muted flex-lg-row justify-content-lg-between align-items-lg-center pb-lg-3 " ><p>© <time>2026</time> <a href="https://github.com/70asunflower">Fu Qilin</a>. <span data-bs-toggle="tooltip" data-bs-placement="top" title="除非另有说明，本网站上的博客文章均由作者按照知识共享署名 4.0 国际 (CC BY 4.0) 许可协议进行授权。" >保留部分权利。</span></p><p>本站采用 <a href="https://jekyllrb.com" target="_blank" rel="noopener">Jekyll</a> 主题 <a data-bs-toggle="tooltip" data-bs-placement="top" title="v7.6.0" href="https://github.com/cotes2020/jekyll-theme-chirpy" target="_blank" rel="noopener" >Chirpy</a></p>
+</footer></div></div><div id="search-result-wrapper" class="d-flex justify-content-center d-none"><div class="col-11 content"><div id="search-hints">
+<section><h2 class="panel-heading">热门标签</h2><div class="d-flex flex-wrap mt-3 mb-1 me-3"> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/ai-infra/">ai-infra</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/datacenter/">datacenter</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/distributed-computing/">distributed-computing</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/wsc/">wsc</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/inference/">inference</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/gpu/">gpu</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/%E7%A0%94%E7%A9%B6%E7%94%9F/">研究生</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/ai-chip/">ai-chip</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/chip-design/">chip-design</a> <a class="post-tag btn btn-outline-primary" href="https://70asunflower.github.io/tags/cuda/">cuda</a></div>
+</section></div><div id="search-results" class="d-flex flex-wrap justify-content-center text-muted mt-3"></div></div></div></div>
+<aside aria-label="Scroll to Top">
+<button id="back-to-top" type="button" class="btn btn-lg btn-box-shadow"> <i class="fas fa-angle-up"></i> </button>
+</aside></div><div id="mask" class="d-none position-fixed w-100 h-100 z-1"></div>
+<script src="../assets/lib/dayjs/dayjs.min.js"></script>
+<script src="../assets/lib/dayjs/plugin/relativeTime.js"></script>
+<script src="../assets/lib/dayjs/plugin/localizedFormat.js"></script>
+<script src="https://70asunflower.github.io/assets/js/dist/home.min.js"></script>
+<!-- Local title index for the offline preview. -->
+<template id="index">
+ <a href="https://70asunflower.github.io/posts/perplexity-llm-metric-guide/">一文吃透大模型的“困惑度”（Perplexity）：从直觉、数学、代码实战到 2026 前沿红线之争</a>
+ <a href="https://70asunflower.github.io/posts/kopia-backup-tutorial-windows/">Kopia 备份新手图文教程（Windows）</a>
+ <a href="https://70asunflower.github.io/posts/one-repo-five-agents/">不再给每个 agent 复制一份技能</a>
+ <a href="https://70asunflower.github.io/posts/transistors-to-logic-gates-cmos-guide/">从晶体管到逻辑门：CMOS 设计的“万能公式”完全指南</a>
+ <a href="https://70asunflower.github.io/posts/cad-as-code-3d-parametric-modeling-web-review/">AI Agent 驱动的 3D 参数化建模与 Web 交互审查全流程开发指南 (CAD as Code)</a>
+ <a href="https://70asunflower.github.io/posts/experiment-credibility-four-qualifications/">实验怎么做才可信：把结果变成证据的四种资格</a>
+ <a href="https://70asunflower.github.io/posts/how-to-judge-novelty-literature-survey-guide/">怎么判断别人有没有做过：从检索到缺口判断的文献调研指南</a>
+ <a href="https://70asunflower.github.io/posts/7-6-self-driving-systems/">7.6 Self-driving systems</a>
+ <a href="https://70asunflower.github.io/posts/7-5-software-defined-data-center-7-5-1-software-defined-power/">7.5 Software-defined data center 中的 7.5.1 Software-defined power</a>
+ <a href="https://70asunflower.github.io/posts/7-5-2-software-defined-fleet/">7.5.2 Software-defined fleet</a>
+ <a href="https://70asunflower.github.io/posts/7-4-software-defined-storage-7-4-1-storage-workload-diversity/">7.4 Software-defined storage 和 7.4.1 Storage workload diversity</a>
+ <a href="https://70asunflower.github.io/posts/7-4-2-transparent-ssd-caching-7-4-3-trading-data-center-space-between-compute-and-storage-7-4-4-other-software-managed-hardware-optimizations/">7.4.2 Transparent SSD caching、7.4.3 Trading data center space between compute and storage、7.4.4 Other software-managed hardware optimizations</a>
+ <a href="https://70asunflower.github.io/posts/7-3-5-ddos-attack-mitigation-7-3-6-what-s-next-for-sdn/">7.3.5 DDoS attack mitigation 和 7.3.6 What’s next for SDN</a>
+ <a href="https://70asunflower.github.io/posts/7-3-3-bandwidth-enforcer-7-3-4-b4-traffic-engineering/">7.3.3 Bandwidth enforcer 和 7.3.4 B4 traffic engineering</a>
+ <a href="https://70asunflower.github.io/posts/writing-results-as-argument-guide/">把结果写成论证：一份面向研究生的论文写作指南</a>
+ <a href="https://70asunflower.github.io/posts/tutorial/">Tutorial · 实战教程导览</a>
+ <a href="https://70asunflower.github.io/posts/thesis-mainline-design/">一条主线怎么长出来：学位论文的设计、检验与推进</a>
+ <a href="https://70asunflower.github.io/posts/my-products/">自建作品导览</a>
+ <a href="https://70asunflower.github.io/posts/memo/">Memo · 技术备忘导览</a>
+ <a href="https://70asunflower.github.io/posts/books/">Books · 读书笔记导览</a>
+ <a href="https://70asunflower.github.io/posts/what-is-academic-publishing/">学术发表是什么：写给研究生的机制说明</a>
+ <a href="https://70asunflower.github.io/posts/research-and-methodology/">科研及方法论</a>
+ <a href="https://70asunflower.github.io/posts/contribution-research-innovation-judgment-guide/">贡献是什么：写给研究生的科研创新判断指南</a>
+ <a href="https://70asunflower.github.io/posts/choosing-journals-and-conferences-guide/">选刊与选会：从候选集到录用的完整实操指南</a>
+ <a href="https://70asunflower.github.io/posts/container-server-three-part-collection/">容器与服务器：从「一个进程怎么被关进笼子」到「为什么你的服务器跑不了 Docker」</a>
+ <a href="https://70asunflower.github.io/posts/ai-chip-specs-precision-sparsity-compute/">读懂 AI 芯片规格表：精度、稀疏与算力完全指南</a>
+ <a href="https://70asunflower.github.io/posts/7-3-software-defined-networks/">7.3 Software-defined networks</a>
+ <a href="https://70asunflower.github.io/posts/7-3-1-jupiter-topology-and-traffic-engineering-7-3-2-network-aware-scheduling/">7.3.1 Jupiter topology and traffic engineering 和 7.3.2 Network aware scheduling</a>
+ <a href="https://70asunflower.github.io/posts/7-2-software-defined-accelerators/">7.2 Software-defined accelerators</a>
+ <a href="https://70asunflower.github.io/posts/7-1-software-defined-servers/">7.1 Software-defined servers</a>
+ <a href="https://70asunflower.github.io/posts/7-1-3-case-study-platform-aware-scheduling/">7.1.3 Case study: Platform-aware scheduling</a>
+ <a href="https://70asunflower.github.io/posts/7-1-2-case-study-library-optimizations/">7.1.2 Case study: Library optimizations</a>
+ <a href="https://70asunflower.github.io/posts/6-4-networking/">6.4 Networking</a>
+ <a href="https://70asunflower.github.io/posts/6-4-6-special-purpose-networks-6-4-7-wans/">6.4.6 Special-purpose networks 和 6.4.7 WANs</a>
+ <a href="https://70asunflower.github.io/posts/6-4-5-optics-in-warehouse-scale-data-centers/">6.4.5 Optics in warehouse-scale data centers</a>
+ <a href="https://70asunflower.github.io/posts/6-4-4-spine-less-networking/">6.4.4 Spine-less networking</a>
+ <a href="https://70asunflower.github.io/posts/6-4-3-cluster-networking/">6.4.3 Cluster networking</a>
+ <a href="https://70asunflower.github.io/posts/6-3-accelerators-and-custom-silicon/">6.3 Accelerators and custom silicon</a>
+ <a href="https://70asunflower.github.io/posts/6-3-2-2-gpus/">6.3.2.2 GPUs</a>
+ <a href="https://70asunflower.github.io/posts/6-3-2-1-tpus/">6.3.2.1 TPUs</a>
+ <a href="https://70asunflower.github.io/posts/6-2-3-individual-servers-as-distributed-systems/">6.2.3 Individual servers as distributed systems</a>
+ <a href="https://70asunflower.github.io/posts/6-2-2-hardware-racks/">6.2.2 Hardware racks</a>
+ <a href="https://70asunflower.github.io/posts/6-2-1-server-hardware/">6.2.1 Server hardware</a>
+ <a href="https://70asunflower.github.io/posts/the-data-center-as-a-computer-ai-guide/">《The Data Center as a Computer》AI 导读</a>
+ <a href="https://70asunflower.github.io/posts/6-1-wsc-building-blocks-and-design-considerations/">6.1 WSC building blocks and design considerations</a>
+ <a href="https://70asunflower.github.io/posts/6-1-2-3-scale-up-vs-scale-out-for-accelerators/">6.1.2.3 Scale-up vs scale-out for accelerators</a>
+ <a href="https://70asunflower.github.io/posts/6-1-2-2-granularity-of-scale-out-brawny-versus-wimpy-cores/">6.1.2.2 Granularity of scale-out: Brawny versus wimpy cores</a>
+ <a href="https://70asunflower.github.io/posts/6-1-2-1-a-model-to-reason-about-scale-up-versus-scale-out/">6.1.2.1 A model to reason about scale-up versus scale-out</a>
+ <a href="https://70asunflower.github.io/posts/5-1-data-center-infrastructure-basics/">5.1 Data center infrastructure basics</a>
+ <a href="https://70asunflower.github.io/posts/5-1-4-cloud-and-ai-implications-for-data-center-design/">5.1.4 Cloud and AI implications for data center design</a>
+ <a href="https://70asunflower.github.io/posts/5-1-3-data-center-taxonomy-tiers/">5.1.3 Data center taxonomy: Tiers</a>
+ <a href="https://70asunflower.github.io/posts/4-4-server-level-software/">4.4 Server-level software</a>
+ <a href="https://70asunflower.github.io/posts/4-3-2-4-performance-tools/">4.3.2.4 Performance tools</a>
+ <a href="https://70asunflower.github.io/posts/4-3-2-3-tracing-tools/">4.3.2.3 Tracing tools</a>
+ <a href="https://70asunflower.github.io/posts/why-model-vendors-build-inference-chips/">从推理需求到芯片设计：模型厂商为什么开始造推理芯片</a>
+ <a href="https://70asunflower.github.io/posts/why-new-chips-need-new-operator-work/">为什么每一代新芯片都会带来新的算子开发工作？</a>
+ <a href="https://70asunflower.github.io/posts/free-gpu-resources/">全网免费 GPU 资源收集（2026-07-15 整理）</a>
+ <a href="https://70asunflower.github.io/posts/llm-survey-overview/">大模型研究方向综述</a>
+ <a href="https://70asunflower.github.io/posts/computer-architecture-forest-guide/">计算机体系结构「森林导览」</a>
+ <a href="https://70asunflower.github.io/posts/llm-direction-self-assessment-guide/">大模型方向选择 · 自评引导表</a>
+ <a href="https://70asunflower.github.io/posts/quantitative-trading-intro-lecture-notes/">量化交易入门：从流水线到AI赋能</a>
+ <a href="https://70asunflower.github.io/posts/on-policy-distillation-deep-dive/">On-Policy Distillation 深度解析：从原理到实践</a>
+ <a href="https://70asunflower.github.io/posts/dataflow-architecture-chip-deep-dive/">数据流架构芯片深度科普：打破指令围墙，让数据像水一样流动</a>
+ <a href="https://70asunflower.github.io/posts/ai-chip-design-frontier-dialogue-notes/">AI芯片设计前沿：Jeff Dean与Bill Dally深度对话笔记</a>
+ <a href="https://70asunflower.github.io/posts/career-choice-ecosystem-game-cognitive-framework/">职业选择、生态博弈与认知框架</a>
+ <a href="https://70asunflower.github.io/posts/hong-kong-retail-observation/">香港零售观察：国家主题超市、Donki 与 See's Candies 的深层逻辑</a>
+ <a href="https://70asunflower.github.io/posts/from-demand-insight-to-ecosystem-game/">从需求洞察到生态博弈</a>
+ <a href="https://70asunflower.github.io/posts/from-hardware-philosophy-to-ecosystem-moat/">从硬件决策哲学到生态竞争壁垒</a>
+ <a href="https://70asunflower.github.io/posts/cpu-market-to-ai-computing-landscape/">从CPU市场到AI算力格局：一场关于技术路线、商业逻辑与生态锁定的深度梳理</a>
+ <a href="https://70asunflower.github.io/posts/from-token-to-chip-inference-efficiency/">从Token到芯片：AI推理时代的效率竞争与市场逻辑</a>
+ <a href="https://70asunflower.github.io/posts/from-storage-pricing-to-ai-bubble/">从存储涨价到AI泡沫：2026-2027，算总账的时刻</a>
+ <a href="https://70asunflower.github.io/posts/from-chatbot-to-agentic-ai/">从Chatbot到Agentic AI：系统架构、商业模式与产业认知的深度拆解</a>
+ <a href="https://70asunflower.github.io/posts/ai-inference-era-logic-reconstruction/">AI推理时代的逻辑重构</a>
+ <a href="https://70asunflower.github.io/posts/semiconductor-economics-ai-chip-landscape/">半导体产业的经济逻辑、技术瓶颈与AI芯片格局：一份学习笔记</a>
+ <a href="https://70asunflower.github.io/posts/gpu-idle-secret-behind-ai-conversations/">大厂不会告诉你的秘密：你的AI对话背后，一半的GPU算力都在"空转"</a>
+ <a href="https://70asunflower.github.io/posts/the-dirty-life-reading-notes/">《食物耕种爱情》读书笔记</a>
+ <a href="https://70asunflower.github.io/posts/the-almanack-of-naval-ravikant-reading-notes/">《纳瓦尔宝典》读书笔记</a>
+ <a href="https://70asunflower.github.io/posts/chatshot-capture-ai-chat-as-beautiful-screenshots/">ChatShot：把 AI 对话变成精美截图</a>
+ <a href="https://70asunflower.github.io/posts/personal-homepage-from-zero-to-one/">个人主页从 0 到 1：Jekyll + GitHub Pages + AI Agent 完全指南</a>
+</template>
+<script>
+const entries = Array.from(document.querySelector('#index').content.querySelectorAll('a'));
+const results = document.querySelector('#search-results');
+document.querySelector('#search-input').addEventListener('input',event=>{
+  const query = event.target.value.trim().toLowerCase();
+  results.replaceChildren();
+  if (!query) return;
+  const matches = entries.filter(a=>a.textContent.toLowerCase().includes(query));
+  if (!matches.length) results.textContent='未找到相关标题';
+  for (const a of matches) results.append(a.cloneNode(true));
+});
+</script>
+</body>
+</html>
