@@ -80,10 +80,11 @@
       <div class="g-landing-scrim" aria-hidden="true"></div>
 
       <div class="g-landing-center">
-        <h1 class="g-landing-title">{{ g.title | default: "Fu Qilin's Gallery" }}</h1>
+        <span class="g-landing-star" aria-hidden="true">✦</span>
+        <h1 class="g-landing-title">Fu Qilin’s <em>Gallery</em></h1>
         <p class="g-landing-sub">{{ g.subtitle | default: '业余快门，记录走过的山海与城市' }}</p>
         <button type="button" class="g-enter-btn" data-go="index">
-          <span>Enter Gallery</span>
+          <span>Enter gallery</span>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12h14"></path>
             <path d="M12 5l7 7-7 7"></path>
@@ -92,7 +93,7 @@
       </div>
 
       <div class="g-landing-foot">
-        <span>{{ active_city_count }} 座城市 · {{ photo_count }} 帧</span>
+        <span>{{ active_city_count }} 座城市 · {{ photo_count }} 帧 · 按任意键进入</span>
       </div>
     </section>
 

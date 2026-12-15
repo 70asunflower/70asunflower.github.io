@@ -471,7 +471,19 @@ if (dataEl) {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (lb.hidden) return;
+    if (lb.hidden) {
+      if (
+        currentView === 'landing' &&
+        !e.metaKey && !e.ctrlKey && !e.altKey &&
+        e.key.length === 1 || e.key === 'Enter' || e.key === ' '
+      ) {
+        if (currentView === 'landing' && e.target === document.body) {
+          e.preventDefault();
+          switchView('index', null, true);
+        }
+      }
+      return;
+    }
     if (e.key === 'Escape') closeLightbox();
     else if (e.key === 'ArrowLeft' && visiblePhotos.length > 1) renderSlide(currentIndex - 1);
     else if (e.key === 'ArrowRight' && visiblePhotos.length > 1) renderSlide(currentIndex + 1);

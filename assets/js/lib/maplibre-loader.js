@@ -155,3 +155,27 @@ export function setBasemapVisibility(map, mode, { globe = false } = {}) {
     map.setLayoutProperty('overlay-labels', 'visibility', isSat && globe ? 'visible' : 'none');
   }
 }
+
+export function buildVectorGlobeStyle() {
+  return {
+    version: 8,
+    projection: { type: 'globe' },
+    sources: {},
+    layers: [
+      {
+        id: 'bg-space',
+        type: 'background',
+        paint: { 'background-color': '#09090b' },
+      },
+    ],
+    sky: {
+      'sky-color': '#09090b',
+      'sky-horizon-blend': 0.55,
+      'horizon-color': '#2c5388',
+      'horizon-fog-blend': 0.45,
+      'fog-color': '#0a1222',
+      'fog-ground-blend': 0.25,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.95, 4.5, 0.72, 7, 0],
+    },
+  };
+}
