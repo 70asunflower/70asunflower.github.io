@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5/400.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5/500.css">
-  <link rel="stylesheet" href="{{ '/assets/css/gallery.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/gallery.css' | relative_url }}?v={{ site.time | date: '%s' }}">
   {% if jekyll.environment == 'production' and site.analytics.goatcounter.id %}
     <script data-goatcounter="https://{{ site.analytics.goatcounter.id }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
   {% endif %}
@@ -343,6 +343,6 @@
     "photos": {{ photos | jsonify }}
   }
   </script>
-  <script type="module" src="{{ '/assets/js/gallery.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/assets/js/gallery.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
 </body>
 </html>

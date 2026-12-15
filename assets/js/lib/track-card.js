@@ -31,6 +31,37 @@ function makePinEl(cls, label) {
   return wrap;
 }
 
+function buildUnderlaySvg(track, pts) {
+  const W = 560;
+  const H = 370;
+  const padX = 56;
+  const padY = 54;
+  const lats = pts.map((p) => p[0]);
+  const lngs = pts.map((p) => p[1]);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const cosLat = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+  const spanX = Math.max((maxLng - minLng) * cosLat, 1e-5);
+  const spanY = Math.max(maxLat - minLat, 1e-5);
+  const scale = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
+  const offX = (W - spanX * scale) / 2;
+  const offY = (H - spanY * scale) / 2;
+  const proj = pts.map((p) => [
+    offX + (p[1] - minLng) * cosLat * scale,
+    offY + (maxLat - p[0]) * scale,
+  ]);
+  const svg = svgEl('svg', { class: 'tk-map-underlay', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+  const d = proj.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' ');
+  svgEl('path', { d, fill: 'none', stroke: 'rgba(214,178,94,0.28)', 'stroke-width': 7, 'stroke-linecap': 'round' }, svg);
+  svgEl('path', { d, fill: 'none', stroke: '#e8c15a', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, svg);
+  svgEl('circle', { cx: proj[0][0].toFixed(1), cy: proj[0][1].toFixed(1), r: 5, fill: '#f8f6f0', stroke: '#09090b', 'stroke-width': 2 }, svg);
+  const last = proj[proj.length - 1];
+  svgEl('circle', { cx: last[0].toFixed(1), cy: last[1].toFixed(1), r: 5, fill: '#d6b25e', stroke: '#09090b', 'stroke-width': 2 }, svg);
+  return svg;
+}
+
 function buildTrackCard(track) {
   const pts = Array.isArray(track.points) ? track.points : [];
   if (pts.length < 2) return null;
@@ -38,9 +69,10 @@ function buildTrackCard(track) {
   const card = document.createElement('article');
   card.className = 'track-card';
 
-  /* --- Left: Real Interactive MapLibre Map --- */
+  /* --- Left: Real Interactive MapLibre Map + Instant Vector Underlay --- */
   const mapWrap = document.createElement('div');
   mapWrap.className = 'tk-map-wrap';
+  mapWrap.appendChild(buildUnderlaySvg(track, pts));
 
   const mapHost = document.createElement('div');
   mapHost.className = 'tk-map-host is-loading';
@@ -317,6 +349,7 @@ function buildTrackCard(track) {
       map.on('load', () => {
         if (destroyed) return;
         mapHost.classList.remove('is-loading');
+        mapHost.classList.add('is-ready');
         map.resize();
         fitRoute(false);
 
@@ -371,7 +404,6 @@ function buildTrackCard(track) {
     })
     .catch(() => {
       mapHost.classList.remove('is-loading');
-      mapHost.innerHTML = '<p class="tk-map-err">地图加载失败，请检查网络连接。</p>';
     });
 
   activeCleanups.push(() => {

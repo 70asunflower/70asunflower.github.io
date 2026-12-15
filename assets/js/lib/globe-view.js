@@ -1,10 +1,8 @@
-/* Midnight-Blue Vector Dot-Matrix 3D Globe (MapLibre GL v5 + Natural Earth 50m) */
-import { loadMapLibre, buildVectorGlobeStyle } from './maplibre-loader.js';
+/* 100% Self-Hosted 60fps Midnight-Blue Dot-Matrix 3D Orthographic Globe (Canvas 2D + d3-geo) */
 
 const WORLD_LAND_URL = '/assets/data/world-land-50m.json';
 let worldLandPromise = null;
 
-/* Minimal pure-JS TopoJSON -> GeoJSON decoder for world-atlas land-50m.json */
 function decodeTopoLand(topo) {
   const { scale, translate } = topo.transform;
   const decodedArcs = topo.arcs.map((arc) => {
@@ -33,10 +31,7 @@ function decodeTopoLand(topo) {
       return { type: 'Polygon', coordinates: g.arcs.map(ringCoords) };
     }
     if (g.type === 'MultiPolygon') {
-      return {
-        type: 'MultiPolygon',
-        coordinates: g.arcs.map((poly) => poly.map(ringCoords)),
-      };
+      return { type: 'MultiPolygon', coordinates: g.arcs.map((p) => p.map(ringCoords)) };
     }
     if (g.type === 'GeometryCollection') {
       return {
@@ -51,8 +46,7 @@ function decodeTopoLand(topo) {
     return null;
   }
 
-  const obj = topo.objects.land;
-  const res = convertGeom(obj);
+  const res = convertGeom(topo.objects.land);
   if (res && res.type === 'FeatureCollection') return res;
   return {
     type: 'FeatureCollection',
@@ -72,47 +66,50 @@ function loadWorldLand() {
   return worldLandPromise;
 }
 
-/* Full-sphere midnight ocean polygon & subtle 20-degree graticule */
-function buildOceanGeoJSON() {
-  const ring = [];
-  for (let lng = -180; lng <= 180; lng += 10) ring.push([lng, 85]);
-  for (let lat = 80; lat >= -85; lat -= 10) ring.push([180, lat]);
-  for (let lng = 170; lng >= -180; lng -= 10) ring.push([lng, -85]);
-  for (let lat = -80; lat <= 85; lat += 10) ring.push([-180, lat]);
-  return {
-    type: 'FeatureCollection',
-    features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }],
-  };
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      if (existing.dataset.loaded === '1') { resolve(); return; }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(src)), { once: true });
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = false;
+    s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+    s.onerror = () => reject(new Error(src));
+    document.head.appendChild(s);
+  });
 }
 
-function buildGraticuleGeoJSON() {
-  const features = [];
-  for (let lat = -60; lat <= 60; lat += 20) {
-    const line = [];
-    for (let lng = -180; lng <= 180; lng += 6) line.push([lng, lat]);
-    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
+async function ensureD3Geo() {
+  if (window.d3 && window.d3.geoOrthographic) return window.d3;
+  await loadScriptOnce('/assets/js/lib/d3-array.min.js');
+  await loadScriptOnce('/assets/js/lib/d3-geo.min.js');
+  if (!window.d3 || !window.d3.geoOrthographic) {
+    throw new Error('d3-geo failed to load');
   }
-  for (let lng = -180; lng < 180; lng += 20) {
-    const line = [];
-    for (let lat = -80; lat <= 80; lat += 6) line.push([lng, lat]);
-    features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
-  }
-  return { type: 'FeatureCollection', features };
+  return window.d3;
 }
 
-/* Crisp procedural silver-blue dot matrix tile for landmass fill-pattern */
-function makeDotPattern() {
-  const size = 20;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
-  ctx.fillStyle = 'rgba(176, 208, 246, 0.34)';
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, 1.55, 0, Math.PI * 2);
-  ctx.fill();
-  return ctx.getImageData(0, 0, size, size);
+function makeDotPattern(ctx) {
+  const tile = document.createElement('canvas');
+  tile.width = 11;
+  tile.height = 11;
+  const tctx = tile.getContext('2d');
+  tctx.fillStyle = 'rgba(176, 210, 248, 0.38)';
+  tctx.beginPath();
+  tctx.arc(5.5, 5.5, 1.2, 0, Math.PI * 2);
+  tctx.fill();
+  return ctx.createPattern(tile, 'repeat');
+}
+
+function shortestLonDelta(from, to) {
+  let d = ((to - from) % 360 + 360) % 360;
+  if (d > 180) d -= 360;
+  return d;
 }
 
 export function createGlobeView({ container, fallbackEl, albums }) {
@@ -123,27 +120,37 @@ export function createGlobeView({ container, fallbackEl, albums }) {
   });
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const initialCenter = geoAlbums[0] ? [geoAlbums[0].coords[1], geoAlbums[0].coords[0]] : [114.06, 22.54];
+  const startLon = geoAlbums[0] ? geoAlbums[0].coords[1] : 114.06;
+  const startLat = geoAlbums[0] ? geoAlbums[0].coords[0] : 22.54;
 
-  let map = null;
+  let d3 = null;
+  let land = null;
+  let graticule = null;
+  let arcsGeo = null;
+  let canvas = null;
+  let ctx = null;
+  let dotPattern = null;
+
+  let ready = false;
   let mounting = false;
   let failed = false;
   let visible = false;
-  let isFocused = false;
-  let spinRaf = 0;
+  let rafId = 0;
   let resumeTimer = 0;
-  let lastFrameTs = 0;
-  const markersById = new Map();
+  let lastTs = 0;
 
-  function baseZoom() {
-    if (window.innerWidth <= 860) return 1.45;
-    if (window.innerWidth <= 1180) return 1.95;
-    return 2.25;
-  }
+  let width = 600;
+  let height = 600;
+  let dpr = 1;
 
-  function focusZoom() {
-    return window.innerWidth <= 860 ? 3.2 : 4.2;
-  }
+  /* Smooth camera state: center [lon, lat] & zoom factor (1.0 = full sphere) */
+  let lon = startLon;
+  let lat = Math.max(-40, Math.min(45, startLat));
+  let zoom = 1.0;
+  let targetLon = null;
+  let targetLat = null;
+  let targetZoom = 1.0;
+  let focusedId = null;
 
   function clearResumeTimer() {
     if (resumeTimer) {
@@ -152,172 +159,273 @@ export function createGlobeView({ container, fallbackEl, albums }) {
     }
   }
 
-  function updateMarkerHighlight(activeId) {
-    markersById.forEach((el, id) => {
-      el.classList.toggle('is-active', activeId ? id === activeId : true);
-      el.classList.toggle('is-focused-pin', Boolean(activeId && id === activeId));
-    });
+  function sizeCanvas() {
+    if (!container || !canvas) return;
+    const rect = container.getBoundingClientRect();
+    const w = Math.max(260, Math.round(rect.width || 620));
+    const h = Math.max(260, Math.round(rect.height || 620));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w === width && h === height && canvas.width === Math.round(w * dpr)) return;
+    width = w;
+    height = h;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
   }
 
-  function stopSpin() {
-    if (spinRaf) {
-      window.cancelAnimationFrame(spinRaf);
-      spinRaf = 0;
-    }
-  }
+  function draw(now) {
+    if (!ready || !ctx) return;
 
-  function tickSpin(ts) {
-    if (!visible || !map || isFocused || prefersReducedMotion) {
-      spinRaf = 0;
-      return;
-    }
-    if (!lastFrameTs) lastFrameTs = ts;
-    const dt = Math.min(ts - lastFrameTs, 60);
-    lastFrameTs = ts;
+    const dt = lastTs ? Math.min(now - lastTs, 60) : 16;
+    lastTs = now;
 
-    if (!map.isMoving()) {
-      const c = map.getCenter();
-      c.lng = ((c.lng + dt * 0.0055 + 180) % 360) - 180;
-      map.jumpTo({ center: c });
-    }
-    spinRaf = window.requestAnimationFrame(tickSpin);
-  }
-
-  function startSpin() {
-    if (spinRaf || prefersReducedMotion || !visible || !map || isFocused) return;
-    lastFrameTs = 0;
-    spinRaf = window.requestAnimationFrame(tickSpin);
-  }
-
-  function addVectorEarthLayers(landGeoJSON) {
-    if (!map) return;
-
-    map.addImage('land-dots', makeDotPattern(), { pixelRatio: 2 });
-
-    map.addSource('ocean-sphere', { type: 'geojson', data: buildOceanGeoJSON() });
-    map.addLayer({
-      id: 'ocean-fill',
-      type: 'fill',
-      source: 'ocean-sphere',
-      paint: { 'fill-color': '#0b1528' },
-    });
-
-    map.addSource('graticule', { type: 'geojson', data: buildGraticuleGeoJSON() });
-    map.addLayer({
-      id: 'graticule-lines',
-      type: 'line',
-      source: 'graticule',
-      paint: {
-        'line-color': 'rgba(148, 184, 232, 0.085)',
-        'line-width': 0.7,
-      },
-    });
-
-    map.addSource('world-land', { type: 'geojson', data: landGeoJSON });
-    map.addLayer({
-      id: 'land-base',
-      type: 'fill',
-      source: 'world-land',
-      paint: { 'fill-color': '#182438' },
-    });
-    map.addLayer({
-      id: 'land-dots-layer',
-      type: 'fill',
-      source: 'world-land',
-      paint: { 'fill-pattern': 'land-dots' },
-    });
-    map.addLayer({
-      id: 'land-coast',
-      type: 'line',
-      source: 'world-land',
-      paint: {
-        'line-color': 'rgba(156, 194, 240, 0.56)',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.85, 4, 1.25, 7, 1.6],
-      },
-    });
-
-    if (geoAlbums.length >= 2) {
-      const features = [];
-      for (let i = 0; i < geoAlbums.length - 1; i += 1) {
-        const a = geoAlbums[i].coords;
-        const b = geoAlbums[i + 1].coords;
-        features.push({
-          type: 'Feature',
-          geometry: { type: 'LineString', coordinates: [[a[1], a[0]], [b[1], b[0]]] },
-        });
+    /* Smooth easing toward target city or gentle auto-rotation */
+    if (targetLon !== null && targetLat !== null) {
+      const k = 1 - Math.exp(-dt * 0.0065);
+      lon += shortestLonDelta(lon, targetLon) * k;
+      lat += (targetLat - lat) * k;
+      zoom += (targetZoom - zoom) * k;
+    } else {
+      const k = 1 - Math.exp(-dt * 0.005);
+      zoom += (1.0 - zoom) * k;
+      if (!prefersReducedMotion) {
+        lon = ((lon + dt * 0.0075 + 180) % 360) - 180;
       }
-      map.addSource('city-arcs', { type: 'geojson', data: { type: 'FeatureCollection', features } });
-      map.addLayer({
-        id: 'city-arcs-line',
-        type: 'line',
-        source: 'city-arcs',
-        paint: {
-          'line-color': 'rgba(236, 201, 75, 0.45)',
-          'line-width': 1.25,
-          'line-dasharray': [2, 2.5],
-        },
-      });
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const baseR = Math.min(width, height) * 0.415;
+    const R = baseR * zoom;
+
+    const proj = d3
+      .geoOrthographic()
+      .scale(R)
+      .translate([cx, cy])
+      .rotate([-lon, -lat, 0])
+      .clipAngle(90);
+
+    const path = d3.geoPath(proj, ctx);
+
+    /* 1. Soft atmospheric blue outer halo (visible at planetary zoom) */
+    const haloAlpha = Math.max(0, Math.min(1, 1.35 - zoom * 0.45));
+    if (haloAlpha > 0.02) {
+      const halo = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.15);
+      halo.addColorStop(0, `rgba(72, 134, 218, ${(0.28 * haloAlpha).toFixed(3)})`);
+      halo.addColorStop(0.55, `rgba(40, 84, 152, ${(0.11 * haloAlpha).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(9, 9, 11, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* 2. Midnight-sapphire 3D ocean sphere */
+    ctx.save();
+    ctx.beginPath();
+    path({ type: 'Sphere' });
+    const ocean = ctx.createRadialGradient(
+      cx - R * 0.28,
+      cy - R * 0.28,
+      R * 0.08,
+      cx,
+      cy,
+      R * 1.06,
+    );
+    ocean.addColorStop(0, '#162846');
+    ocean.addColorStop(0.52, '#0c172b');
+    ocean.addColorStop(1, '#060c18');
+    ctx.fillStyle = ocean;
+    ctx.fill();
+    ctx.clip();
+
+    /* 3. Faint spherical graticule */
+    ctx.beginPath();
+    path(graticule);
+    ctx.strokeStyle = 'rgba(148, 184, 232, 0.085)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    /* 4. Natural Earth 50m landmasses: slate fill + dot matrix + crisp silver-blue coast */
+    ctx.beginPath();
+    path(land);
+    ctx.fillStyle = '#1b2a42';
+    ctx.fill();
+
+    if (dotPattern) {
+      ctx.fillStyle = dotPattern;
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = 'rgba(166, 204, 246, 0.56)';
+    ctx.lineWidth = Math.min(1.4, 0.85 + (zoom - 1) * 0.25);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    /* 5. Great-circle arcs between photographed cities */
+    if (arcsGeo) {
+      ctx.beginPath();
+      path(arcsGeo);
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(236, 201, 75, 0.42)';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.restore();
+
+    /* 6. Crisp atmospheric rim highlight on the sphere edge */
+    if (haloAlpha > 0.02) {
+      ctx.beginPath();
+      path({ type: 'Sphere' });
+      ctx.strokeStyle = `rgba(134, 184, 246, ${(0.34 * haloAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    /* 7. Photographed city beacons (front hemisphere only, smooth limb fade) */
+    const centerRad = [lon, lat];
+    const pulse = (Math.sin(now * 0.0032) + 1) * 0.5;
+
+    const orderedAlbums = focusedId
+      ? geoAlbums.slice().sort((a, b) => (a.id === focusedId ? 1 : b.id === focusedId ? -1 : 0))
+      : geoAlbums;
+
+    orderedAlbums.forEach((album) => {
+      const pt = [album.coords[1], album.coords[0]];
+      const dist = d3.geoDistance(centerRad, pt);
+      if (dist >= Math.PI * 0.5) return;
+
+      const xy = proj(pt);
+      if (!xy) return;
+      const [px, py] = xy;
+      const fade = dist > 1.32 ? Math.max(0, 1 - (dist - 1.32) / 0.25) : 1;
+      const isHighlight = focusedId ? album.id === focusedId : true;
+
+      ctx.save();
+      ctx.globalAlpha = fade * (isHighlight ? 1 : 0.72);
+
+      /* Breathing warm-gold outer ring */
+      const ringR = 5 + pulse * 8.5;
+      ctx.beginPath();
+      ctx.arc(px, py, ringR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(236, 201, 75, ${((1 - pulse) * 0.65).toFixed(3)})`;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      /* Core golden dot */
+      ctx.beginPath();
+      ctx.arc(px, py, isHighlight ? 4.8 : 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = isHighlight ? '#fae29c' : '#d6b25e';
+      ctx.fill();
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      /* Minimal dark pill city label */
+      const label = album.name;
+      ctx.font = '500 12px "Inter", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 16;
+      const ph = 22;
+      const lx = px + 11;
+      const ly = py - ph / 2;
+      const rad = ph / 2;
+
+      ctx.beginPath();
+      ctx.roundRect(lx, ly, pw, ph, rad);
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.84)';
+      ctx.fill();
+      ctx.strokeStyle = isHighlight ? 'rgba(236, 201, 75, 0.58)' : 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = isHighlight ? '#f5dca0' : '#f3f1ec';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx + 8, py + 0.5);
+
+      ctx.restore();
+    });
+
+    /* Soft circular radial feather when zoomed in so canvas never has a rectangular box edge */
+    if (zoom > 1.08) {
+      const feather = Math.min(1, (zoom - 1.08) / 0.5);
+      const maxD = Math.min(width, height) * 0.5;
+      const vig = ctx.createRadialGradient(cx, cy, maxD * 0.58, cx, cy, maxD * 0.99);
+      vig.addColorStop(0, 'rgba(9, 9, 11, 0)');
+      vig.addColorStop(0.75, `rgba(9, 9, 11, ${(0.55 * feather).toFixed(3)})`);
+      vig.addColorStop(1, `rgba(9, 9, 11, ${feather.toFixed(3)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    if (visible) {
+      rafId = window.requestAnimationFrame(draw);
+    } else {
+      rafId = 0;
     }
   }
 
-  function addCityMarkers(maplibregl) {
-    geoAlbums.forEach((album) => {
-      const el = document.createElement('div');
-      el.className = 'globe-pin is-active';
-      el.innerHTML = `<span class="globe-pin-ring"></span><span class="globe-pin-dot"></span><span class="globe-pin-label"></span>`;
-      el.querySelector('.globe-pin-label').textContent = album.name;
+  function startLoop() {
+    if (rafId || !ready || !visible) return;
+    lastTs = 0;
+    rafId = window.requestAnimationFrame(draw);
+  }
 
-      new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat([album.coords[1], album.coords[0]])
-        .addTo(map);
-      markersById.set(album.id, el);
-    });
+  function stopLoop() {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
   }
 
   async function mount() {
-    if (map || mounting || failed || !container) return;
+    if (ready || mounting || failed || !container) return;
     mounting = true;
-    container.classList.add('is-loading');
-
     try {
-      const [maplibregl, landGeoJSON] = await Promise.all([loadMapLibre(), loadWorldLand()]);
-      map = new maplibregl.Map({
-        container,
-        style: buildVectorGlobeStyle(),
-        center: initialCenter,
-        zoom: baseZoom(),
-        pitch: 0,
-        bearing: 0,
-        interactive: false,
-        attributionControl: false,
-      });
+      const [d3Mod, landGeo] = await Promise.all([ensureD3Geo(), loadWorldLand()]);
+      d3 = d3Mod;
+      land = landGeo;
+      graticule = d3.geoGraticule().step([20, 20])();
+
+      if (geoAlbums.length >= 2) {
+        const feats = [];
+        for (let i = 0; i < geoAlbums.length - 1; i += 1) {
+          const a = geoAlbums[i].coords;
+          const b = geoAlbums[i + 1].coords;
+          feats.push({
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: [[a[1], a[0]], [b[1], b[0]]] },
+          });
+        }
+        arcsGeo = { type: 'FeatureCollection', features: feats };
+      }
+
+      container.innerHTML = '';
+      canvas = document.createElement('canvas');
+      canvas.className = 'g-globe-canvas-2d';
+      canvas.setAttribute('aria-label', '午夜蓝矢量 3D 地球');
+      container.appendChild(canvas);
+      ctx = canvas.getContext('2d');
+      dotPattern = makeDotPattern(ctx);
+      sizeCanvas();
 
       if (typeof ResizeObserver !== 'undefined') {
-        const ro = new ResizeObserver(() => {
-          if (map && visible) map.resize();
-        });
+        const ro = new ResizeObserver(() => sizeCanvas());
         ro.observe(container);
       }
 
-      map.on('load', () => {
-        container.classList.remove('is-loading');
-        try {
-          map.setProjection({ type: 'globe' });
-        } catch (err) { /* already globe */ }
-        addVectorEarthLayers(landGeoJSON);
-        addCityMarkers(maplibregl);
-        if (visible) {
-          map.resize();
-          startSpin();
-        }
-      });
-
-      map.on('error', () => {
-        container.classList.remove('is-loading');
-      });
+      ready = true;
+      container.classList.remove('is-loading');
+      container.dataset.globeReady = '1';
+      if (visible) startLoop();
     } catch (err) {
       failed = true;
-      container.classList.remove('is-loading');
       container.hidden = true;
       if (fallbackEl) fallbackEl.hidden = false;
     } finally {
@@ -329,58 +437,44 @@ export function createGlobeView({ container, fallbackEl, albums }) {
     show() {
       visible = true;
       clearResumeTimer();
-      isFocused = false;
-      updateMarkerHighlight(null);
-      if (!map) {
+      focusedId = null;
+      targetLon = null;
+      targetLat = null;
+      targetZoom = 1.0;
+      if (!ready) {
         mount();
       } else {
-        window.requestAnimationFrame(() => {
-          map.resize();
-          map.easeTo({ zoom: baseZoom(), duration: 500 });
-          startSpin();
-        });
+        sizeCanvas();
+        startLoop();
       }
     },
     hide() {
       visible = false;
       clearResumeTimer();
-      stopSpin();
+      stopLoop();
     },
     focusCity(cityId) {
       const album = albumMap[cityId];
       clearResumeTimer();
-      updateMarkerHighlight(cityId);
-      if (!map || !album || !Array.isArray(album.coords)) return;
-      isFocused = true;
-      stopSpin();
-      map.flyTo({
-        center: [album.coords[1], album.coords[0]],
-        zoom: focusZoom(),
-        speed: 0.9,
-        curve: 1.25,
-        essential: true,
-      });
+      focusedId = cityId;
+      if (!album || !Array.isArray(album.coords)) return;
+      targetLon = album.coords[1];
+      targetLat = Math.max(-55, Math.min(55, album.coords[0]));
+      targetZoom = window.innerWidth <= 860 ? 1.85 : 2.35;
     },
     scheduleResume(delayMs = 1800) {
       clearResumeTimer();
       resumeTimer = window.setTimeout(() => {
         resumeTimer = 0;
         if (!visible) return;
-        isFocused = false;
-        updateMarkerHighlight(null);
-        if (map) {
-          map.easeTo({
-            zoom: baseZoom(),
-            duration: 950,
-          });
-          map.once('moveend', () => {
-            if (visible && !isFocused) startSpin();
-          });
-        }
+        focusedId = null;
+        targetLon = null;
+        targetLat = null;
+        targetZoom = 1.0;
       }, delayMs);
     },
     resize() {
-      if (map && visible) map.resize();
+      sizeCanvas();
     },
   };
 }
