@@ -6,10 +6,22 @@
 <title>大模型推理的完整网络：从 Embedding 到 Decoding</title>
 <style>
 :root {
+  color-scheme: light;
+  --on-accent: #fff; --hover: #1c47b4; --hint: rgba(255,255,255,.85);
+  --bar: #e4e7ec; --band: #f8f9fb; --highlight: #dbe5fb;
+  --positive: #2457d6; --negative: #c2410c; --orange: #b45309; --green: #0f766e; --purple: #6d28d9;
   --ink: #16181d; --muted: #6b7079; --line: #8a909b; --rule: #e2e4e9; --faint: #c9cdd4;
   --accent: #2457d6; --accent-soft: #e8eefb; --stage: #fbfbfc; --wash: #f2f3f5; --bg: #ffffff;
   --sans: "IBM Plex Sans", "Segoe UI", -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8edf6; --muted: #afbed3; --line: #8092aa; --rule: #344157; --faint: #495c76;
+  --accent: #90baff; --accent-soft: #243e63; --stage: #0c121c; --wash: #1c283a; --bg: #121b29;
+  --on-accent: #081529; --hover: #b5d1ff; --hint: rgba(18,27,41,.9);
+  --bar: #2d3d55; --band: #101926; --highlight: #27466f;
+  --positive: #376cb2; --heat-negative: #ad502f; --negative: #ff956f; --orange: #ffc478; --green: #61ddca; --purple: #c6a4ff;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -36,14 +48,14 @@ button { font: inherit; color: inherit; }
 }
 .btn svg { width: 12px; height: 12px; fill: currentColor; }
 .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
-.btn.play { width: 36px; height: 36px; background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.play:hover { background: #1c47b4; }
+.btn.play { width: 36px; height: 36px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.play:hover { background: var(--hover); }
 .tbtn {
   height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg);
   font-size: 13px; cursor: pointer; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease;
 }
 .tbtn:hover { border-color: var(--accent); background: var(--accent-soft); }
-.tbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn:focus-visible, .tbtn:focus-visible, .steps button:focus-visible, .obtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 选项栏：按推理框架的启动参数分组，选中的按钮实心；下面一行是启动参数示例 */
@@ -58,7 +70,7 @@ button { font: inherit; color: inherit; }
 }
 .obtn:first-child { border-left: 0; }
 .obtn:hover { color: var(--ink); background: var(--accent-soft); }
-.obtn.on, .obtn.on:hover { background: var(--accent); color: #fff; }
+.obtn.on, .obtn.on:hover { background: var(--accent); color: var(--on-accent); }
 .obtn:disabled { cursor: not-allowed; }
 .ogroup.off .seg { opacity: .45; }
 .owhy { color: var(--muted); font-size: 11.5px; }
@@ -81,10 +93,10 @@ button { font: inherit; color: inherit; }
 .stage { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--stage); cursor: grab; touch-action: none; }
 .stage.drag { cursor: grabbing; }
 #net { display: block; width: 100%; height: 100%; user-select: none; }
-.hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); pointer-events: none; background: rgba(255,255,255,.85); padding: 2px 8px; border-radius: 4px; }
+.hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); pointer-events: none; background: var(--hint); padding: 2px 8px; border-radius: 4px; }
 
 /* 画布内元素的状态 */
-#net text { fill: var(--ink); }
+#net text:not([fill]) { fill: var(--ink); }
 /* .n 是等宽的小字，字号在这里定成 9.5px。类里的规则盖得过 font-size 属性，所以 T() 给 .n 的文字写的字号也是 9.5，标记和画出来的一致；
    要换字号只能写内联样式（vgrid 的 fs 就是这么做的），只要等宽、不要这个字号的用 .mono */
 #net .n { font-family: var(--mono); font-size: 9.5px; text-anchor: middle; }
@@ -118,7 +130,7 @@ button { font: inherit; color: inherit; }
 #net .edge .junc { fill: var(--line); }
 @keyframes dashflow { to { stroke-dashoffset: -22; } }
 #net .badge circle { fill: var(--accent); }
-#net .badge text { fill: #fff; font-size: 11px; font-weight: 700; text-anchor: middle; font-family: var(--mono); }
+#net .badge text { fill: var(--on-accent); font-size: 11px; font-weight: 700; text-anchor: middle; font-family: var(--mono); }
 
 /* 对比表：选项栏右边的按钮打开，盖在页面上。表头在滚动时固定在上边 */
 .orow { display: flex; align-items: flex-start; gap: 16px; }
@@ -162,6 +174,9 @@ button { font: inherit; color: inherit; }
 #mini-cam { fill: var(--accent); fill-opacity: .08; stroke: var(--accent); stroke-width: 6; }
 
 .cmd.sample::before { content: 'vLLM 参数示例（模型和硬件需支持）  '; }
+#b-theme { flex: none; width: 30px; height: 28px; border-radius: 8px; }
+#b-theme svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#b-theme[aria-pressed="false"] .sun, #b-theme[aria-pressed="true"] .moon { display: none; }
 #b-options, #selection { display: none; }
 @media (max-width: 1180px) {
   .bar .sub { display: none; }
@@ -180,7 +195,8 @@ button { font: inherit; color: inherit; }
   .cmp-body { padding: 0; max-height: calc(100dvh - 135px); }
   .cmp-note { padding: 8px 12px; }
   .cmp-table th:first-child { z-index: 3; }
-  .cbtn { height: 32px; }
+  .cbtn, #b-theme { height: 32px; }
+  #b-theme { width: 34px; }
   #b-options { display: inline-flex; }
   #selection { display: block; flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ogroups { display: none; }
@@ -253,6 +269,10 @@ button { font: inherit; color: inherit; }
     <span id="selection"></span>
     <div class="ogroups" id="opt-groups" role="group" aria-label="推理选项"></div>
     <button class="cbtn" id="b-compare" type="button" title="八种注意力架构放在一起对比">对比</button>
+    <button class="btn" id="b-theme" type="button" aria-label="夜间模式" aria-pressed="false" title="切换到夜间模式">
+      <svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.6 14.3A9 9 0 0 1 9.7 3.4a9 9 0 1 0 10.9 10.9Z"/></svg>
+      <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    </button>
   </div>
   <code class="cmd" id="cmd" title="启动参数示例。各参数能否用在所选模型上，以 vLLM 的文档为准"></code>
 </div>
@@ -282,10 +302,37 @@ button { font: inherit; color: inherit; }
 /* =====================================================================
    1. 主题色与格式化
    ===================================================================== */
+/* 主题只改 CSS 变量，不重建动画或重置镜头。未手动选择时跟随系统。 */
+if (typeof document !== 'undefined') {
+  const key = 'llm-inference-animation:theme';
+  const button = document.getElementById('b-theme');
+  const system = window.matchMedia('(prefers-color-scheme: dark)');
+  let choice = null;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'dark' || saved === 'light') choice = saved;
+  } catch { /* 禁止本地存储时仍可在本页切换 */ }
+  function applyTheme() {
+    const theme = choice || (system.matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = theme;
+    button.setAttribute('aria-pressed', String(theme === 'dark'));
+    button.title = theme === 'dark' ? '切换到日间模式' : '切换到夜间模式';
+  }
+  applyTheme();
+  if (system.addEventListener) system.addEventListener('change', applyTheme);
+  else system.addListener(applyTheme);
+  button.addEventListener('click', () => {
+    choice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme();
+    try { localStorage.setItem(key, choice); } catch { /* 仅在本页生效 */ }
+  });
+}
+
 const PAL = {
-  ink: '#16181d', muted: '#6b7079', line: '#8a909b', faint: '#c9cdd4',
-  bar: '#e4e7ec', wash: '#f2f3f5', accent: '#2457d6', accentSoft: '#dbe5fb',
-  pos: '#2457d6', neg: '#c2410c', q: '#2457d6', k: '#b45309', v: '#0f766e', bg: '#ffffff'
+  ink: 'var(--ink)', muted: 'var(--muted)', line: 'var(--line)', faint: 'var(--faint)',
+  bar: 'var(--bar)', wash: 'var(--wash)', accent: 'var(--accent)', accentSoft: 'var(--highlight)',
+  pos: 'var(--positive)', heatNeg: 'var(--heat-negative, var(--negative))', neg: 'var(--negative)', q: 'var(--accent)', k: 'var(--orange)', v: 'var(--green)',
+  bg: 'var(--bg)', band: 'var(--band)', onAccent: 'var(--on-accent)'
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
@@ -1114,7 +1161,7 @@ function along(pts, p) {
 }
 
 /* 数值着色：正蓝负橙，透明度随绝对值增大 */
-const vfill = (v, scale = 1) => ({ fill: v >= 0 ? PAL.pos : PAL.neg, fillOpacity: (0.05 + 0.78 * Math.sqrt(clamp(Math.abs(v) / scale, 0, 1))).toFixed(3) });
+const vfill = (v, scale = 1) => ({ fill: v >= 0 ? PAL.pos : PAL.heatNeg, fillOpacity: (0.05 + 0.78 * Math.sqrt(clamp(Math.abs(v) / scale, 0, 1))).toFixed(3) });
 
 /* 文本宽度估计：CJK 按全宽，其余按 0.58 倍 */
 function tw(str, fs) {
@@ -1611,7 +1658,7 @@ function towerStatic() {
 /* 中：第 1 层（展开）的外框；主干 x → RMSNorm → x̃₁；注意力子层（架构包给出）；⊕ 与左边的残差旁路；FFN 子层 */
 function expandedStatic() {
   const s = [], at = ST, sub = { textAnchor: 'start', fontSize: 11.5, fill: PAL.muted }, col = key => PH.map(P => P[key]), first = PACK.steps[0].id;
-  s.push(R(990, 150, 1900, 1170, { rx: 12, fill: '#f8f9fb', stroke: PAL.faint, strokeDasharray: '8 6' }));
+  s.push(R(990, 150, 1900, 1170, { rx: 12, fill: PAL.band, stroke: PAL.faint, strokeDasharray: '8 6' }));
   /* 标题从残差旁路线（x = 1052）的右边写起 */
   s.push(T(1064, 166, `第 ${EXP + 1} 层（展开）`, { textAnchor: 'start', fontSize: 13, fontWeight: 700 }));
   s.push(T(2874, 166, `残差流沿左侧主干向下：先过${PACK.layerWord || '注意力'}子层，再过 FFN 子层`, sub));
@@ -1703,7 +1750,7 @@ const tpMid = top => top + TPY.lane[0] + 38 + (TPY.lane[1] - TPY.lane[0]) / 2;  
 function tpStatic() {
   const s = [], sub = { textAnchor: 'start', fontSize: 11.5, fill: PAL.muted }, small = { textAnchor: 'start', fontSize: 10.5, fill: PAL.muted };
   const lin = PH[0].lin, gated = !!PH[0].gz, e = v => (v ? v.toExponential(1) : '0');
-  s.push(blk('tp-band', TQ + 0.3, R(990, 1600, 1480, 910, { rx: 12, fill: '#f8f9fb', stroke: PAL.faint, strokeDasharray: '8 6' })
+  s.push(blk('tp-band', TQ + 0.3, R(990, 1600, 1480, 910, { rx: 12, fill: PAL.band, stroke: PAL.faint, strokeDasharray: '8 6' })
     + T(1006, 1626, `张量并行 2 卡：第 ${EXP + 1} 层的两个子层各切给两张卡`, { textAnchor: 'start', fontSize: 13, fontWeight: 700 })
     + T(2454, 1626, `每个子层只在 all-reduce 时通信一次；整次推理的 logits 与单卡最大相差 ${e(TPD.dev.lg.mx)}，选出的 token 相同，页面上显示的数${TPD.dev.shown ? `有 ${TPD.dev.shown} 个跟着变了` : '相同'}`, Object.assign({}, sub, { textAnchor: 'end' }))));
   const block = (k, step, what, note) => {
@@ -1797,7 +1844,7 @@ function specStatic() {
   const y0 = specY0(), top = y0 + 44, a = ST.specdraft, b = ST.specverify, r = SPEC.rounds[0], L = SPG.left, Rt = SPG.right, acc = PAL.accent, dc = PAL.k;
   const d = r.props.map(p => VOCAB[p.tok].t), ans = r.ans.map(x => VOCAB[x].t), sent = r.tr.ids.slice(r.from - 1).map(x => VOCAB[x].t), chipOf = (cx, cy, nm, o = {}) => chip(cx, cy, nm, Object.assign({ fs: 12, h: 24 }, o));
   const end = arr => arr.map(x => `「${esc(x)}」`).join('');
-  s.push(blk('sp-band', a + 0.2, R(990, y0, 1480, SPEC_BAND_H, { rx: 12, fill: '#f8f9fb', stroke: PAL.faint, strokeDasharray: '8 6' })
+  s.push(blk('sp-band', a + 0.2, R(990, y0, 1480, SPEC_BAND_H, { rx: 12, fill: PAL.band, stroke: PAL.faint, strokeDasharray: '8 6' })
     + T(1006, y0 + 26, `投机解码：草稿模型先猜 ${SPEC_K} 个，主模型一次前向验证`, { textAnchor: 'start', fontSize: 13, fontWeight: 700 })
     + T(2454, y0 + 26, `解码阶段主模型前向 ${SPEC.rounds.length} 次（逐个解码要 ${SPEC.gen.length} 次），草稿模型 ${SPEC_K * SPEC.rounds.length} 次`, { textAnchor: 'end', fontSize: 11.5, fill: PAL.muted })
     + R(1010, top, 1440, 356, { rx: 10, fill: PAL.bg, stroke: PAL.faint }) + T(1030, top + 22, '第 1 轮', { textAnchor: 'start', fontSize: 12.5, fontWeight: 700 })));
@@ -2967,13 +3014,13 @@ const BATCH_FORMULAS = () => {
 /* =====================================================================
    7b. 调度画面：左列是 4 条请求卡片和读图说明，中间是「请求 × 迭代」的时间轴，时间轴下面是本轮批次的矩阵，右边是块池与两种调度的对比
    ===================================================================== */
-const RCOL = ['#2457d6', '#0f766e', '#b45309', '#6d28d9'];      // 四条请求的颜色
+const RCOL = [PAL.q, PAL.v, PAL.k, 'var(--purple)'];      // 四条请求的颜色
 const TL = { x: 600, y: 190, ch: 64 };                          // 时间轴格子的左缘、顶边、高度；行列各隔 6
 const MX = { x: 560, y: 554, rh: 30, w: 400 }, MKX = 1000, CS = 28;   // 批次矩阵（每个 token 一行）的左缘、顶边、行高、行宽；MKX、CS 是掩码表的左缘和一格的宽
 const POOL = { x: 2420, y: 190, gx: 118, gy: 82, w: 108, h: 60 };
 const CARD = { x: 22, w: 510, h: 136, pitch: 150, y0: 74 };     // 请求卡片
 const SUBT = { textAnchor: 'start', fontSize: 12, fill: PAL.muted }, TITLE = { textAnchor: 'start', fontSize: 14, fontWeight: 700 };
-const rdot = (x, y, i, r = 9) => `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r}" fill="${RCOL[i]}"/>` + T(x, y + r * 0.36, REQS[i].id, { fontSize: r, fontWeight: 700, fill: '#fff' });
+const rdot = (x, y, i, r = 9) => `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r}" fill="${RCOL[i]}"/>` + T(x, y + r * 0.36, REQS[i].id, { fontSize: r, fontWeight: 700, fill: PAL.onAccent });
 const tkName = t => VOCAB[t].t;
 const isStatic = () => OPTS.sched === 'static', isPaged = () => OPTS.kvstore === 'paged';
 const poolRows = () => Math.ceil(SIM.pool / 4), poolFoot = () => POOL.y + poolRows() * POOL.gy + 6;    // 块池画成每行 4 块；poolFoot 是池子下面读数的第一行
@@ -3000,8 +3047,8 @@ function tlCell(g, k, i) {
   const y1 = y + (line2 ? 27 : 39), head = { fontSize: 13.5, fontWeight: 600 };
   if (e.kind === 'pre') return R(x, y, g.cw, TL.ch, { rx: 6, fill: col, fillOpacity: .2, stroke: col, strokeWidth: 1.3 })
     + T(cx, y1, '预填充', { ...head, fill: col }) + T(cx, y + 50, line2, sub);
-  if (e.kind === 'dec') return R(x, y, g.cw, TL.ch, { rx: 6, fill: col, fillOpacity: .68 }) + T(cx, y1, '解码', { fontSize: 14, fontWeight: 600, fill: '#fff' })
-    + (line2 ? T(cx, y + 50, line2, { fontSize: 11.5, fill: '#fff', fillOpacity: .9 }) : '');
+  if (e.kind === 'dec') return R(x, y, g.cw, TL.ch, { rx: 6, fill: col, fillOpacity: .92 }) + T(cx, y1, '解码', { fontSize: 14, fontWeight: 600, fill: PAL.onAccent })
+    + (line2 ? T(cx, y + 50, line2, { fontSize: 11.5, fill: PAL.onAccent, fillOpacity: .9 }) : '');
   if (e.kind === 'pad') return R(x, y, g.cw, TL.ch, { rx: 6, fill: PAL.neg, fillOpacity: .1, stroke: PAL.neg, strokeDasharray: '5 3' })
     + T(cx, y1, '空转', { ...head, fill: PAL.neg }) + (line2 ? T(cx, y + 50, line2, sub) : '');
   return R(x, y, g.cw, TL.ch, { rx: 6, fill: PAL.wash, stroke: PAL.faint, strokeDasharray: '3 3' }) + T(cx, y + 27, '等待', { fontSize: 13.5, fill: PAL.muted }) + T(cx, y + 50, line2, sub);
