@@ -421,6 +421,21 @@ b[style*="var(--p3)"]{color:#b45309!important}
 #lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
 #lab .save-src:hover{border-color:var(--p1)}
 #lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+
+.principle{margin:22px 0;padding:18px 20px;background:var(--card);border:1px solid var(--line2);border-radius:12px;overflow-wrap:anywhere}
+.principle h4{font-size:17px;line-height:1.5;margin:0 0 12px;color:var(--ink)}
+.principle p{margin:10px 0}
+.principle :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+.principle details{margin-top:12px}
+.principle summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.principle .walk{padding:12px 14px;background:var(--p1b);border-radius:8px;margin:14px 0}
+.walk .states{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 12px}
+.walk button{font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);padding:7px 12px;cursor:pointer}
+.walk button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.walk strong{display:block;font:600 14px/1.7 var(--mono);color:var(--ink)}
+.walk p{font-size:14px;margin:5px 0}
+.dive-links{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;font-size:14px;padding:12px 0}
+@media(max-width:540px){.principle{padding:14px}.principle .walk{padding:10px}.walk button{padding:7px 10px}}
 </style>
 
 </head>
@@ -469,6 +484,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
   <a href="#beyond">扩展形态</a>
   <a href="#gloss">术语表</a>
 </nav>
+<div class="dive-links"><b>原理推演</b><a href="#block-address">查块表</a><a href="#step-budget">分预算</a><a href="#cache-tail">全命中为何重算</a><a href="#tile-softmax">在线 softmax</a></div>
 
 <div class="legend" aria-label="颜色图例">
   <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
@@ -1188,18 +1204,26 @@ num_blocks   = 可用 KV 显存 ÷ block_bytes        ← 整个服务生命周�
       <!-- 碎片说明 -->
       <text class="d-t" x="330" y="230">分页带来的三个直接后果</text>
       <text class="d-n" x="330" y="254">① 序列在显存里不必连续——没有「预留 max_len 连续段」的内部碎片；</text>
-      <text class="d-n" x="330" y="274">② 两个请求可以<b>共享同一物理块</b>（只读前缀），省算省存；</text>
+      <text class="d-n" x="330" y="274">② 两个请求可以共享同一物理块（只读前缀），省算省存；</text>
       <text class="d-n" x="330" y="294">③ 块可以按需分配、按需释放，decode 每生成 16 token 才多要一块。</text>
     </svg>
     <figcaption>PagedAttention（SOSP'23）的核心机制。注意力 kernel 不读连续内存，
     而是按块表「跳着读」——FMHA kernel 里的 block table 参数就是这张表。</figcaption>
   </figure>
 
+<div class="principle" id="block-address"><h4>拿到位置 18，GPU 去哪里读？</h4>
+
+<p>另取一张短块表，位置从 0 编号，每块 16 个位置，块表为 [7, 19, 3]。选一个位置，看逻辑顺序怎样映射到不连续的物理块。这里的槽号只表示 token 在池里的位置。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="位置 15"><strong>15 ÷ 16 → 块 0，余 15 → 7 × 16 + 15 = 127</strong><p>读到第一块的末尾。下一位置需要重新查表，不能直接读槽 128。</p></article><article data-step="位置 18"><strong>18 ÷ 16 → 块 1，余 2 → 19 × 16 + 2 = 306</strong><p>写入时把 K、V 放进槽 306。读取时按请求的块表取到物理块 19，再用块内偏移 2 找到对应向量。</p></article><article data-step="位置 32"><strong>32 ÷ 16 → 块 2，余 0 → 3 × 16 + 0 = 48</strong><p>物理地址往前跳了，序列顺序没有变。因果掩码仍按逻辑位置判断。</p></article></div></div>
+<p>若 K 按 [块, 位置, KV 头, 维度] 紧密排列，每头有 D 个数，共 H 个头，位置 18 的第 h 个头从元素 (306 × H + h) × D 开始。真实内核还要用张量的步幅、类型和布局。线程组可以把同一块内相邻的读取合并，再按逻辑顺序累积注意力。参看 <a href="https://docs.vllm.ai/en/stable/design/paged_attention/">分页内核示例</a>。</p>
+<details><summary>先算一遍 · 位置 31 和 32 相差几个物理槽？</summary><p>位置 31 在 19 × 16 + 15 = 319，位置 32 在槽 48，向前跳了 271 个槽。两个请求共用满块时，各自的块表可以指向同一物理块。</p></details>
+</div>
+
   <h3>2.3 Scheduler：每一步都在做三道选择题</h3>
   <p>EngineCore 是一个死循环，每圈叫一个 <b>step（引擎步）</b>。每步开头，Scheduler（<code>vllm/v1/core/sched/scheduler.py</code>）决定这一步 GPU 算什么，约束条件有两个硬指标：
   <code>max_num_batched_tokens</code>（这一步总 token 预算）和 KV 块池余量。它按优先级做三件事：</p>
   <ul class="flow">
-    <li><b>续 decode</b>：所有 RUNNING 状态的请求每步各贡献 1 个待算 token（上一步刚采出的那个）。</li>
+    <li><b>续跑已有请求</b>。常规 decode 每个请求通常消耗 1 个位置，未完成的分块预填充和投机解码可消耗多个。</li>
     <li><b>塞 prefill</b>：预算允许就从 waiting 队列取新请求。长提示词不再整段独占——<b>chunked prefill</b>
     把它按预算切成块（如 512 token 一块），这次塞一块，剩下的下一轮继续。R2 在时间线里的「Prefill chunk 1」就是这么来的。</li>
     <li><b>处理到期</b>：检出的 EOS（End Of Sequence，序列结束符）/ 达到 max_tokens 的请求转 FINISHED，KV 块归还块池（可复用的前缀块按块哈希留在前缀缓存里供后续请求复用）。</li>
@@ -1207,17 +1231,31 @@ num_blocks   = 可用 KV 显存 ÷ block_bytes        ← 整个服务生命周�
   <p>块池不足时还有第四招：<b>抢占（preemption）</b>——V1 只有<b>重算式抢占</b>：把某些请求的 KV 块整个释放掉，
   请求退回 waiting 队列（<code>scheduler.py</code> 的 <code>_preempt_request()</code> 只做三件事：释放块、
   <code>num_computed_tokens</code> 归零、prepend 回 waiting），之后重新 prefill 恢复；已命中的前缀块可以复用，减少重算量。
-  它不把 KV 换出到 CPU——swap 是 V0 的机制，V1 里没有这条路径。这是 vLLM 在「尽量不拒绝服务」与「尽量不停机」之间的兜底。</p>
+  这里描述的是 V1 的重算式抢占，不需要先把整份 KV 复制到 CPU。</p>
+
+<div class="principle" id="step-budget"><h4>一轮只有 8 个 token 的预算，谁先算？</h4>
+
+<p>假设打开分块预填充，不做投机解码，A、B 在逐字生成，C 还有 11 个输入位置没算，三个请求都能进批。先只看算力预算，再单独制造显存压力。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="第 1 轮"><strong>A 1 + B 1 + C 6 = 8</strong><p>A、B 各续一步。C 用完剩下的 6 个位置，还缺 5 个。分块时不能把 C 的中间输出当回复发给用户。</p></article><article data-step="第 2 轮"><strong>A 1 + B 1 + C 5 = 7</strong><p>C 处理到末尾，才有预测第一枚回复 token 的 logits。若无新请求，最后 1 个预算可以空着。</p></article><article data-step="若只剩 0 个空块"><strong>还有预算 ≠ 还能分配 KV</strong><p>假设没有可驱逐块。若 C 尚在等待且需要新块，可先让它排队。若正在生成的 A 也要跨块，调度器可能抢占运行中的请求。只有最后一个引用释放后，物理块才可重新分配。</p></article></div></div>
+<p>在<a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/core/sched/scheduler.py#L644">这一版调度器</a>中，默认先到先服务路径从运行队尾选择牺牲者。优先级策略比较优先级和到达时间。恢复时，缺失的 KV 要重算，因此过度提高并发可能让尾延迟增加。</p>
+</div>
 
   <h3>2.4 前缀缓存：R2 为什么比 R1 快</h3>
   <p><code>enable_prefix_caching</code> 在 V1 里<b>默认开启</b>。vLLM 给每个 KV 块算一个<b>块哈希</b>：
-  该块的 token 内容、它的父块哈希、以及额外信息（如多模态、LoRA、cache_salt）一起算，得到一个 64 位整数；
+  将父块哈希、本块 token 和 LoRA、多模态输入、cache_salt 等相关信息一起编码。<a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/core/kv_cache_utils.py#L45">这一版的 BlockHash</a> 用字节串表示，长度取决于哈希算法。
   块池里维护 <code>{block_hash: KVCacheBlock}</code> 的映射。新请求分词后按块逐个查哈希（默认 16 token 一块，块粒度）：
   R2 的系统提示词与 R1 完全相同，于是 R1 留下的那几个物理块被直接<b>挂到 R2 的块表上</b>——这段前缀既不用算，也不用重新存。
   对话式产品里多轮请求的命中收益极其可观（这正是各家 API「提示词缓存」的机制本体）。</p>
   <div class="whatis"><span class="wt">什么是块哈希？为什么不是前缀树？</span>把「这一块 KV 是由哪些 token、在哪个父块之上算出来的」压成一个哈希值，用哈希表查重——相同的块自然得到相同的哈希，命中即可复用。<br>
-  <b>与 SGLang 的区别</b>：目标同源（都是复用相同前缀的 KV），结构不同。SGLang 的 RadixAttention 用 token 级 radix 树（前缀树），任意 token 边界都能命中；vLLM 用块哈希表，命中粒度是一整块（默认 16 token）。所以 vLLM 的前缀缓存对齐全的前缀收益最大，前缀没对齐到块边界时，最后一块仍要重算。<br>
-  树与哈希表不是优劣问题，是粒度与实现复杂度的取舍：树能做 token 级匹配，但要用引用计数维护节点；哈希表实现简单、天然支持 LRU 链，代价是块粒度。</div>
+  <b>与 SGLang 的区别</b>：SGLang 通过树查找最长公共前缀，实际匹配还受页大小约束。vLLM 在这里按完整的 16 token 块查找，末尾没对齐的部分要重算。
+  两种实现都要记录哪些物理位置还在使用，避免复用中的 KV 被提前覆盖。</div>
+
+<div class="principle" id="cache-tail"><h4>提示词逐字相同，首 token 为什么还要等？</h4>
+
+<p>前缀缓存保存 K/V。生成首 token 需要末位隐藏状态投影出的 logits。若没另存 logits，<a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/core/kv_cache_manager.py#L256">这里的 V1 路径</a>最多查找 L − 1 个位置，再向下对齐到整块。假设单一 KV 池，每块 16 个 token，已有前缀足够长。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="输入 31"><strong>⌊30 / 16⌋ × 16 = 16，重算 15</strong><p>第二块还没凑满，不能整块复用。</p></article><article data-step="输入 32"><strong>⌊31 / 16⌋ × 16 = 16，重算 16</strong><p>哪怕缓存中有两块，也必须留下末位来算 logits。整块对齐让这次需要处理 16 个位置。</p></article><article data-step="输入 33"><strong>⌊32 / 16⌋ × 16 = 32，重算 1</strong><p>前两块都能命中，只剩最后一个位置。但它做注意力时仍需读前面 32 个位置的 KV。</p></article></div></div>
+<details><summary>先算一遍 · 缓存里只有开头 20 个位置相同，输入长 33，还算几个？</summary><p>能用的完整公共块只有一块，33 − 16 = 17。上限还要受真实公共前缀长度和缓存驻留状态约束。</p></details>
+</div>
 
 
   <div class="note warn">「批处理请求」在 vLLM 语境下有两层含义，别混：
@@ -1310,20 +1348,25 @@ num_blocks   = 可用 KV 显存 ÷ block_bytes        ← 整个服务生命周�
   <h3>3.1 逐件事说清楚</h3>
   <ul class="flow">
     <li><b>为什么整段并行</b>。提示词所有 token 互相可见（因果掩码下每个位置只看前文——预备知识 P.1 的那个 Σ<sub>j≤i</sub>），可以同批通过 GEMM（GEneral Matrix Multiply，通用矩阵乘法）——
-    大矩阵乘法把 GPU 算力喂饱，所以 prefill 是<b>算力受限（compute-bound）</b>阶段，耗时近似正比于 token 数。</li>
-    <li><b>KV 在注意力之前写入</b>。本层算完 QKV（Query-Key-Value）投影，K/V 就被 <code>reshape_and_cache</code> kernel
-    （<code>csrc/libtorch_stable/cache_kernels.cu</code>）按 <code>slot_mapping</code> 写进分页缓存；
-    紧接着的 FMHA（Fused Multi-Head Attention，融合多头注意力） kernel 反手从块表把刚写进去的 K/V 读出来做注意力。<b>缓存先落库、计算后查询</b>，这两个 kernel 在每个 decode 步也都会再来一次。</li>
+    长提示词往往能提高矩阵乘法的利用率。随序列变长，注意力的配对数量增加，不能把耗时一直按输入长度线性外推。</li>
+    <li><b>写入 KV，读出上下文</b>。以分开写缓存和算注意力的后端为例，QKV 投影后，写入内核根据 <code>slot_mapping</code> 放好 K/V，注意力内核通过块表找到历史。其他后端也可直接读取本批 K/V 或融合写入。</li>
     <li><b>只输出一个 token</b>。自回归生成此刻只需要「读完提示词后下一个词」，所以 LogitsProcessor
     只把每个序列<b>末位</b>的 hidden state 投到词表——这是 prefill 与训练前向最大的行为差异。</li>
     <li><b>MoE 模型的岔路</b>。若 MLP 是 MoE（DeepSeek、Qwen-MoE 等），先由 router GEMM（小批量下强制 FP32 精度，<code>csrc/libtorch_stable/fp32_router_gemm.cu</code>）算出每个 token 的 top-k 专家，
     再由融合 MoE kernel 按 <code>moe_align_block_size</code> 重排后成组计算。</li>
-    <li><b>多卡（TP）时</b>：注意力按头切、MLP（Multi-Layer Perceptron，前馈网络）按列/行切，每层结尾一次 all-reduce（vLLM 自带的 custom kernel，可被捕获进 CUDA Graph）。</li>
+    <li><b>多卡（TP）时</b>，注意力头和前馈层可以分片。行并行的输出投影常需要跨卡归约，次数随切分和融合方式变化。</li>
   </ul>
   <div class="whatis"><span class="wt">什么是 MoE？</span>Mixture of Experts，混合专家：把原本一个大 MLP 换成 N 个小 MLP（「专家」），每个 token 只走其中 top-k 个。好处是<b>参数量大但每次计算量小</b>——8B 的模型可以带上百 B 参数，跑起来却只花 8B 的算力。代价是要先算一次 router 决定「这个 token 该找哪几个专家」，而这个小矩阵乘在批很小时效率极低，所以要单独用 FP32 优化。</div>
 
-  <div class="whatis"><span class="wt">什么是 all-reduce？</span>多卡并行时的一句「大家把各自算的部分加起来，再把结果发给所有人」。张量并行把一层拆到 N 张卡上算，每层结尾必须做一次 all-reduce 才能拼出完整结果——它是跨卡通信的主要开销，也是张量并行规模上不去的根本原因。</div>
+  <div class="whatis"><span class="wt">什么是 all-reduce？</span>例如两张卡分别给同一个输出分量贡献了 3 和 5。求和归约后两张卡都拿到 8。它能合并分片计算的局部结果，也会占用互联带宽。</div>
 
+
+<div class="principle" id="tile-softmax"><h4>FlashAttention 怎样分两次算出同一个 softmax？</h4>
+
+<p>固定一个查询，假设它对两个键的缩放分数分别为 0 和 ln 2，对应的 V 只有一维，分别是 2 和 8。整行计算得到 (1 × 2 + 2 × 8) / 3 = 6。把两个键分开读，第一轮并不知道最终分母。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="读第一块"><strong>m = 0，L = 1，U = 2</strong><p>m 记录已见最大分数。以 m 为基准，L 累加 exp(分数 − m)，U 累加同一权重乘 V。此时临时结果是 U/L = 2。</p></article><article data-step="最大值变化"><strong>m′ = ln 2，旧权重乘 exp(m − m′) = 1/2</strong><p>第二块带来更大的分数。旧分母要从 1 缩成 0.5，旧加权和也要从 2 缩成 1，才能和新块使用同一把尺子。</p></article><article data-step="合并"><strong>L′ = 0.5 + 1，U′ = 1 + 8，输出 9 / 1.5 = 6</strong><p>新分数减去新最大值后为 0，权重为 1。分子和分母一起修正，结果与整行计算相同，浮点舍入可能略有差异。</p></article></div></div>
+<p>真实的 U 是向量。<a href="https://arxiv.org/abs/2205.14135">FlashAttention</a> 将 Q、K、V 分块从显存 HBM 搬到片上 SRAM 和寄存器，边算边更新统计量，省去把整张分数矩阵写回显存再读回的流量。稠密注意力仍要处理允许参与的查询与键的配对。分页解决 KV 存放问题，分块归约解决中间量的读写问题，两者可以同时使用。</p>
+</div>
 
   <h3>3.2 采样：logits 如何变成一个 token id</h3>
 <pre><code>logits /= temperature            # 温度：&lt;1 更确定，&gt;1 更发散
@@ -1533,8 +1576,8 @@ softmax → 多项分布抽样 → token_id  # 也可能是 greedy：直接 argm
   <h3>4.4 提速变奏：投机解码（MTP）</h3>
   <p>decode 一步只出一个 token 太保守。vLLM 支持让草稿模型或模型自带的 MTP 头（多 token 预测，
   见 <code>SpeculativeConfig</code> 与 BailingMoe/DeepSeek 系列的 <code>*MTPModel</code> 实现）一次<b>猜 k 个</b> token，
-  主模型用一个加长批一次性前向<b>并行验证</b>这 k 个猜测：猜对几个就白赚几个 token（一步出多 token），
-  猜错则回退到第一个错误位置。以额外算力换更低 ITL，在 batch 较小时收益显著。</p>
+  主模型并行验证候选序列。连续接受多个候选时，一轮可返回多个 token。
+  在首次拒绝处按验证规则修正后续输出。小批量时可能降低平均生成耗时。<a href="sglang-request-timeline.html#accept-rule">用两个候选词算一次接受概率</a>。</p>
 
   <div class="files">
     <div class="t">本幕主要代码位置</div>
@@ -1809,7 +1852,7 @@ vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --no-enable-prefix-cac
 <pre><code>vllm bench serve --model Qwen/Qwen3-8B --dataset-name random --seed 7 --num-prompts 100 --random-input-len 64 --random-output-len 256 --max-concurrency 1</code></pre>
   <p>回放能减少 CPU 提交内核的开销。差异很小时，检查实际捕获的尺寸、编译缓存是否预热，以及 GPU 计算是否已占据大部分时间。</p>
   <div class="note why"><details><summary>排查题 · 显存还有空余，吞吐为什么上不去？</summary><p>先看等待队列。队列为空时逐步提高压测并发。队列积压时，对照每轮调度的 token 预算、活动请求数和 GPU 时间线，再判断瓶颈在调度还是计算。</p></details></div>
-  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+  <p><a href="index.html#sim">回到首页，调整并发和前缀</a>　·　<a href="index.html#build">第四课，手写推理引擎 →</a></p>
 </section>
 
 <section class="ch" id="beyond">
@@ -2801,6 +2844,27 @@ document.querySelectorAll('#lab .save-src').forEach(button => {
     link.download = button.dataset.file;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+
+<script>
+document.querySelectorAll('.walk').forEach(box=>{
+  const panels=Array.from(box.querySelectorAll('article'));
+  const buttons=panels.map((panel,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=panel.dataset.step;
+    button.setAttribute('aria-pressed',String(i===0));
+    box.querySelector('.states').appendChild(button);
+    panel.hidden=i!==0;
+    button.addEventListener('click',()=>{
+      panels.forEach((p,k)=>{
+        p.hidden=i!==k;
+        buttons[k].setAttribute('aria-pressed',String(i===k));
+      });
+    });
+    return button;
   });
 });
 </script>

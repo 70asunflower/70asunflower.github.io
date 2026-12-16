@@ -280,6 +280,21 @@ b[style*="var(--p3)"]{color:#b45309!important}
 #lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
 #lab .save-src:hover{border-color:var(--p1)}
 #lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+
+.principle{margin:22px 0;padding:18px 20px;background:var(--card);border:1px solid var(--line2);border-radius:12px;overflow-wrap:anywhere}
+.principle h4{font-size:17px;line-height:1.5;margin:0 0 12px;color:var(--ink)}
+.principle p{margin:10px 0}
+.principle :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+.principle details{margin-top:12px}
+.principle summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.principle .walk{padding:12px 14px;background:var(--p1b);border-radius:8px;margin:14px 0}
+.walk .states{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 12px}
+.walk button{font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);padding:7px 12px;cursor:pointer}
+.walk button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.walk strong{display:block;font:600 14px/1.7 var(--mono);color:var(--ink)}
+.walk p{font-size:14px;margin:5px 0}
+.dive-links{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;font-size:14px;padding:12px 0}
+@media(max-width:540px){.principle{padding:14px}.principle .walk{padding:10px}.walk button{padding:7px 10px}}
 </style>
 
 </head>
@@ -331,6 +346,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
   <a href="#vs">对比 vLLM</a>
   <a href="#gloss">术语表</a>
 </nav>
+<div class="dive-links"><b>原理推演</b><a href="#q4-layout">拆 Q4_K</a><a href="#page-fault">追文件页</a><a href="#simd-dot">手算 SIMD 点积</a><a href="#offload-cost">算卸载收益</a></div>
 
 <div class="legend" aria-label="颜色图例">
   <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
@@ -361,23 +377,30 @@ b[style*="var(--p3)"]{color:#b45309!important}
 
   <h3>P.2 GGUF 与量化：一个文件装下整个模型</h3>
   <p><b>GGUF</b> 是 llama.cpp 的模型格式：一个二进制文件 = 元数据（层数、头数、聊天模板、词表……）+ 全部权重张量。
-  HuggingFace 上的模型需先用 <code>conversion/</code> 的脚本转成 GGUF，通常顺手完成<b>量化</b>——把 16-bit 权重压成 4-bit 整数
-  （Q4_K_M 一类格式：每 32/256 个数共享一组缩放因子，存储 4bit、计算时即时还原）。
-  效果是数量级的：8B 模型 FP16（16-bit Floating Point）要 16GB，Q4_K_M 只要约 5.0GB（4.7GiB）——这正是「笔记本上跑大模型」的物理基础。
+  从高精度模型转成 GGUF 时可选择量化。以 8B 参数为例，FP16 权重约占 16 GB，某些 Q4_K_M 文件约 5 GB。文件大小与运行时内存需求还差 KV 和计算缓冲。
   量化会掉精度，用 <code>llama-perplexity</code> 度量损失、<code>llama-imatrix</code> 的重要性矩阵来补偿。</p>
 
-  <h3>P.3 mmap：权重不「加载」，只「映射」</h3>
-  <p>启动时 llama.cpp 不把权重读进内存，而是 <b>mmap</b>——让操作系统把文件直接映射进地址空间，
-  用到哪一页才从磁盘调入哪一页（页缓存）。三个直接好处：启动快（不等待全量读取）、
-  物理内存按需占用（内存紧张时系统自动回收冷页）、同一模型的多个进程共享同一份物理页。
-  这是本地推理与服务器框架（vLLM 整块载入显存）在哲学上的第一个分歧。</p>
+<div class="principle" id="q4-layout"><h4>256 个权重，为什么要占 144 字节？</h4>
+
+<p>先区分两层。<b>Q4_K_M 是整份模型的量化方案</b>，不同张量可以用不同格式。下面只拆一个采用 Q4_K 的权重块。它有 8 组，每组 32 个权重。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="压入字节"><strong>256 × 4 bit = 128 B</strong><p>每个权重存一个 0 到 15 的编号 q。例子中的字节 0xB3，低四位是 3，高四位是 11。按参考解码器的排布，它们对应相邻两组里的同一列。</p></article><article data-step="加上刻度"><strong>128 + (8 × 2 × 6 / 8) + 4 = 144 B</strong><p>每组有一对 6 位参数 s 和 m，共 12 字节。整块再共用两个半精度系数 d、dmin，共 4 字节。所以每权重实际为 144 × 8 / 256 = 4.5 bit。</p></article><article data-step="还原一个数"><strong>ŵ = (d × s) × q − dmin × m</strong><p>例如 d=0.05、s=4、dmin=0.1、m=5，q=3 时近似值为 0.1。高四位的 11 要使用它所在组的参数。原始浮点值通常无法精确恢复。</p></article></div></div>
+<p>较小的文件还包含词表和元数据，部分重要张量也可能使用 Q6_K 等更高精度。估算整份模型时，要把各类张量分开计数。可对照 <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h">块结构</a>、<a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-quants.c">解码函数 dequantize_row_q4_K</a> 和<a href="https://github.com/ggml-org/llama.cpp/blob/master/src/llama-quant.cpp">张量选型</a>。</p>
+</div>
+
+  <h3>P.3 mmap：文件页什么时候进入内存？</h3>
+<div class="principle" id="page-fault"><h4>同一个 GGUF，为什么第二次打开可能更快？</h4>
+
+<p>以 Linux 只读文件映射为例。先把三个问题分开看。进程有没有虚拟地址？对应的文件页在不在内存？显卡有没有自己的那份权重？</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="建立映射"><strong>文件偏移 ↔ 进程虚拟地址</strong><p>mmap 建立范围映射。程序仍要读文件头、解析元数据。系统预读或加载器主动预取，可能让部分权重在首次计算前就已驻留。</p></article><article data-step="首次访问"><strong>页表缺项 → 查页缓存 → 必要时读盘</strong><p>若相应页已在页缓存中，只需补上映射，通常是次缺页。若必须等待存储设备读入，可能出现主缺页。一个缺页也可能引发相邻页预读。</p></article><article data-step="再次启动"><strong>新进程的页表是新的，文件页可能仍在内存</strong><p>另一个进程可复用驻留的只读文件页。内存压力会让干净页被回收。对独立显卡，宿主页命中也不能替代把需要卸载的权重送入显存。</p></article></div></div>
+<p>在 Linux 上可用 <code>/usr/bin/time -v</code> 运行两次同一条推理命令，固定模型、提示词、线程数和卸载配置，分别记录主缺页、次缺页与加载耗时。第一次运行未必是冷启动。对照 <a href="https://man7.org/linux/man-pages/man2/mmap.2.html">mmap 的预读选项</a>，避免把加载加速都归给磁盘。</p>
+</div>
 
   <h3>P.4 后端与混合卸载：CPU 是底座，GPU 是加速器</h3>
   <p>ggml 把「张量算子在什么硬件上执行」抽象成<b>后端（backend）</b>：CPU 后端（OpenMP 线程池 + AVX/NEON 向量指令，OpenMP 即 Open Multi-Processing 多线程并行库）永远可用，
   CUDA（Compute Unified Device Architecture，统一计算设备架构）/ Metal / Vulkan / SYCL / ROCm 等后端按编译选项启用，<code>ggml/src/ggml-backend-reg.cpp</code> 负责注册与发现。
-  关键玩法是<b>按层卸载</b>：<code>-ngl N</code>（--n-gpu-layers）把模型底部 N 层的权重放进显存、其余留在内存。
+  <code>-ngl N</code> 控制卸载层数。按常见的单卡分层路径，从靠近输出的一端分配，输出层也可能单独计数。具体看<a href="https://github.com/ggml-org/llama.cpp/blob/master/src/llama-model.cpp">上游分配逻辑</a>和启动日志。
   以本页的 Qwen3-8B 为例（36 层）：12GB 卡放得下全部 36 层，本页时间线用的就是 <code>-ngl all</code>；
-  显存更小的卡才会退而求其次，例如 8GB 卡在 8K 上下文下大致只能放 34 层，剩 2 层跑 CPU——代价见 3.2 表的算式。
+  下文用部分卸载作比较。能容纳多少层还取决于可用显存、上下文、KV 格式和其他进程。
   <b>注意语义</b>：<code>-ngl all</code>（或 -2、或给一个大于层数的数）才是全部放显存；<code>-ngl -1</code> 是 auto（默认，按显存自动分配）；0 是纯 CPU。
   注意力与 KV cache 也可单独指定去留。
   本页全景图里的「黄色 = GPU」，在 llama.cpp 语境下具体指「已被卸载的那部分层所在的加速器」。</p>
@@ -632,8 +655,8 @@ b[style*="var(--p3)"]{color:#b45309!important}
 
   <h3>0.3 GGUF 加载：mmap 元数据 → 张量分缓冲</h3>
   <ul class="flow">
-    <li><code>llama-model-loader</code> 打开 GGUF：先读头部元数据（架构、层数、头数、词表、聊天模板），校验关键张量是否齐全。此阶段几乎零 I/O——mmap 只建映射不读数据。</li>
-    <li>按 <code>-ngl</code> 把层分组：底部 N 层的张量分配到 GPU 后端缓冲（整块复制进显存，量化格式原样搬运不还原）、其余层留在 mmap 的内存映射上（页缓存按需换页）。本页是全卸载，36 层全部进显存，时间线①里第 10–14 秒主要花在这 5GB 的拷贝上。</li>
+    <li><code>llama-model-loader</code> 打开 GGUF：先读头部元数据（架构、层数、头数、词表、聊天模板），校验关键张量是否齐全。解析元数据会读取文件，预取策略也会影响启动期间的 I/O。</li>
+    <li>按 <code>-ngl</code> 把层分组：选中层的张量分配到 GPU 后端缓冲（整块复制进显存，量化格式原样搬运不还原）、其余层留在 mmap 的内存映射上（页缓存按需换页）。本页是全卸载，36 层全部进显存，时间线①里第 10–14 秒主要花在这 5GB 的拷贝上。</li>
     <li><code>llama-vocab</code> 从 GGUF 读入词表与 tokenizer（BPE / SentencePiece / WPM 等分词器——WPM 即 WordPiece Model——各家的分词器数据都内嵌在模型文件里，无需外部依赖）。</li>
     <li>输出缓冲（logits、embedding）与 <b>KV cache</b> 按 n_ctx 一次性分配：KV 跟随层的归属（卸载层的 KV 在显存），<code>-fa</code> 开启时用融合 Flash Attention 布局，还可单独指定 KV 的量化类型（<code>-ctk/-ctv q8_0</code> 再省一半）。</li>
   </ul>
@@ -656,9 +679,9 @@ b[style*="var(--p3)"]{color:#b45309!important}
     <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
     <ol>
       <li>mmap 让「加载模型」变快，它到底省掉了哪一步？
-        <details><summary>看答案</summary><p class="ans">省掉了「把整个文件读进内存」。mmap 只建立地址映射，权重真正被访问时才按页从磁盘调入页缓存。启动时间从「读 5 GB」变成「读几 MB 元数据」。</p></details></li>
-      <li>为什么「只卸载几层到 GPU」往往是最差的配置？
-        <details><summary>看答案</summary><p class="ans">每步前向都要在 CPU/GPU 交界处搬运张量并同步。卸载层少 → 省不下多少计算，却引入了<b>固定的跨界代价</b>。按 3.2 表的层耗时模型：36 层里只留 2 层在 CPU，prefill 就要多花 2×1.1 秒 ≈ 2.2 秒，是纯 GPU 那 200ms 的十倍以上。所以要么几乎全卸，要么干脆 0（纯 CPU、无跨界）。</p></details></li>
+        <details><summary>看答案</summary><p class="ans">使用映射时可以直接访问驻留的文件页，避免先把整份文件复制到独立的用户缓冲区。仍可能需要磁盘读取和显存传输。</p></details></li>
+      <li>为什么增加 GPU 卸载层数有时提速，有时反而变慢？
+        <details><summary>看答案</summary><p class="ans">计算省下的时间要超过新增的复制、同步和执行开销，才有净收益。用相同负载扫几档，再分别比较 pp 和 tg。</p></details></li>
     </ol>
     <div class="sc-foot"></div>
   </div>
@@ -819,25 +842,25 @@ b[style*="var(--p3)"]{color:#b45309!important}
 
 
   <figure class="diag">
-    <svg viewBox="0 0 940 250" style="width:100%;max-width:940px;height:auto;display:block" role="img" aria-label="混合执行示意图：一层中卸载层在 GPU 执行、未卸载层在 CPU 执行，权重分别来自显存缓冲与 mmap 页缓存">
-      <text class="d-t" x="30" y="30">一层前向的混合执行（-ngl 30 / 共 36 层，交界代价示意）</text>
+    <svg viewBox="0 0 940 250" style="width:100%;max-width:940px;height:auto;display:block" role="img" aria-label="混合执行示意图：卸载层在 GPU 执行、未卸载层在 CPU 执行，权重分别来自显存缓冲与 mmap 页缓存">
+      <text class="d-t" x="30" y="30">一次前向的混合执行（假设 36 个重复层中有 30 个卸载）</text>
       <g font-size="11">
         <rect x="30" y="46" width="180" height="30" rx="6" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
-        <text x="120" y="65" text-anchor="middle" fill="var(--gpu)">第 1–30 层 · GPU 后端</text>
+        <text x="120" y="65" text-anchor="middle" fill="var(--gpu)">第 7–36 层 · GPU 后端</text>
         <rect x="222" y="46" width="180" height="30" rx="6" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
-        <text x="312" y="65" text-anchor="middle" fill="var(--ink2)">第 31–36 层 · CPU 后端</text>
+        <text x="312" y="65" text-anchor="middle" fill="var(--ink2)">第 1–6 层 · CPU 后端</text>
         <rect x="414" y="46" width="150" height="30" rx="6" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
         <text x="489" y="65" text-anchor="middle" fill="var(--gpu)">KV（若随层卸载）</text>
         <rect x="576" y="46" width="170" height="30" rx="6" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
         <text x="661" y="65" text-anchor="middle" fill="var(--ink2)">采样链 + 全部逻辑</text>
       </g>
       <text class="d-n" x="30" y="110">卸载层：权重在显存缓冲（启动时整块拷入）；未卸载层：权重经 mmap 页缓存按需调入内存。</text>
-      <text class="d-n" x="30" y="130">每步生成 = 全部 36 层过一遍 + 采样链。层间在 CPU/GPU 交界处有一次张量搬运——</text>
-      <text class="d-n" x="30" y="150">所以 -ngl 要么开大（交界少），要么干脆 0（纯 CPU，省搬运）；最差的配置是只卸载几层。</text>
+      <text class="d-n" x="30" y="130">按执行顺序先过 CPU 层，再过 GPU 层。中间激活跨设备时会产生复制与同步开销。</text>
+      <text class="d-n" x="30" y="150">输出层与采样位置还会影响回程。用同一条输入测几档卸载比例，分别比较提示词和生成吞吐。</text>
       <text class="d-n" x="30" y="186">prompt 处理（pp）：800 token 并行过网络，大矩阵乘吃满算力，GPU 上尤其快；</text>
       <text class="d-n" x="30" y="206">生成（tg）：每 token 一次前向，访存受限——量化（Q4_K_M）减少搬运量，正是为此。</text>
     </svg>
-    <figcaption>混合卸载的执行形态（示意图用部分卸载；本页时间线是全卸载，36 层都在 GPU）。<code>-ngl</code> 的本质是「显存放得下几层放几层」——交界处的层间搬运是主要代价，E.1 会实测这条曲线。</figcaption>
+    <figcaption>彩色框按设备归类。实际执行顺序见图下方说明。E.1 把卸载层数作为实验变量。</figcaption>
   </figure>
 
   <h3>3.1 与 vLLM 前向的三个不同</h3>
@@ -848,7 +871,21 @@ b[style*="var(--p3)"]{color:#b45309!important}
     生成阶段受内存带宽限制时，减少权重读取量通常更有帮助。实际压缩比还受量化元数据和混合精度影响。</li>
   </ul>
 
-  <h3>3.2 这些数字对应什么配置：一张真实量级表</h3>
+<div class="principle" id="simd-dot"><h4>两种点积写法，为什么能少搬一份数据？</h4>
+
+<p>把上面的 32 项缩成同组 4 项，取有效缩放 a=0.2，偏移 b=0.5。输入 x=[2, 1, −1, 3]，量化编号 q=[3, 6, 1, 4]。算一行权重和输入的点积。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="先还原"><strong>ŵ = a·q − b = [0.1, 0.7, −0.3, 0.3]</strong><p>逐项相乘再相加，得到 0.2 + 0.7 + 0.3 + 0.9 = 2.1。若先还原整张矩阵再写回主存，会多一遍写入与读取。</p></article><article data-step="把系数提出来"><strong>Σ ŵᵢxᵢ = a·Σ qᵢxᵢ − b·Σ xᵢ</strong><p>第一项累加 6 + 6 − 1 + 12 = 23，输入和为 5。代回去得 0.2 × 23 − 0.5 × 5 = 2.1。系数只在同一组内共享。</p></article><article data-step="向量化"><strong>解包 → 多路乘加 → 横向归约</strong><p>SIMD 用一条指令同时处理多路数据。实现可以在寄存器里用掩码与移位拆出编号，分路累加，最后合并。配合 Q8_K 激活时还要计入激活的缩放和组和。</p></article></div></div>
+<p>这个等式解释了融合计算能少搬哪些临时数据。实际内核的指令组合取决于 CPU 支持的指令集、激活格式和矩阵形状。线程并行则是把多行分给多个核，两者可以同时用。</p>
+</div>
+
+<div class="principle" id="offload-cost"><h4>多卸载几层，有没有赚到时间？</h4>
+
+<p>先做一个串行估算。每步时间约为 CPU 层计算 + GPU 层计算 + 跨设备复制 + 等待同步。忽略重叠时，一次复制约等于启动延迟加上传输字节数除以有效带宽。常驻权重通常在加载时搬一次，层与层之间传的是中间激活。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="算载荷"><strong>1 × 4,096 × 2 B = 8 KiB</strong><p>假设单条 decode 每步传一行 FP16 激活，隐藏宽度 4,096。处理 512 个输入位置时，同一种边界张量会变成 4 MiB。实际还可能有其他张量。</p></article><article data-step="算交界"><strong>4 MiB ÷ 16 GiB/s ≈ 0.244 ms</strong><p>假定一次复制和同步另付 0.10 ms，512 行共约 0.344 ms。只有一行时，数据传输只约 0.00048 ms，固定代价反而占主导。</p></article><article data-step="比较收益"><strong>节省 0.60 ms − 新增 0.344 ms ≈ 0.256 ms</strong><p>同一批输入若迁移后计算只节省 0.20 ms，就会多花约 0.144 ms。已经分层执行时，再挪一层可能只是改变边界位置，不一定新增一次复制。</p></article></div></div>
+<details><summary>先算一遍 · 能从 34 层比全卸载慢，推出 8 层比纯 CPU 慢吗？</summary><p>不能。需要在同一机器上比较 0 和 8 层，记录实际层分配、pp 与 tg。要把总时间拆开，还要看内核和复制事件的时间线。下表是估算，不能代替这组对照。</p></details>
+</div>
+
+  <h3>3.2 在同一组假设下估算用时</h3>
   <p>本页时间线 ② 的数值对应一个具体配置：<b>Qwen3-8B-Q4_K_M（36 层，权重约 5.0GB）· <code>-ngl all</code> · 消费级 12GB 独显 · <code>-c 8192 --parallel 4</code></b>。
   12GB 的账很好算：5.0GB 权重 + 8192 token 的 KV（36 层 × 8 个 KV 头 × 128 维 × 2 份 × 2 字节 × 8192 ≈ 1.2GB）≈ 6.2GB，
   加 CUDA 上下文与计算缓冲约 1–2GB，12GB 有富余。在这个配置下 800 token 的 prompt 处理约 <b>200ms（≈4k t/s）</b>，生成约 <b>100 t/s（10ms/token）</b>。
@@ -866,12 +903,10 @@ b[style*="var(--p3)"]{color:#b45309!important}
         <td>vLLM on H100 属于这一档。它快不只因为卡好，还因为分页 KV 与 CUDA Graph。</td></tr>
   </table>
 
-  <p>表里的数怎么来的：全卸载的 4k t/s 与纯 CPU 的 15–25 t/s 都是量级估算（后者沿用本页原值）；两档相除，得到「每层」的 CPU/GPU 耗时比约 200:1。
-  按「层串行执行」的模型，34 层 GPU + 2 层 CPU ≈ 34 × 5.6ms + 2 × 1.1s ≈ 2.4 秒，与表中 2.4–2.7 秒一致（tg 同法反推：10ms/token 对 125ms/token）。
-  这组比例也解释了两段的瓶颈差异：<b>prefill 是算力受限</b>（CPU 的算力差两个数量级），<b>decode 是带宽受限</b>（差距只有一个数量级）。</p>
+  <p>以 800 token 为例，若全卸载约 200 ms、纯 CPU 约 40 秒，假定 36 层耗时均匀，34 层 GPU 加 2 层 CPU 的计算时间约为 34 × 5.6 ms + 2 × 1.1 s ≈ 2.4 秒。这个简化模型没有实测各层，也没有计入边界传输。它只说明少数慢层可以拉长串行路径。</p>
 
   <div class="note warn">读这一页时请记住两件事：<b>① 在本页配置里，TTFT 的约 85% 花在 prefill（200/236ms）</b>——
-  但这是「TTFT 内部」的占比；decode 的总时长只由回复长度决定，本页 R1 的 decode（236→803，567ms）就比 prefill 的 200ms 长 2.8 倍。
+  但这是「TTFT 内部」的占比；decode 的总时长还受步数和每步延迟影响，本页 R1 的 decode（236→803，567ms）就比 prefill 的 200ms 长 2.8 倍。
   别把它外推成「prefill 永远比 decode 长」。<b>② 换配置就是换量级</b>，纯 CPU 上这条橙色段会变成 30 秒以上。
   <b>绝对毫秒数只在本页配置下成立，不要与另两页直接比大小。</b></div>
 
@@ -924,7 +959,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
   <h3>4.3 提速变奏：投机解码</h3>
   <p>与 vLLM 的 MTP（Multi-Token Prediction，多 token 预测）同思想、两种实现：<code>docs/speculative.md</code> 的草稿模型模式
   （小模型连续猜 k 个、大模型一次前向验证），以及更轻的 <b>ngram 模式</b>（从上下文里找重复片段当草稿，
-  零成本——翻译/代码等强重复场景提速显著）。采样链在验证后照常接管，保证输出分布不被破坏。</p>
+  省去额外的草稿模型前向）。实际收益与接受率和验证开销有关。<a href="sglang-request-timeline.html#accept-rule">随机采样时怎样保持分布？</a></p>
 
   <div class="note tip">沿着一个 token 往回看。slot 保存请求状态，ggml 图描述前向计算，后端决定如何执行，采样链再从输出分布里选出下一个 token。</div>
 
@@ -1140,7 +1175,7 @@ for target in (1000, 4000):
 ./llama-bench -m Qwen3-8B-Q4_K_M.gguf -ngl 0 -p 512 -n 128 -r 5</code></pre>
   <p>分别算出两项吞吐的 Q4 / Q8 比值，再对照误差范围。生成阶段常受内存带宽影响，权重占用更小，读取所需的时间也可能缩短。量化解包、指令集和矩阵内核也会影响结果，不能直接从位宽推出提速倍数。</p>
   <div class="note why"><details><summary>排查题 · 并发从 1 调到 4，短请求正常，长请求为什么失败？</summary><p>先查每序列上下文上限，再核对套用对话模板后的 token 数和预留输出长度。若单条请求已超限，降低并发或增加总上下文，再用同一段输入复测。</p></details></div>
-  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+  <p><a href="index.html#sim">回到首页，调整并发和前缀</a>　·　<a href="index.html#build">第四课，手写推理引擎 →</a></p>
 </section>
 
 <section class="ch" id="vs">
@@ -1179,11 +1214,11 @@ for target in (1000, 4000):
   <div class="gloss">
     <div class="g"><b>ggml</b><span>底座张量库：N 维张量、计算图（ggml_cgraph）、内存分配器、后端抽象与全部算子（mul_mat 即矩阵乘）。llama.cpp 的一切计算最终落在它上面。</span></div>
     <div class="g"><b>GGUF<span class="en">模型格式</span></b><span>单文件 = 元数据（架构/词表/聊天模板）+ 全部张量。HuggingFace 模型经 conversion/ 脚本转换生成。</span></div>
-    <div class="g"><b>量化 / Q4_K_M</b><span>16-bit 权重压成 4-bit 整数（每块共享缩放因子）。Q4_K_M 是社区默认档：约 4.8–4.9 bits/权重（按 5.03GB 文件 / 8.19B 参数测算）、质量损失很小。IQ 系列更激进，MXFP4/NVFP4 是硬件 FP4。</span></div>
+    <div class="g"><b>量化 / Q4_K_M</b><span>按张量选择的混合量化方案。一个 Q4_K 权重块有 256 项，含刻度占 144 字节。整份模型的平均位宽随张量配比变化。</span></div>
     <div class="g"><b>imatrix<span class="en">重要性矩阵</span></b><span>用校准文本记录各权重通道的激活重要性，量化时重点保护——llama-imatrix 生成、llama-quantize 消费，可明显减小量化损失。</span></div>
     <div class="g"><b>mmap</b><span>文件内存映射：权重不整体读入，按页按需调入。启动快、内存占用弹性、多进程共享只读页。</span></div>
     <div class="g"><b>后端 / 设备<span class="en">backend</span></b><span>ggml 的硬件抽象层：CPU/CUDA/Metal/Vulkan/SYCL/ROCm…。启动时注册发现，张量缓冲按设备指派。</span></div>
-    <div class="g"><b>-ngl<span class="en">--n-gpu-layers</span></b><span>卸载到 GPU 的层数。all（或 -2、或大于层数的数如 99）=全部放显存；-1=auto（默认，按显存自动分）；0=纯 CPU；正数=底部 N 层。层在 CPU/GPU 交界处的搬运是其主要代价。</span></div>
+    <div class="g"><b>-ngl<span class="en">--n-gpu-layers</span></b><span>控制 GPU 卸载层数。0 表示不卸载模型层。实际分配看启动日志，输出层可能单列。</span></div>
     <div class="g"><b>slot<span class="en">并发槽</span></b><span>llama-server 的并发单元：--parallel N 把 n_ctx 切成 N 份，各 slot 有独立 KV 区间与采样参数。</span></div>
     <div class="g"><b>prompt 缓存 / --cache-reuse</b><span>三条路：同 slot 前缀比对（get_common_prefix）、空闲 slot 存入全局 RAM prompt 缓存（--cache-idle-slots 默认开，--cache-ram 默认 8GiB）、--cache-reuse 在同一 slot 内用 KV shifting 复用分块。都不是跨 slot 实时共享。</span></div>
     <div class="g"><b>context shift</b><span>把最老 KV 段丢弃、窗口前移。默认关闭（common.h:571）：不加 --context-shift 时，超长请求直接报 exceed context size。</span></div>
@@ -1435,7 +1470,7 @@ for target in (1000, 4000):
       {lane:'be', s:0.4, e:0.8, phase:'p0', label:'后端注册与设备探测', ch:'ch0', chName:'第 0 幕 · 启动',
         note:'ggml 枚举编译进来的后端，查设备名与显存容量登记到注册表。这台机器有哪些算力，此刻已成定局。'},
       {lane:'io', s:0.8, e:2, phase:'p0', label:'GGUF 打开 + 元数据读取', ch:'ch0', chName:'第 0 幕 · 启动',
-        note:'mmap 打开 GGUF：只建地址映射、几乎不读数据，头部元数据几 MB 内读完。5GB 的模型到此只花了「打开一个文件」的时间。'},
+        note:'GGUF 建立映射并解析元数据。预取和页缓存会影响读盘量，卸载到独立显卡还需要传输权重。'},
       {lane:'io', s:2, e:10, phase:'p0', label:'张量读取与校验（随缓冲分配按需读页）', ch:'ch0', chName:'第 0 幕 · 启动',
         note:'按张量清单定位偏移。留 CPU 的张量直接引用 mmap 映射、不复制；要卸载的才真正读出并拷入显存。'},
       {lane:'buf', s:10, e:14, phase:'p0', label:'层卸载：-ngl all（36 层）拷入显存', ch:'ch0', chName:'第 0 幕 · 启动',
@@ -1746,6 +1781,27 @@ document.querySelectorAll('#lab .save-src').forEach(button => {
     link.download = button.dataset.file;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+
+<script>
+document.querySelectorAll('.walk').forEach(box=>{
+  const panels=Array.from(box.querySelectorAll('article'));
+  const buttons=panels.map((panel,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=panel.dataset.step;
+    button.setAttribute('aria-pressed',String(i===0));
+    box.querySelector('.states').appendChild(button);
+    panel.hidden=i!==0;
+    button.addEventListener('click',()=>{
+      panels.forEach((p,k)=>{
+        p.hidden=i!==k;
+        buttons[k].setAttribute('aria-pressed',String(i===k));
+      });
+    });
+    return button;
   });
 });
 </script>

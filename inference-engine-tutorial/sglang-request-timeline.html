@@ -279,6 +279,21 @@ b[style*="var(--p3)"]{color:#b45309!important}
 #lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
 #lab .save-src:hover{border-color:var(--p1)}
 #lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+
+.principle{margin:22px 0;padding:18px 20px;background:var(--card);border:1px solid var(--line2);border-radius:12px;overflow-wrap:anywhere}
+.principle h4{font-size:17px;line-height:1.5;margin:0 0 12px;color:var(--ink)}
+.principle p{margin:10px 0}
+.principle :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+.principle details{margin-top:12px}
+.principle summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.principle .walk{padding:12px 14px;background:var(--p1b);border-radius:8px;margin:14px 0}
+.walk .states{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 12px}
+.walk button{font:inherit;font-size:14px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);padding:7px 12px;cursor:pointer}
+.walk button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.walk strong{display:block;font:600 14px/1.7 var(--mono);color:var(--ink)}
+.walk p{font-size:14px;margin:5px 0}
+.dive-links{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;font-size:14px;padding:12px 0}
+@media(max-width:540px){.principle{padding:14px}.principle .walk{padding:10px}.walk button{padding:7px 10px}}
 </style>
 
 </head>
@@ -334,6 +349,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
   <a href="#vs">三方对比</a>
   <a href="#gloss">术语表</a>
 </nav>
+<div class="dive-links"><b>原理推演</b><a href="#tree-split">分裂与逐出</a><a href="#future-map">流水依赖</a><a href="#accept-rule">拒绝采样</a></div>
 
 <div class="legend" aria-label="颜色图例">
   <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
@@ -867,10 +883,18 @@ b[style*="var(--p3)"]{color:#b45309!important}
 
 
   <h3>2.1 一棵树管所有前缀</h3>
-  <p>请求 tokenize 后立刻在<b>全局 radix 树</b>上做最长前缀匹配。树的每个节点是一段 token 序列 + 指向 KV 物理页的引用；
+  <p>请求 tokenize 后立刻在<b>当前缓存实例的 radix 树</b>上做最长前缀匹配。树的每个节点是一段 token 序列 + 指向 KV 物理页的引用；
   多个请求共享同一前缀时引用计数加一，谁也不能逐出它。R1 首个请求：miss，全量处理。
   R2 到达：与 R1 共享系统提示词——<b>命中 600 个 token 的 KV，直接挂上块表免算</b>，只剩 100 个 token 的差异段要 extend。
   注意命中发生时 R1 还没结束：进行中的请求在 prefill 完成时就已把前缀插入树并加锁保活（见 2.3）。</p>
+
+<div class="principle" id="tree-split"><h4>沿着两条请求，看压缩前缀树怎样改写</h4>
+
+<p>用字母代表 token，页大小先取 1。方括号中是一段连续路径，圆括号里是该段的保护计数。假设没有其他请求，且已完成的前缀都保留在缓存中。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="① 插入"><strong>根 → [A B C D] (1)</strong><p>R1 处理完 ABCD，仍在生成。一个压缩节点保存四个 token 和相应的 KV 位置，整段受 R1 保护。</p></article><article data-step="② 分裂"><strong>根 → [A B] (2) → [C D] (1)</strong><p>R2 的输入是 ABEF。匹配到 B，第三个 token 不同。把旧路径在 B 后切开，R2 锁住 AB。拆开的是索引范围，共享的 K/V 数值无需复制。</p></article><article data-step="③ 新分支"><strong>[A B] (2) → [C D] (1) 或 [E F] (1)</strong><p>R2 利用 AB，只计算 EF。EF 的计算结果入树后，两个请求各自保护一条路径，共用的祖先有两个引用。</p></article><article data-step="④ R1 结束"><strong>[A B] (1) → [C D] (0) 或 [E F] (1)</strong><p>R1 释放路径。CD 成为可逐出的叶子，但不要求当场释放。AB 仍被 R2 使用。</p></article><article data-step="⑤ 缺两格"><strong>根 → [A B] (1) → [E F] (1)</strong><p>假设只有 CD 可逐出，需要两个位置时可移除 CD。再来 ABCX，能从这棵树取到的只有 AB。</p></article></div></div>
+<p>此处的共享范围是一份缓存实例。路由器能把相似请求送到同一副本，不能让另一张卡凭空得到这些 KV。<a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/mem_cache/radix_cache.py#L178">RadixKey.match</a> 还会按页向下取整。</p>
+<details><summary>先算一遍 · 若每页 4 个位置，ABCD 和 ABEF 能直接共用几页？</summary><p>公共前缀长 2，向下对齐到 4 的倍数后为 0。树可以表达分叉，但按页复用时需要完整页。</p></details>
+</div>
 
   <h3>2.2 树核默认在 Python，也可换到 Rust；编排始终在 Python</h3>
   <p>默认的树核就在 Python（<code>mem_cache/</code>）。设 <code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code> 后，
@@ -882,13 +906,13 @@ b[style*="var(--p3)"]{color:#b45309!important}
 
   <h3>2.3 逐出与保活：为什么 R1 还没结束，R2 就能命中</h3>
   <p>显存吃紧时按 LRU（可配 LFU / SLRU / priority / TLRU，另有 FIFO / MRU / FILO 的实验实现）从树上摘叶子：
-  引用计数为零的前缀块立即释放回池；有请求正在用的（计数&gt;0）动不了。关键在「什么时候入树」：
+  无保护引用的叶节点才是逐出候选。计数大于零时仍有请求在用，不能回收。再看请求何时入树。
   进行中的请求在前向完成（或分块提交）后，就由 <code>cache_unfinished_req</code> 把已算好的 KV 前缀插入树并加锁保活，
-  所以 R1 在约 70 ms 起就有 600 token 前缀可被 R2 命中；请求以 EOS 结束时，<code>cache_finished_req</code> 只做引用计数减一与页归还，
-  可复用的前缀<b>继续留树</b>——这正是 SGLang 命中率高的原因：「过去算过的一切」都是未来请求的候选缓存，直到被更热的挤掉。</p>
+  所以本例 R1 在约 70 ms 起就有 600 token 前缀可被 R2 命中。请求结束时，<code>cache_finished_req</code> 处理可缓存的末段、解锁旧路径并释放不再需要的资源。
+  后续请求只要在逐出前到达，就有机会再次复用。</p>
 
   <div class="note why">前缀缓存三家都有，目标是同一个（算过的 KV 不再算），<b>结构不同</b>：vLLM 用块级哈希（固定块 + 链式 parent hash 查表，块粒度命中）、
-  SGLang 用 token 级 radix 树（最长公共前缀，支持部分命中）、llama.cpp 用 slot 内 prompt 缓存 + <code>--cache-reuse</code>。
+  SGLang 在 radix 树上查找并按页对齐，llama.cpp 可以利用 slot 的提示词缓存。
   差异还在<b>多大局域</b>：llama.cpp 在 slot 内（单进程视野）、vLLM 在单实例内、SGLang 在单实例内但配合 Router 能做<b>跨实例亲和</b>——
   把请求发给「已经缓存了这段前缀」的那台副本（第 5 幕）。缓存的最大化从来不只是数据结构问题，是调度问题。</div>
 
@@ -906,7 +930,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
       <li>radix 树里的「引用计数」解决的是什么问题？没有它会怎样？
         <details><summary>看答案</summary><p class="ans">多个请求共享同一段前缀的 KV 页时，<b>只要还有请求引用（计数 &gt; 0）就不能逐出</b>；计数归零才能被 LRU 回收。没有它，共享就不安全——要么误释放别人的块，要么永远不敢复用。</p></details></li>
       <li>为什么「已完成请求」和「进行中请求」的前缀都留在树上？
-        <details><summary>看答案</summary><p class="ans">进行中的请求在 prefill 完成时就由 <code>cache_unfinished_req</code> 入树保活，所以 R1 还没结束时 R2 就能命中；结束后 <code>cache_finished_req</code> 只减引用计数、前缀继续留树。过去的请求就是未来请求最可能的缓存：多轮对话、共用系统提示词的并发请求都会命中。留树把「算过」变成「资产」，命中率因此远高于「用完即清」。</p></details></li>
+        <details><summary>看答案</summary><p class="ans">进行中的请求可把已算出的前缀入树并保护。请求结束后，能保留的前缀解除保护，直到被逐出前仍可命中。</p></details></li>
     </ol>
     <div class="sc-foot"></div>
   </div>
@@ -940,9 +964,14 @@ b[style*="var(--p3)"]{color:#b45309!important}
   看似学究，实则是在多轮 overlap 流水下保命——CPU 备第 N+1 批时，第 N 批的数据必须纹丝不动。</p>
 
   <h3>3.3 Overlap：CPU/GPU 双流水</h3>
-  <p>默认开启的 overlap 调度把「采样结果回传、下一批组装」与「GPU 执行」叠在一起：GPU 算第 N 步时，
-  CPU 已经备好第 N+1 步的 ForwardBatch；GPU 一完成立刻无缝接上。vLLM 的 overlap 与此同构——
-  连续批调度器成熟之后，各家都在消灭同一个敌人：CPU 准备间隙。</p>
+  <p>把 GPU 上的本轮计算和 CPU 上能提前做的下一轮工作重叠起来。关键是拆开准备数据结构和消费真实输入这两个时刻。</p>
+<div class="principle" id="future-map"><h4>第 N 步还没采样，第 N+1 步怎么准备？</h4>
+
+<p>自回归依赖仍然存在。CPU 可以提前确定请求顺序、缓冲位置和下一步要去哪取值。只有真正使用输入时，设备才必须拿到上一步的采样结果。以下追踪一个仍在生成的请求，索引 7 只是例子。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="排第 N 批"><strong>R1 → 结果槽 7　·　值尚未就绪</strong><p>调度器给未来的输出分配一个位置。第 N 步在设备上运行时，CPU 拿到这个位置的引用，继续准备下一批的元数据。</p></article><article data-step="准备下一批"><strong>下一批第 0 行 → 读取槽 7</strong><p>CPU 知道这一行属于 R1，也知道输入的来源。它不需要等到词表编号经设备传回主机，才能组织其他请求。</p></article><article data-step="采样完成"><strong>槽 7 ← token 42</strong><p>第 N 步的采样结果落在设备端。执行顺序必须保证后续读取能看到这次写入。若结果尚未就绪，依赖它的工作仍要等待。</p></article><article data-step="消费结果"><strong>下一批第 0 行 ← 42 → embedding</strong><p>前向前按索引收集真实 token，再查词嵌入。这里没有提前猜出 42。完成、取消和批次重排都必须保持请求与结果槽的对应关系。</p></article></div></div>
+<p>对照 <a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/managers/overlap_utils.py#L87">resolve_forward_inputs 与 FutureMap</a>。假设 CPU 备批 2 ms、GPU 计算 6 ms，理想稳态每批可从 8 ms 接近 6 ms。第一批仍需准备，流水末端仍需收尾。</p>
+<details><summary>先算一遍 · 若备批用 9 ms，GPU 只用 6 ms，理想稳态每批多久？</summary><p>约 9 ms。即使能把 6 ms 都覆盖，GPU 每批仍可能等 3 ms。若下一批还要等主机侧处理结果，间隙会更长。</p></details>
+</div>
 
   <div class="files">
     <div class="t">本幕主要代码位置</div>
@@ -956,8 +985,8 @@ b[style*="var(--p3)"]{color:#b45309!important}
     <ol>
       <li>SGLang 把 prefill 叫 <code>extend</code>，这个命名透露了什么机制？
         <details><summary>看答案</summary><p class="ans">透露了「前缀已经在缓存里」这个前提——prefill 不是从头算，而是<b>在已有 KV 前缀上延伸</b>，只处理差异段。命名本身就是设计意图。</p></details></li>
-      <li>overlap 调度在消灭哪个间隙？
-        <details><summary>看答案</summary><p class="ans">消灭 <b>CPU 侧的「准备下一批」间隙</b>：采样结果回传、组批、构造 ForwardBatch 全是 CPU 工作，串行做就会让 GPU 空等。overlap 让 GPU 算第 N 步时，CPU 已备好第 N+1 步。</p></details></li>
+      <li>overlap 可以隐藏哪部分耗时？
+        <details><summary>看答案</summary><p class="ans">CPU 可提前安排下一批，实际输入要等上一步采样完成后再从结果槽收集。备批比 GPU 计算慢时，仍可能看到空隙。</p></details></li>
     </ol>
     <div class="sc-foot"></div>
   </div>
@@ -975,10 +1004,18 @@ b[style*="var(--p3)"]{color:#b45309!important}
     <li><b>CUDA Graph 回放</b>。支持回放的 decode 批次可以复用已捕获的图，减少 Python 侧逐个提交内核的开销。</li>
     <li><b>采样在 GPU 上</b>。与 vLLM 相同（torch 算子批量采样），与 llama.cpp 相反（CPU 采样链）。
     xgrammar 约束解码在采样时施加 token 掩码，结构化输出（SGLang 的血统技能）开箱即用。</li>
-    <li><b>EAGLE 投机解码</b>。草稿头一次猜多 token、主模型并行验证——SGLang 对 EAGLE 系列的工程化是其性能口碑的重要来源；
-    ngram 等轻量草稿也有。验证批同样走 CUDA Graph。</li>
+    <li><b>EAGLE 投机解码</b>。草稿模型提出多个候选，主模型并行检查。收益取决于候选接受情况、额外计算和批量。
+    重复度高的文本也可以用 ngram 从前文生成候选。</li>
   </ul>
-  <div class="whatis"><span class="wt">什么是 EAGLE？</span>一种投机解码方法：不用独立的小模型当草稿，而是在主模型的隐状态上挂一个极小的「预测头」来猜后续 token。因为草稿和主模型共享同一套特征，猜得比独立小模型准，接受率更高。<br>（投机解码本身：先猜 k 个 token，再让主模型一次前向并行验证——猜对的采纳、猜错的截断重来，输出分布不变。）</div>
+
+<div class="principle" id="accept-rule"><h4>草稿偏爱 A，怎样把概率还给 B？</h4>
+
+<p>先把草稿生成和验证分开。<a href="https://arxiv.org/abs/2401.15077">原版 EAGLE</a> 利用主模型靠近输出层的特征和错开一步的 token 序列预测后续特征，再提出候选。下例只讲<a href="https://proceedings.mlr.press/v202/leviathan23a">经典单候选投机采样</a>的精确校正。树形、多候选或近似验收要看各自的规则。</p>
+<p>假设同一上下文里只有 A、B 可选。目标分布 p=(0.4, 0.6)，草稿分布 q=(0.8, 0.2)。若照抄草稿，A 的概率会翻倍。对抽到的候选 x，以 min(1, p(x)/q(x)) 的概率接受。</p>
+<div class="walk"><div class="states"></div><div aria-live="polite"><article data-step="候选 A"><strong>q(A) × min(1, 0.4 / 0.8) = 0.4</strong><p>草稿有 80% 的概率提出 A，其中一半通过，另一半进入拒绝分支。</p></article><article data-step="候选 B"><strong>q(B) × min(1, 0.6 / 0.2) = 0.2</strong><p>草稿只给了 B 两成概率。提出 B 时全部接受，仍有四成概率需要补给 B。</p></article><article data-step="校正拒绝"><strong>max(p − q, 0) = (0, 0.4) → 归一化为 (0, 1)</strong><p>拒绝分支占 0.4，按剩余分布抽样后都落到 B。最终 A=0.4，B=0.2+0.4=0.6，恢复目标分布。</p></article><article data-step="错误对照"><strong>若拒绝后直接从 p 抽，A = 0.4 + 0.4 × 0.4 = 0.56</strong><p>A 已经拿到足够的概率。直接重抽会再分给它一份，导致偏差。这正是只说“猜错重来”会漏掉的步骤。</p></article></div></div>
+<p>一般地，每个词被直接接受的概率质量是 min(p,q)。拒绝分支按归一化的正差额补回缺口。验证多个位置时，一旦某个位置被替换，之后的草稿就依赖了错误上下文，需要舍弃。贪心解码可以直接比较目标模型的首选词，和这道随机采样题分开理解。</p>
+</div>
+
 
   <div class="whatis"><span class="wt">什么是 MLA？</span>Multi-head Latent Attention，DeepSeek 系列提出的注意力变体：把 K/V 压缩成一个低维隐向量再缓存，KV cache 能小一个数量级。代价是注意力 kernel 要专门写——所以它必须作为一个独立的 attention backend 存在，改参数是改不出来的。</div>
 
@@ -997,8 +1034,8 @@ b[style*="var(--p3)"]{color:#b45309!important}
     <ol>
       <li>attention backend 做成可插拔，对「跟进新模型 / 新硬件」意味着什么？
         <details><summary>看答案</summary><p class="ans">换 kernel 不用动调度、缓存、模型代码——新硬件或新注意力形态（MLA、滑动窗口）只需新增一个 backend 实现。这是 SGLang 追新快的<b>结构性原因</b>，不是人力问题。</p></details></li>
-      <li>EAGLE 这类投机解码为什么不会改变输出分布？
-        <details><summary>看答案</summary><p class="ans">草稿只负责「猜」；主模型对猜出的多个 token 做一次并行前向，得到各自的真实分布，再按接受准则验证 / 拒绝。最终采样仍服从主模型分布——<b>猜对是白赚，猜错被拒</b>，分布不变。</p></details></li>
+      <li>经典投机采样被拒绝后，为什么不能直接按目标分布重抽？
+        <details><summary>看答案</summary><p class="ans">直接接受的分支已给部分词分配了足够的概率。拒绝分支要补的是正差额，按归一化后的 max(p − q, 0) 抽取。</p></details></li>
     </ol>
     <div class="sc-foot"></div>
   </div>
@@ -1263,7 +1300,7 @@ for flag in (False, True):
 <pre><code>python3 schema_probe.py</code></pre>
   <p>比较通过校验的条数、达到长度上限的次数和端到端耗时中位数。<code>minItems</code> 和 <code>maxItems</code> 同设为 3，约束数组长度。三个字符串未必是三种不同的颜色，语义还要另查。生成中途截断时，即使启用了约束，也要检查 JSON 能否解析。输出长度不同也会影响总耗时。</p>
   <div class="note why"><details><summary>排查题 · 反复发送同一份资料，首输出仍然慢，先看哪里？</summary><p>对比分词后的开头，检查时间戳或随机编号是否插在资料前面。随后确认请求是否落在同一实例、前缀是否已被驱逐。若命中率高，继续看排队时间。</p></details></div>
-  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+  <p><a href="index.html#sim">回到首页，调整并发和前缀</a>　·　<a href="index.html#build">第四课，手写推理引擎 →</a></p>
 </section>
 
 <section class="ch" id="vs">
@@ -1662,7 +1699,7 @@ for flag in (False, True):
       {lane:'sch', s:700, e:703, phase:'p2', label:'R1 EOS → 完成', ch:'ch5', chName:'第 5 幕 · 输出',
         note:'采样出 EOS（或 stop / max_tokens），usage 随终帧发出，[SSE DONE] 收尾。'},
       {lane:'rdx', s:703, e:708, phase:'p2', label:'R1 结束：引用计数-1', ch:'ch2', chName:'第 2 幕 · Radix',
-        note:'EOS 后 cache_finished_req 只做引用计数减一与页归还；可复用的前缀早在 70ms 前后就由 cache_unfinished_req 入树，继续留树等下一个命中者。'},
+        note:'请求结束时处理剩余可缓存的前缀并解锁路径。无引用的叶节点可在空间不足时逐出。'},
       {lane:'out', s:708, e:716, phase:'p5', label:'R1 终帧 + [DONE]', ch:'ch5', chName:'第 5 幕 · 输出',
         note:'连接关闭，客户端拿到完整回复。'},
       {lane:'gpu', s:716, e:1000, phase:'p4', label:'decode ×N（批=R2+R3…）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
@@ -1862,6 +1899,27 @@ document.querySelectorAll('#lab .save-src').forEach(button => {
     link.download = button.dataset.file;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+
+<script>
+document.querySelectorAll('.walk').forEach(box=>{
+  const panels=Array.from(box.querySelectorAll('article'));
+  const buttons=panels.map((panel,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=panel.dataset.step;
+    button.setAttribute('aria-pressed',String(i===0));
+    box.querySelector('.states').appendChild(button);
+    panel.hidden=i!==0;
+    button.addEventListener('click',()=>{
+      panels.forEach((p,k)=>{
+        p.hidden=i!==k;
+        buttons[k].setAttribute('aria-pressed',String(i===k));
+      });
+    });
+    return button;
   });
 });
 </script>

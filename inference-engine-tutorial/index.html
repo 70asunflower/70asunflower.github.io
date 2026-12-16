@@ -178,13 +178,143 @@ b[style*="var(--p3)"]{color:#b45309!important}
  .sim-stats{column-gap:12px;font-size:12px}
  .sim-stats span{display:grid}
 }
+
+#build{display:none;outline:none}
+#build:target{display:block}
+#build:target + .wrap{display:none}
+#build h1{font-size:clamp(25px,4vw,36px)}
+#build h2{margin-top:38px}
+#build p,#build li{overflow-wrap:anywhere}
+#build code{white-space:normal}
+#build pre{background:var(--code);padding:16px;overflow:auto;border-radius:10px;max-height:460px}
+#build pre code{white-space:pre;font:13px/1.65 var(--mono);padding:0;border:none}
+#build details{margin-top:12px}
+#build summary{cursor:pointer;font-weight:600;line-height:1.6}
+#build button,#build select{font:inherit;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--line2);padding:8px 13px;border-radius:8px;cursor:pointer}
+#build select{padding:3px 8px}
+#build button:hover:not(:disabled){border-color:var(--p1)}
+#build button:disabled{opacity:.48;cursor:default}
+#build button[aria-pressed=true],#build #tiny-next,#build #tiny-save{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tiny-top,.tiny-controls,.tiny-options,#tiny-stages{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tiny-top{justify-content:space-between;margin:0 0 20px;padding:24px 0 15px;border-bottom:1px solid var(--line);color:var(--ink2);font-size:14px}
+.tiny-box{border:1px solid var(--line2);border-radius:16px;padding:22px;background:var(--card);margin:24px 0;font-size:14px;scroll-margin:14px}
+#tiny-explain h3{margin:20px 0 4px;font-size:19px}
+#tiny-explain p{margin:4px 0}
+.tiny-options{gap:8px 22px;margin:18px 0;padding:13px 0;border-block:1px solid var(--line)}
+.tiny-options label{cursor:pointer}
+.tiny-options input{accent-color:var(--p1)}
+#tiny-count{margin-left:auto;font:600 14px var(--mono)}
+.tiny-head,.tiny-row{display:grid;grid-template-columns:1.2fr 1fr 1.2fr .6fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tiny-head{margin-top:12px;color:var(--ink2);font-size:13px}
+.tiny-row small{display:block;color:var(--ink2);font:12px/1.7 var(--mono)}
+.tiny-row strong{color:var(--p1);letter-spacing:.04em}
+#tiny-event{background:var(--p1b);border-radius:8px;padding:12px 14px;margin:14px 0}
+#tiny-pages{display:flex;flex-wrap:wrap;gap:6px;font-family:var(--mono)}
+#tiny-pages span{padding:5px 10px;border-radius:6px;background:var(--bg2);border:1px solid var(--line)}
+#tiny-pages .shared{background:var(--p4b);border-color:var(--p4)}
+#tiny-pages small{width:100%;font-size:13px;line-height:1.6;color:var(--ink2)}
+.tiny-question,.tiny-step{background:var(--card);border:1px solid var(--line);padding:14px 18px;border-radius:10px}
+.tiny-list li{margin:10px 0}
+#tiny-compare{display:grid;gap:7px}
+#build .tiny-stat{display:grid;grid-template-columns:130px 1fr 90px 60px 166px;align-items:center;text-align:left;gap:14px;font-variant-numeric:tabular-nums}
+.tiny-stat i{background:var(--p1);height:9px;border-radius:3px;display:block}
+#tiny-history p,#tiny-math p{font:13px/1.8 var(--mono);margin:6px 0}
+#build [hidden]{display:none}
+#part4{border-left:3px solid var(--p1);scroll-margin-top:30px}
+#part4 .go{font-weight:600}
+@media(max-width:760px){
+ .tiny-box{padding:13px}
+ #build button{font-size:13px;padding:7px 10px}
+ #tiny-count{width:100%;margin:5px 0}
+ .tiny-head,.tiny-row{gap:5px;grid-template-columns:1fr 1fr 1fr .72fr;font-size:13px}
+ .tiny-head span:first-child{font-size:0}
+ .tiny-head span:first-child:before{content:"请求";font-size:13px}
+ .tiny-row small{font-size:11px;overflow-wrap:anywhere}
+ #build .tiny-stat{grid-template-columns:1.5fr 1fr .6fr;gap:6px}
+ .tiny-stat span{grid-column:1/4}
+ .tiny-stat div{grid-row:3;grid-column:1/4}
+ #tiny-stages{gap:5px}
+ .tiny-options{gap:8px}
+ #build .tiny-list{padding-left:22px}
+}
+.tiny-timeline{margin:18px 0 8px;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ink2);font-size:13px}
+#tiny-track{display:grid;align-items:center;gap:3px;font:13px var(--mono);margin:10px 0 20px}
+#build #tiny-track button{font:inherit;line-height:30px;padding:0;min-width:0;border-radius:4px;border:1px solid transparent;background:var(--bg2);color:var(--ink2)}
+#build #tiny-track .wait{background:var(--p2b);color:var(--ink)}
+#build #tiny-track .prefill{background:var(--p3b);color:var(--ink)}
+#build #tiny-track .emit{background:var(--p4b);color:var(--ink)}
+#build #tiny-track button[aria-current=true]{border-color:var(--p1);box-shadow:inset 0 0 0 1px var(--p1)}
+#build #tiny-track button:hover{border-color:var(--ink2)}
+#tiny-track .future{opacity:.4}
+@media(max-width:470px){#tiny-track{gap:1px;font-size:12px}#build #tiny-track button{line-height:28px}}
 </style>
 </head>
 <body>
+<main class="wrap" id="build" tabindex="-1">
+  <div class="tiny-top"><a href="#part4">← 课程首页</a><span>04　/　实操课</span></div>
+  <div class="kicker">Build a tiny inference engine</div>
+  <h1>从零写一个能流式输出的推理引擎</h1>
+  <p class="sub">输入「顺春夏秋冬」，让模型接着写六个字。再同时接待两位读者，看看哪些计算可以省，哪些请求还要等。</p>
+  <p>这一课可以直接在浏览器里运行。每个汉字算一个 token。先按「下一轮」观察一次前向，再切换实现。改动参数后，同一组输入会在七种实现中重新计算。</p>
+  <section class="tiny-box" aria-label="推理引擎实验台">
+    <div id="tiny-stages" role="group" aria-label="选择实现"></div>
+    <div id="tiny-explain"></div>
+    <div class="tiny-options">
+      <label><input id="tiny-reverse" type="checkbox"> R1、R3 改为逆序</label>
+      <label><input id="tiny-diff" type="checkbox"> 更换 R3 前缀</label>
+      <label id="tiny-cap">每轮预算 <select id="tiny-budget"><option>2</option><option selected>3</option><option>4</option><option>6</option><option>8</option></select> token</label>
+    </div>
+    <div class="tiny-controls">
+      <button id="tiny-prev">上一轮</button><button id="tiny-next">下一轮 →</button><button id="tiny-end">跑到结束</button><button id="tiny-reset">重置</button>
+      <b id="tiny-count"></b>
+    </div>
+    <div class="tiny-head"><span>请求与到达轮次</span><span>输入</span><span>已输出</span><span>状态</span></div>
+    <div id="tiny-rows"></div>
+    <div id="tiny-event" aria-live="polite"></div>
+    <div id="tiny-pages"></div>
+    <div class="tiny-timeline"><b>每列一轮，点格子回看</b><span>等 · 排队　读 · 预填充　汉字 · 本轮输出</span></div>
+    <div id="tiny-track"></div>
+    <details id="tiny-trace"><summary>展开这一轮的注意力与采样结果</summary><div id="tiny-math"></div></details>
+    <details><summary>查看逐轮调度记录</summary><div id="tiny-history"></div></details>
+  </section>
+  <h2>先验算模型怎样选出一个字</h2>
+  <p>这个小模型用手工设定的权重做一次单头因果注意力和一层 ReLU 前馈计算。词表只有六个字，输入由一个方向字和若干季节组成。它没有训练过程、归一化或位置编码，也没有加载外部模型。方向决定往哪走，末尾的季节决定从哪出发。</p>
+  <ol class="tiny-list">
+    <li><b>嵌入与投影。</b>季节用四维独热向量 x 表示。方向另占一个通道，顺为 +1、逆为 −1、季节为 0。查询 q 恒为 1。方向字的键为 ln 64，其他键为 0，值 v 取方向通道。</li>
+    <li><b>因果注意力。</b>每个位置只遍历已经写入的 K/V。输入「顺春夏秋冬」时，五项权重在归一化前是 [64, 1, 1, 1, 1]，所以 z = 64 / 68 ≈ 0.9412。改成「逆」，z 的符号反过来。</li>
+    <li><b>保留当前字。</b>可以把残差看成 [x, 0] 加上注意力投影 [0, z]。代码直接使用 x 和 z。对每个季节 i，顺向分数取 max(0, xᵢ + z − 1)，逆向取 max(0, xᵢ − z − 1)，分别投到下一季和上一季。</li>
+    <li><b>贪心采样。</b>末字为冬，只有冬对应的 xᵢ 为 1。顺向给春加 0.9412 分，其他季节都是 0。输出春，把春追加到下一轮输入。切换逆序，最高分就落在秋。</li>
+  </ol>
+  <details class="tiny-question"><summary>为什么每个位置只保存一个 K 和一个 V？</summary><p>本例只有一层、一个头、一个标量键和一个标量值。真实模型按层和 KV 头保存向量。这个任务甚至能用一条方向规则直接解决，保留注意力计算是为了让每个历史位置的读写都能追踪。</p></details>
+  <h2>同样十二个输出字，工作量如何变化？</h2>
+  <p>下面的数值来自本页代码。蓝色条表示累计计算的输入位置数。首输出等待按「首次输出轮次 − 到达轮次 + 1」计。点任意一行可回到实验台检查那种实现。</p>
+  <div id="tiny-compare"></div>
+  <div id="tiny-verdict" class="note tip"></div>
+  <p>一个调度轮次可以包含多条请求。这里用循环逐条执行，模拟哪些请求能进入同一个批次。真实服务会把数据打包交给并行内核。轮数没有换算成毫秒，位置数也没有计入每次注意力扫描、页表查询和设备传输的成本。</p>
+  <h2>把七步写成自己的程序</h2>
+  <p>按顺序展开每一步，对照代码和实验台。下载的 JavaScript 与本页共用一份源码。保存为 <code>tiny-engine.cjs</code>，用 Node.js 18 或更高版本运行 <code>node tiny-engine.cjs</code>。不需要安装依赖。</p>
+  <div class="tiny-controls"><button id="tiny-save">下载完整源码</button><button id="tiny-test">运行一致性检查</button></div>
+  <p id="tiny-result" role="status"></p>
+  <p>第 5、6 步分别展示同一个 <code>paged</code> 函数的前半段和后半段。把七段按顺序放进同一个文件，最后加上下面这行，就能看到第七步的输出。把 7 改为 1 到 6，可以切换实现。</p>
+  <pre><code>for (const batch of engine(7)) console.log(batch.tick, batch.stream)</code></pre>
+  <div id="tiny-code"></div>
+  <details class="tiny-question"><summary>完整源码 · 可直接复制</summary><pre><code id="tiny-source"></code></pre></details>
+  <h2>交给你排查</h2>
+  <details class="tiny-question"><summary>只勾选「更换 R3 前缀」，为什么 R3 一个位置也没复用？</summary><p>本例页长为 2。首字相同但第二个字不同，第一整页就不匹配。将 B 改为 1 再试。注意同时扩大页池，否则可能触发容量错误。</p></details>
+  <details class="tiny-question"><summary>两个选项一起勾选，为什么从 23 个位置变成了 21 个？</summary><p>在第六步运行到第 3 轮。R3 以「逆冬秋」开头，它没有命中 R1，却遇到了 R2 刚用过的「逆冬」。R2 的第三个字「秋」只占半页，未被索引。R3 只复用两个位置。把上一轮的物理页和这一轮的块表对照起来，就能找到同一个页号。</p></details>
+  <details class="tiny-question"><summary>请求完成后，页池为什么还有引用数为 0 的页？</summary><p>完整输入页被索引保留，下一条请求仍有可能命中。实际系统需要在内存压力下逐出无引用页，并同步清理索引。本例只为这三条请求准备了 12 页，池满会明确报错。</p></details>
+  <details class="tiny-question"><summary>第七步比第六步多跑了几轮，是不是调度器写错了？</summary><p>预算限制了单轮工作量。调低预算后，长提示词分多轮处理。先比较各条请求等待首字的轮数，再检查总位置数和输出。若 R3 到达时能复用的页数也变了，就要回看入批时机。</p></details>
+  <h2>回到三个真实引擎</h2>
+  <ul><li><a href="vllm-request-timeline.html#step-budget">vLLM 的预算与抢占</a>　页池不够时，哪些请求可以暂停，恢复时要补算什么？</li>
+    <li><a href="llamacpp-request-timeline.html#simd-dot">llama.cpp 的量化点积</a>　把手工投影换成大矩阵，权重怎样读、怎样乘？</li>
+    <li><a href="sglang-request-timeline.html#future-map">SGLang 的流水依赖</a>　把采样放到另一台设备上，下一批怎样提前准备？</li></ul>
+  <p>本例用生成器逐轮交付结果。部署网络服务时，还要处理分词、客户端取消、背压、跨用户缓存隔离和资源回收。这里没有启动 HTTP 服务。</p>
+  <div class="tiny-top"><a href="#part4">← 返回课程首页</a><button id="tiny-done" aria-pressed="false">标记第四课已完成</button></div>
+</main>
 <div class="wrap">
 
 <header class="hero">
-  <div class="kicker">Inference Engines · A Three-Part Course</div>
+  <div class="kicker">Inference Engines · Three Walkthroughs + One Lab</div>
   <h1>一个请求，三种引擎<br>vLLM · llama.cpp · SGLang</h1>
   <p class="sub">同一个 8B 模型、同一段提示词，从「用户按下回车」到「第一个字出现在屏幕上」，
   三套引擎各自怎样分配显存、安排计算、复用已有的结果？</p>
@@ -193,7 +323,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
 <div class="lead">
   <p><b>怎么读这份材料</b>　每页用六幕追踪一个请求，逐步找到负责处理它的文件和数据结构。
   但<b>先读这一页</b>——它给出三个引擎共同面对的五个问题，以及三条阅读路径。
-  带着这五个问题去读单页，你读到「分页块池」时会自动想起「llama.cpp 的答案是 slot 预留」——还可以用<a href="#sim">调度模拟器</a>比较同一批请求。</p>
+  带着这五个问题去读单页，你读到「分页块池」时会自动想起「llama.cpp 的答案是 slot 预留」——还可以用<a href="#sim">调度模拟器</a>比较同一批请求。读完三课，可以直接进入<a href="#build">第四课，动手写一个小引擎</a>。</p>
 </div>
 
 <!-- ============================================ -->
@@ -320,7 +450,7 @@ b[style*="var(--p3)"]{color:#b45309!important}
 </div>
 
 <!-- ============================================ -->
-<h2><span class="n">04</span>三个引擎页</h2>
+<h2><span class="n">04</span>三种引擎与一堂实操课</h2>
 
 <p class="dim">进度自动读取你在各页的勾选记录（存在本机浏览器里，不上传）。每页 7 节可标记：六幕 + 构建者视角。</p>
 
@@ -359,6 +489,13 @@ b[style*="var(--p3)"]{color:#b45309!important}
 </div>
 
 <!-- ============================================ -->
+<div id="part4" class="pcard">
+  <div class="pt">PART 4 · 手写引擎</div>
+  <h4>用一个小模型写出推理主循环</h4>
+  <p class="pdesc">让三个请求接着写春夏秋冬。逐轮检查模型输出、页表和等待时间，再把同一份程序下载到本地。</p>
+  <div class="pmeta" id="tiny-badge">7 步 · 浏览器内运行</div>
+  <a class="go" href="#build">进入第四课 →</a>
+</div>
 <h2><span class="n">05</span>怎么用这份材料</h2>
 
 <p>想检查自己能否读懂一条真实请求，可以按下面的顺序练习。</p>
@@ -559,6 +696,345 @@ window.addEventListener('focus',refreshProgress);
     render();
   });
   render();
+})();
+</script>
+<script id="tiny-engine">
+"use strict";
+// 01  一个单头因果模型。首符号给方向，四个季节是四个输出词。
+const seasons = "春夏秋冬";
+function project(token) {
+  const sign = token === "顺" ? 1 : token === "逆" ? -1 : 0;
+  return { k: sign ? Math.log(64) : 0, v: sign };
+}
+function predict(token, history) {
+  // q=1，头维度为 1。分数只可能是 0 和 ln 64。
+  let sum = 0, weighted = 0;
+  for (const {k, v} of history) {
+    const w = Math.exp(k);
+    sum += w;
+    weighted += w * v;
+  }
+  const z = weighted / sum;
+  // 残差保留季节的独热编码。两组 ReLU 分别为顺、逆两个方向打分。
+  const scores = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const x = Number(token === seasons[i]);
+    scores[(i+1)%4] += Math.max(0, x + z - 1);
+    scores[(i+3)%4] += Math.max(0, x - z - 1);
+  }
+  return {z, scores, next: seasons[scores.indexOf(Math.max(...scores))]};
+}
+function full(text) {
+  const history = [];
+  let result;
+  for (const token of text) {
+    history.push(project(token));
+    result = predict(token, history);
+  }
+  return result;
+}
+
+// 02  只给新增位置算 K/V。分页与连续数组共用同一段前向。
+function append(r, text, store) {
+  let result;
+  for (const token of text) {
+    store.write(r, project(token));
+    result = predict(token, store.read(r));
+  }
+  return result;
+}
+function contiguous() {
+  return {
+    write(r, kv) { r.kv.push(kv); r.n++; },
+    read(r) { return r.kv; },
+    attach() {},
+    release(r) { r.kv = []; }
+  };
+}
+
+// 03  请求状态。输入只含一个方向符号和若干季节，每个字算一个 token。
+function workload(reverse = false, different = false) {
+  const mark = reverse ? "逆" : "顺";
+  const jobs = [
+    [1, mark + "春夏秋冬", 6],
+    [1, "逆冬秋", 2],
+    [3, mark + (different ? "冬秋夏春冬" : "春夏秋冬春"), 4]
+  ];
+  return jobs.map(([arrival, input, limit], i) => ({
+    id:"R"+(i+1), arrival, input, limit, output:"", kv:[], n:0, table:[],
+    state:"未到达", hit:0, first:0, finish:0
+  }));
+}
+
+// 04  固定批等整批结束，连续批用空位接新请求。
+function admit(jobs, running, slots, continuous, store) {
+  if (running.length && !continuous) return;
+  for (const r of jobs) {
+    if (r.state !== "等待" || running.length >= slots) continue;
+    store.attach(r);
+    r.state = "预填充";
+    running.push(r);
+  }
+}
+
+// 05  每两项一页。物理页号按非连续顺序发放，演示块表寻址。
+const B = 2;
+function paged(reuse) {
+  const free = [7, 3, 9, 1, 6, 0, 8, 2, 5, 4, 11, 10];
+  const pool = new Map(), index = new Map();
+  function allocate(r) {
+    if (!free.length) throw Error("页池不足，请增加物理页或实现逐出");
+    const id = free.shift();
+    pool.set(id, {data:[], refs:1, cached:false});
+    r.table.push(id);
+  }
+  function write(r, kv) {
+    if (r.n % B === 0) allocate(r);
+    const page = pool.get(r.table[Math.floor(r.n / B)]);
+    if (page.refs !== 1 || page.cached) throw Error("试图改写共享页");
+    page.data.push(kv);
+    r.n++;
+    if (reuse && r.n % B === 0 && r.n <= r.input.length) {
+      const key = r.input.slice(0, r.n);
+      if (!index.has(key)) {
+        index.set(key, r.table[r.table.length - 1]);
+        page.cached = true;
+      }
+    }
+  }
+  function* read(r) {
+    for (let i = 0; i < r.n; i++) {
+      const id = r.table[Math.floor(i/B)];
+      yield pool.get(id).data[i%B];
+    }
+  }
+  // 06  只挂完整的输入页，至少留下一个位置算 logits。
+  function attach(r) {
+    if (!reuse) return;
+    for (let end = B; end < r.input.length; end += B) {
+      const id = index.get(r.input.slice(0, end));
+      if (id === undefined) break;
+      pool.get(id).refs++;
+      r.table.push(id);
+      r.n += B;
+      r.hit += B;
+    }
+  }
+  function release(r) {
+    for (const id of r.table) {
+      const page = pool.get(id);
+      page.refs--;
+      if (!page.refs && !page.cached) {
+        pool.delete(id);
+        free.push(id);
+      }
+    }
+    r.table = [];
+  }
+  function snapshot() {
+    return Array.from(pool, ([id,p]) => ({id,refs:p.refs,used:p.data.length,cached:p.cached}));
+  }
+  return {write, read, attach, release, snapshot};
+}
+
+// 07  调度循环。每次 yield 一批结果，调用方可以立即消费新增的字。
+function* engine(level=7, reverse=false, different=false, budget=3) {
+  if (!Number.isInteger(budget) || budget < 2) throw Error("预算至少为 2");
+  const jobs = workload(reverse, different);
+  const store = level >= 5 ? paged(level >= 6) : contiguous();
+  const slots = level >= 3 ? 2 : 1;
+  let running = [], work = 0, tick = 0;
+  while (jobs.some(r => !r.finish)) {
+    tick++;
+    for (const r of jobs) {
+      if (r.arrival === tick) r.state = "等待";
+    }
+    admit(jobs, running, slots, level >= 4, store);
+    let left = level >= 7 ? budget : Infinity;
+    const stream = [], actions = [], trace = [];
+    // 已经生成过的请求优先，每个请求每轮至多采样一次。
+    const batch = running.slice().sort((a,b) => Number(!!b.output) - Number(!!a.output));
+    for (const r of batch) {
+      if (!left) break;
+      const text = r.input + r.output;
+      const start = level === 1 ? 0 : r.n;
+      const part = text.slice(start, start + left);
+      const result = level === 1 ? full(text) : append(r, part, store);
+      work += part.length;
+      left -= part.length;
+      actions.push(r.id + " 计算 " + part.length);
+      if (start + part.length < text.length) continue;
+      r.output += result.next;
+      r.first ||= tick;
+      r.state = "生成";
+      stream.push(r.id + " → " + result.next);
+      trace.push({id:r.id, text, ...result});
+      if (r.output.length === r.limit) {
+        r.finish = tick;
+        r.state = "完成";
+        store.release(r);
+      }
+    }
+    running = running.filter(r => !r.finish);
+    const rows = jobs.map(({kv,table,...r}) => ({...r,table:table.slice()}));
+    yield {tick,work,actions,stream,trace,rows,pages:store.snapshot?.() || []};
+  }
+}
+
+// 在 Node.js 中运行时，以逐字输出检查七种实现。
+if (typeof document === "undefined") {
+  const runs = Array.from({length:7}, (_,i) => Array.from(engine(i+1)));
+  const outputs = frame => frame.rows.map(r=>r.output).join(" / ");
+  for (const [i,frames] of runs.entries()) {
+    const last = frames[frames.length-1];
+    if (outputs(last) !== outputs(runs[0][runs[0].length-1])) throw Error("输出不一致");
+    console.log(i+1, last.tick+" 轮", last.work+" 个位置", outputs(last));
+  }
+  for (const f of engine()) console.log(f.tick, f.actions.join("，"), f.stream.join("，"));
+}
+</script>
+<script>
+(function(){
+  const get = key=>document.getElementById('tiny-'+key);
+  const code = document.getElementById('tiny-engine').textContent.trim()+'\n';
+  const stages=[
+    ['逐次重算','每生成一个字，重新读完上下文','先只让一条请求入场。R1 的输入有 5 个位置，输出 6 个字。它依次算 5、6、7、8、9、10 个位置，共 45 个。','从 project 写起，输入每个字时算出 k 和 v，加入历史。full 每次重新建历史，保留最后一次 predict 的结果。把它当作后面所有实现的参照。'],
+    ['KV 缓存','保留旧 K/V，只写入新增位置','R1 第一次算 5 个位置，之后每轮只补 1 个，共 10 个。历史位置仍参与注意力。','给每个请求保留数组 kv 和已写入数 n。取 text.slice(n) 送给 append。注意最后一个输出已经发给用户，没有下一轮时无需再写回它。'],
+    ['固定批','一批放两条请求','R2 第 2 轮就结束。R3 第 3 轮到达，仍要等 R1 跑完。观察第 3 到 6 轮的空位。','用 arrival 标记到达轮次，limit 约束输出长度。将 slots 设为 2，仅当整批结束才准入。每条请求都要维护自己的 KV，不能把不同请求的历史直接拼成一句话。'],
+    ['连续批','每一轮都能补空位','切到第 3 轮，R3 已能和 R1 同时执行。比较固定批和连续批，位置数相同，等待时间变了。','在轮次边界移出已结束的请求。admit 先保留运行中的请求，再按到达顺序补足空位。新请求需要从自己的首位置开始。'],
+    ['分页','让相邻 token 住在不同物理页','每页放两个位置。R1 的前 5 项落在页 7、3、9。查看页表和占用数，想想该到哪里读位置 4。','位置 i 对应 table[⌊i/2⌋] 和页内 i mod 2。写到新页首位才分配，读时按逻辑顺序遍历。先只做分页，别急着共享，这样才能单独检查地址转换。'],
+    ['前缀复用','用块表共享已经算过的完整页','默认输入下，第 3 轮 R3 复用 R1 的前 4 个位置。勾选「更换 R3 前缀」后查看重新计算了多少。','用完整前缀字符串作精确键，避免只按当前页内容匹配。attach 增加引用，release 减少引用。满页只读，尾页由请求独占。本例只索引输入中的整页，不缓存生成段。'],
+    ['预算与输出','每轮最多能算几个位置？','默认每轮 3 个位置。第 1 轮 R1 尚未读完，输出为空。第 2 轮它读完剩余两项，还有一个位置能给 R2。','先给已有输出的请求各留一步，再用剩余预算处理提示词。只有处理到末位才采样。yield 交付这一轮的新增输出，调用方无需等整批结束。']
+  ];
+  let level=1, cursor=1, runs=[];
+  const buttons = stages.map(([title,heading,tip,how],i)=>{
+    const btn=document.createElement('button');
+    btn.textContent=(i+1)+' '+title;
+    btn.onclick=()=>select(i+1);
+    get('stages').appendChild(btn);
+    const d=document.createElement('details');
+    d.className='tiny-step';
+    d.innerHTML='<summary>0'+(i+1)+'　'+heading+'</summary><p>'+how+'</p><pre><code></code></pre>';
+    const bounds=['// 01','// 02','// 03','// 04','// 05','// 06','// 07','// 在 Node.js'];
+    d.querySelector('code').textContent=code.slice(code.indexOf(bounds[i]),code.indexOf(bounds[i+1])).trim();
+    get('code').appendChild(d);
+    return btn;
+  });
+  get('source').textContent=code;
+  function select(next){
+    level=next;
+    cursor=1;
+    paint();
+  }
+  function update(){
+    runs=stages.map((_,i)=>Array.from(engine(i+1,get('reverse').checked,get('diff').checked,Number(get('budget').value))));
+    const totals=runs.map(frames=>frames[frames.length-1]);
+    const baseline=totals[0];
+    const same=totals.every(f=>f.rows.every((r,j)=>r.output===baseline.rows[j].output));
+    get('compare').replaceChildren();
+    totals.forEach((f,i)=>{
+      const b=document.createElement('button');
+      b.className='tiny-stat';
+      b.innerHTML='<b>'+(i+1)+' '+stages[i][0]+'</b><div><i style="width:'+100*f.work/baseline.work+'%"></i></div><b>'+f.work+' 个位置</b><b>'+f.tick+' 轮</b><span>首输出等待 '+f.rows.map(r=>r.first-r.arrival+1).join(' / ')+' 轮</span>';
+      b.onclick=()=>{select(i+1);document.querySelector('.tiny-box').scrollIntoView({block:'start'})};
+      get('compare').appendChild(b);
+    });
+    get('verdict').textContent=(same?'七种实现的输出逐字一致。':'输出存在差异，请检查缓存。')+
+      'KV 缓存省下 '+(baseline.work-totals[1].work)+' 个位置，前缀共享另省 '+(totals[4].work-totals[5].work)+' 个。等待轮次依次对应 R1、R2、R3。';
+    select(level);
+  }
+  function paint(){
+    const frames=runs[level-1], f=frames[cursor-1];
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===level)));
+    get('cap').hidden=level!==7;
+    get('prev').disabled=cursor===1;
+    get('next').disabled=get('end').disabled=cursor===frames.length;
+    get('count').textContent='第 '+cursor+' / '+frames.length+' 轮 · 累计 '+f.work+' 个位置';
+    const [,title,desc]=stages[level-1];
+    get('explain').innerHTML='<h3>'+title+'</h3><p>'+desc+'</p>';
+    get('rows').innerHTML=f.rows.map(r=>'<div class="tiny-row"><b>'+r.id+'<small>第 '+r.arrival+' 轮到达</small></b><span>'+r.input+
+      (level>=5?'<small>页 '+(r.table.length?r.table.join('·'):'—')+'</small>':'')+'</span><strong>'+(r.output||'—')+'</strong><span>'+r.state+
+      (level>=6?'<small>复用 '+r.hit+'</small>':'')+'</span></div>').join('');
+    get('event').textContent='本轮　'+f.actions.join('，')+'　｜　'+(f.stream.join('，')||'尚未产生新字');
+    get('pages').innerHTML=level<5?'':'<small>物理页 · 占用位置 / 2 · 引用数　绿色为共享页，星号表示已索引</small>'+
+      f.pages.map(p=>'<span class="'+(p.refs>1?'shared':'')+'">P'+p.id+(p.cached?'*':'')+'　'+p.used+'/2　×'+p.refs+'</span>').join('');
+    get('math').innerHTML=f.trace.map(t=>'<p>'+t.id+' 读到「'+t.text+'」，z = '+t.z.toFixed(4)+'。按春夏秋冬排列，分数为 ['+
+      t.scores.map(n=>Number(n.toFixed(4))).join(', ')+']，选择「'+t.next+'」。</p>').join('')||'<p>还在处理输入，当前没有可采样的末位。</p>';
+    const track=get('track');
+    track.style.gridTemplateColumns='24px repeat('+frames.length+', minmax(0,1fr))';
+    track.innerHTML=f.rows.map((r,j)=>'<b>'+r.id+'</b>'+frames.map((frame,k)=>{
+      const row=frame.rows[j], prev=frames[k-1]?.rows[j];
+      const emitted=row.output.slice(prev?.output.length||0);
+      const label=emitted || (row.state==='等待'?'等':row.state==='预填充'?'读':'·');
+      const kind=emitted?'emit':label==='等'?'wait':label==='读'?'prefill':'';
+      const tip=r.id+' 第 '+frame.tick+' 轮 '+(emitted?'输出 '+emitted:row.state);
+      return '<button data-round="'+frame.tick+'" aria-label="'+tip+'" title="'+tip+'" aria-current="'+(frame.tick===cursor)+'" class="'+kind+(frame.tick>cursor?' future':'')+'">'+(frame.tick>cursor?'·':label)+'</button>';
+    }).join('')).join('');
+    get('history').innerHTML=frames.slice(0,cursor).map(t=>'<p>第 '+t.tick+' 轮　'+t.actions.join('，')+'　｜　'+(t.stream.join('，')||'预填充')+'</p>').join('');
+  }
+  get('track').onclick=event=>{
+    if(!event.target.dataset.round)return;
+    const idx=Array.from(get('track').querySelectorAll('button')).indexOf(event.target);
+    cursor=Number(event.target.dataset.round);
+    paint();
+    get('track').querySelectorAll('button')[idx].focus({preventScroll:true});
+  };
+  get('next').onclick=()=>{cursor++;paint()};
+  get('prev').onclick=()=>{cursor--;paint()};
+  get('end').onclick=()=>{cursor=runs[level-1].length;paint()};
+  get('reset').onclick=()=>{get('reverse').checked=get('diff').checked=false;get('budget').value=3;update()};
+  ['reverse','diff','budget'].forEach(k=>get(k).onchange=update);
+  get('save').onclick=()=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([code],{type:'text/plain;charset=utf-8'}));
+    link.download='tiny-engine.cjs';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  get('test').onclick=()=>{
+    let count=0;
+    try {
+      for(const rev of [false,true]) for(const diff of [false,true]) for(const budget of [2,3,4,6,8]){
+        const ref=Array.from(engine(1,rev,diff)).pop();
+        for(let l=1;l<=7;l++){
+          const frames=Array.from(engine(l,rev,diff,budget));
+          for(const f of frames){
+            for(const t of f.trace){
+              const expected=full(t.text);
+              if(t.next!==expected.next||t.z!==expected.z) throw Error('注意力或输出不同');
+            }
+            if(f.pages.some(p=>p.refs!==f.rows.filter(r=>r.table.includes(p.id)).length)) throw Error('页引用计数不符');
+          }
+          const last=frames[frames.length-1];
+          const expectedWork = l===1 ? 82 : l<6 ? 23 : !diff ? 19 : rev ? 21 : 23;
+          if(last.work!==expectedWork) throw Error('位置数不同');
+          if(last.rows.some(r=>r.output.length!==r.limit)) throw Error('输出长度不同');
+          if(last.rows.some((r,j)=>r.output!==ref.rows[j].output)) throw Error('序列不同');
+          count++;
+        }
+      }
+      get('result').textContent=count+' 组通过。检查了两种方向、两组前缀、五档预算和七种实现的注意力结果、逐字输出、计算位置数及页引用。';
+    } catch(e){get('result').textContent='检查中断，'+e.message}
+  };
+  const progress='wb-learn:mini-engine';
+  function done(value) {
+    get('done').setAttribute('aria-pressed',String(value));
+    get('done').textContent=value?'已完成 · 取消标记':'标记第四课已完成';
+    get('badge').textContent=value?'已完成 · 可重新练习':'7 步 · 浏览器内运行';
+  }
+  get('done').onclick=()=>{
+    const value=get('done').getAttribute('aria-pressed')!=='true';
+    done(value);
+    try {localStorage.setItem(progress,String(value))}catch(e){ get('done').textContent+='（仅本次有效）' }
+  };
+  function route(){
+    document.title=location.hash==='#build'?'第四课 · 从零写一个推理引擎':'推理引擎三部曲 · 一个请求，三种引擎';
+    if(location.hash==='#build')document.getElementById('build').focus({preventScroll:true});
+  }
+  try {done(localStorage.getItem(progress)==='true')}catch(e){done(false)}
+  window.addEventListener('hashchange',route);
+  update();
+  route();
 })();
 </script>
 </body>
