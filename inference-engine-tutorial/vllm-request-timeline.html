@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vLLM 请求生命周期时间线 — 一个请求从 prompt 到回复</title>
+<style>
+:root{
+  --bg:#fafaf9; --bg2:#f4f4f3; --card:#ffffff; --ink:#1c1917; --ink2:#57534e; --ink3:#6e6862;
+  --line:#e7e5e4; --line2:#d6d3d1;
+  /* 阶段色 */
+  --p0:#64748b; --p0b:#f1f5f9;   /* 启动 */
+  --p1:#2563eb; --p1b:#eff6ff;   /* 接入 */
+  --p2:#7c3aed; --p2b:#f5f3ff;   /* 调度/缓存管理 */
+  --p3:#ea580c; --p3b:#fff7ed;   /* Prefill */
+  --p4:#059669; --p4b:#ecfdf5;   /* Decode */
+  --p5:#0891b2; --p5b:#ecfeff;   /* 输出/流式 */
+  --code:#f5f5f4;
+  --cpu:#57534e; --cpub:#e8e7e4;      /* CPU：中性灰（组件底色用 cpub） */
+  --gpu:#a16207; --gpub:#fef9c3;      /* GPU：黄（与六个阶段色均不冲突） */
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,"Cascadia Code",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131313; --bg2:#191919; --card:#1e1e1e; --ink:#f5f5f4; --ink2:#c9c5c1; --ink3:#8e8880;
+    --line:#2e2c2a; --line2:#3f3c39;
+    --p0b:#24303b; --p1b:#12213f; --p2b:#221540; --p3b:#3a1e08; --p4b:#0a2e22; --p5b:#0a2830;
+    --code:#232323;
+    --cpu:#a8a29e; --cpub:#242424;
+    --gpu:#eab308; --gpub:#33290a;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15.5px;line-height:1.75}
+a{color:var(--p1);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.86em;background:var(--code);border:1px solid var(--line);
+  border-radius:4px;padding:1px 6px;white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto}
+pre code{background:none;border:none;padding:0;white-space:pre;font-size:12.8px;line-height:1.65}
+.wrap{max-width:1060px;margin:0 auto;padding:0 28px 120px}
+
+/* ============ 顶部 ============ */
+header.hero{padding:64px 0 8px}
+.hero .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
+h1{font-size:34px;line-height:1.3;margin:10px 0 14px;font-weight:700;letter-spacing:-.01em}
+.hero .sub{color:var(--ink2);font-size:16.5px;max-width:820px}
+.hero .meta{margin-top:14px;font-size:13px;color:var(--ink3);font-family:var(--mono)}
+
+/* 阶段导航 */
+nav.phases{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:28px -28px 0;padding:10px 28px;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav.phases a{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);
+  display:inline-flex;align-items:center;gap:6px}
+nav.phases a:hover{border-color:var(--ink3);color:var(--ink);text-decoration:none}
+nav.phases a .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* 图例 */
+.legend{display:flex;gap:10px 22px;flex-wrap:wrap;margin:26px 0 6px;padding:14px 18px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13.5px;color:var(--ink2)}
+.legend .it{display:inline-flex;align-items:center;gap:8px}
+.legend .sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+
+/* ============ 章节 ============ */
+section.ch{margin-top:74px}
+.ch-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ch-num{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.1em;
+  padding:4px 12px;border-radius:999px;border:1.5px solid}
+h2{font-size:24px;margin:14px 0 6px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:17.5px;margin:34px 0 10px;font-weight:650}
+.when{font-size:13px;color:var(--ink3);font-family:var(--mono);margin-bottom:18px}
+p{margin:12px 0;color:var(--ink);overflow-wrap:break-word}
+p.dim{color:var(--ink2)}
+ul.flow{list-style:none;padding-left:0;counter-reset:step}
+ul.flow>li{position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line);counter-increment:step}
+ul.flow>li::before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:12px;
+  font-family:var(--mono);font-size:12px;color:var(--ink3);border:1px solid var(--line2);
+  border-radius:6px;padding:2px 8px;background:var(--bg2)}
+.files{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--p1);
+  border-radius:8px;padding:12px 18px;margin:16px 0;font-size:13px}
+.files .t{font-weight:600;font-size:12px;color:var(--ink3);letter-spacing:.08em;margin-bottom:6px}
+.files ul{margin:0;padding-left:18px}
+.files li{margin:3px 0;color:var(--ink2)}
+.note{border-radius:10px;padding:14px 18px;margin:18px 0;font-size:14px;border:1px solid}
+.note b{font-weight:650}
+.note.tip{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 35%,transparent)}
+.note.warn{background:var(--p3b);border-color:color-mix(in srgb,var(--p3) 35%,transparent)}
+.note.why{background:var(--p2b);border-color:color-mix(in srgb,var(--p2) 30%,transparent)}
+.note.tip::before{content:"原理要点";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p4);margin-bottom:4px}
+.note.warn::before{content:"易混淆";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p3);margin-bottom:4px}
+.note.why::before{content:"为什么这样设计";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p2);margin-bottom:4px}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px;margin:16px 0}
+table.tb th{text-align:left;font-size:12px;letter-spacing:.06em;color:var(--ink3);
+  border-bottom:1.5px solid var(--line2);padding:8px 10px;font-weight:600}
+table.tb td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;color:var(--ink2)}
+table.tb td:first-child{color:var(--ink);white-space:nowrap}
+table.tb code{white-space:normal}
+
+/* ============ 甘特图 ============ */
+.gantt-shell{border:1px solid var(--line);border-radius:14px;background:var(--card);
+  margin:18px 0;overflow:hidden}
+.gantt-title{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;
+  padding:16px 20px 4px}
+.gantt-title h3{margin:0;font-size:16px}
+.gantt-title .hint{font-size:12.5px;color:var(--ink3);font-family:var(--mono)}
+.gantt-ctl{display:flex;gap:8px;align-items:center;padding:10px 20px 12px}
+.gantt-ctl button{font:inherit;font-size:13px;padding:5px 16px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}
+.gantt-ctl button:hover{border-color:var(--ink3)}
+.gantt-ctl button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gantt-scroll{overflow-x:auto;padding:0 0 8px}
+.gantt-scroll svg{display:block}
+.g-lane-label{font-size:12px;fill:var(--ink2);font-weight:600}
+.g-lane-sub{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-grid{stroke:var(--line);stroke-width:1}
+.g-grid-major{stroke:var(--line2);stroke-width:1}
+.g-axis{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-bar{cursor:pointer;rx:5}
+.g-bar.lit .g-bar-fill{opacity:1}
+.g-bar-fill{opacity:.92}
+.g-bar-label{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;font-weight:500}
+.g-bar-out{font-size:10.5px;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.g-bar.dimmed .g-bar-fill{opacity:.35}
+.g-marker line{stroke:var(--ink3);stroke-width:1;stroke-dasharray:4 4}
+.g-marker text{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-sweep{stroke:var(--ink);stroke-width:1.5;opacity:.65}
+.g-bar.selected .g-bar-fill{opacity:1}
+.g-bar.selected rect.g-bar-fill{stroke:var(--ink);stroke-width:2}
+.evt-detail{margin:0 20px 18px;border-top:1px dashed var(--line);padding-top:14px;font-size:14px;color:var(--ink2);
+  display:none}
+.evt-detail.on{display:block}
+.evt-detail .h{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);font-size:15px}
+.evt-detail .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.evt-detail .tm{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+
+/* 示意图 */
+figure.diag{margin:22px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);
+  padding:18px 20px;overflow-x:auto}
+figure.diag figcaption{font-size:12.5px;color:var(--ink3);margin-top:10px;text-align:center}
+figure.diag svg text{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.d-t{font-size:12.5px;font-weight:650;fill:var(--ink)}
+.d-s{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.d-n{font-size:11px;fill:var(--ink2)}
+.d-box{fill:var(--bg2);stroke:var(--line2);stroke-width:1;rx:8}
+.d-arrow{stroke:var(--ink3);stroke-width:1.3;fill:none;marker-end:url(#arrh)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:18px 0}
+.gloss .g{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.gloss .g b{display:block;font-size:14px}
+.gloss .g b .en{font-family:var(--mono);font-size:11px;color:var(--ink3);font-weight:400;margin-left:6px}
+.gloss .g span{font-size:13px;color:var(--ink2);line-height:1.6;display:block;margin-top:4px}
+footer{margin-top:90px;border-top:1px solid var(--line);padding-top:24px;font-size:13px;color:var(--ink3)}
+.foot-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:760px){.foot-cols{grid-template-columns:1fr}h1{font-size:27px}}
+kbd{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line2);border-bottom-width:2px;
+  border-radius:5px;padding:1px 6px;background:var(--bg2)}
+/* 阅读路径卡 */
+.readpath{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;margin:24px 0 6px}
+.readpath .rp-t{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--ink3);margin-bottom:8px}
+.readpath .tl{font-size:15px;margin:0 0 12px}
+.readpath ol{margin:0;padding-left:22px;font-size:14px;color:var(--ink2)}
+.readpath ol li{margin:4px 0}
+.readpath b{color:var(--ink)}
+/* 源码链接（统一由页面底部 linkifier 生成，钉定 commit 6df7adc） */
+a.cl{color:inherit;text-decoration:none}
+a.cl code{color:var(--p1);border-bottom:1px dotted color-mix(in srgb,var(--p1) 55%,transparent)}
+a.cl:hover code{text-decoration:underline;text-underline-offset:3px}
+figure.diag svg a{text-decoration:none}
+figure.diag svg a text.d-s{fill:var(--p1)}
+figure.diag svg a:hover text.d-s{text-decoration:underline}
+#panorama .d-arrow{stroke-width:1.8;marker-end:url(#arrp)}
+/* 执行位置底色：CPU 组件灰底 / GPU 相关黄底（定义在 .d-box 之后以覆盖默认填充） */
+.cpu-box{fill:var(--cpub);stroke:var(--cpu);stroke-opacity:.5}
+.gpu-box{fill:var(--gpub);stroke:var(--gpu);stroke-opacity:.55}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+/* ===== 学习层 ===== */
+.lp-bar{position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);
+  transform-origin:0 50%;background:var(--p1);z-index:999;pointer-events:none}
+.guess{margin:20px 0;border:1px solid color-mix(in srgb,var(--p2) 32%,transparent);
+  background:var(--p2b);border-radius:12px;padding:14px 18px 16px}
+.guess .gq{font-size:14.5px;color:var(--ink);font-weight:600;line-height:1.6}
+.guess .gq::before{content:"先猜一猜 · 别急着往下读";display:block;font-size:11px;font-weight:700;
+  letter-spacing:.12em;color:var(--p2);margin-bottom:7px}
+.guess .gopts{display:flex;flex-direction:column;gap:7px;margin:12px 0 0}
+.guess .gopt{font:inherit;text-align:left;font-size:14px;line-height:1.55;padding:9px 13px;border-radius:8px;
+  cursor:pointer;border:1px solid var(--line2);background:var(--card);color:var(--ink);transition:.12s}
+.guess .gopt:hover{border-color:var(--p2)}
+.guess .gopt.ok{border-color:var(--p4);background:var(--p4b);font-weight:600}
+.guess .gopt.no{border-color:var(--p3);background:var(--p3b);opacity:.72}
+.guess.done .gopts{pointer-events:none}
+.guess .gan{display:none;margin-top:12px;padding-top:11px;font-size:13.8px;color:var(--ink2);
+  border-top:1px dashed color-mix(in srgb,var(--p2) 32%,transparent)}
+.guess.done .gan{display:block}
+.guess .gan b{color:var(--ink)}
+.selfcheck{margin:30px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 20px 14px}
+.selfcheck .sc-h{font-size:11.5px;font-weight:700;letter-spacing:.11em;color:var(--ink3);margin-bottom:10px}
+.selfcheck ol{margin:0;padding-left:20px}
+.selfcheck>ol>li{margin:11px 0;font-size:14.5px;color:var(--ink);line-height:1.65}
+.selfcheck details{margin-top:5px}
+.selfcheck summary{cursor:pointer;font-size:12.8px;color:var(--p1);list-style:none;user-select:none}
+.selfcheck summary::-webkit-details-marker{display:none}
+.selfcheck summary::before{content:"▸ "}
+.selfcheck details[open] summary::before{content:"▾ "}
+.selfcheck .ans{font-size:13.5px;color:var(--ink2);border-left:2px solid var(--line2);
+  padding:2px 0 2px 12px;margin:8px 0 0;line-height:1.7}
+.selfcheck .ans b{color:var(--ink)}
+.sc-foot{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.lp-mark{font:inherit;font-size:12.8px;padding:6px 14px;border-radius:8px;cursor:pointer;
+  border:1px dashed var(--line2);background:transparent;color:var(--ink3);transition:.15s}
+.lp-mark:hover{border-color:var(--p4);color:var(--p4)}
+.lp-mark .lp-tick{opacity:0;margin-right:5px;font-weight:700}
+section.ch.is-learned>.ch-head .ch-num{background:var(--p4b);
+  border-color:var(--p4)!important;color:var(--p4)!important}
+section.ch.is-learned>.ch-head .ch-num::after{content:" ✓";font-weight:700}
+section.ch.is-learned .lp-mark{border:1px solid var(--p4);color:var(--p4);background:var(--p4b)}
+section.ch.is-learned .lp-mark .lp-tick{opacity:1}
+nav.phases a .nt{display:none;color:var(--p4);font-weight:700;font-size:11px}
+nav.phases a.learned{border-color:var(--p4);color:var(--p4)}
+nav.phases a.learned .nt{display:inline}
+.lp-count{font-size:11.5px;font-family:var(--mono);color:var(--ink3);padding:5px 11px;border-radius:999px;
+  border:1px solid var(--line2);margin-left:auto;white-space:nowrap}
+.lp-next{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:34px 0 0;padding:14px 18px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13.5px;color:var(--ink2)}
+.lp-next b{color:var(--ink);font-size:12px;letter-spacing:.08em;font-weight:700}
+.lp-next a{font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.guess .gopt{transition:none}}
+/* 系列导航（指向课程首页） */
+.crumbs{display:flex;align-items:center;gap:8px;font-size:12.5px;font-family:var(--mono);
+  letter-spacing:.04em;padding:20px 0 0;color:var(--ink3)}
+.crumbs a{color:var(--ink3)}
+.crumbs a:hover{color:var(--p1)}
+.crumbs .sep{opacity:.5}
+.crumbs b{color:var(--ink2);font-weight:600}
+/* 术语解释块（首次出现的陌生概念就地解释） */
+.whatis{margin:14px 0 18px;padding:11px 16px 12px;border-left:3px solid var(--line2);
+  background:var(--bg2);border-radius:0 9px 9px 0;font-size:13.6px;line-height:1.8;color:var(--ink2)}
+.whatis .wt{font-weight:700;color:var(--ink);margin-right:8px}
+.whatis b{color:var(--ink)}
+.whatis pre{margin:10px 0 6px;background:var(--card);font-size:12.3px;line-height:1.6}
+.whatis .cap{font-size:12.5px;color:var(--ink3);margin:8px 0 0}
+/* ==== 第七轮统一补丁 ==== */
+a code{color:inherit}
+code{color:var(--ink2)}
+p.cap,.gantt-title .hint,.gantt-ctl span{color:var(--ink2)}
+.ch-num[style*="--p0"]{color:#475569!important}
+.ch-num[style*="--p1"]{color:#1d4ed8!important}
+.ch-num[style*="--p2"]{color:#6d28d9!important}
+.ch-num[style*="--p3"]{color:#b45309!important}
+.ch-num[style*="--p4"]{color:#047857!important}
+.ch-num[style*="--p5"]{color:#0e7490!important}
+b[style*="var(--p3)"]{color:#b45309!important}
+.gantt-scroll{cursor:grab;scrollbar-width:thin}
+.gantt-scroll.dragging{cursor:grabbing;user-select:none}
+.gantt-swipe{display:flex;align-items:center;gap:10px;padding:4px 20px 14px;font-size:12px;
+  color:var(--ink2);font-family:var(--mono)}
+.gantt-swipe .track{flex:1 1 auto;height:4px;border-radius:2px;background:var(--line);position:relative}
+.gantt-swipe .thumb{position:absolute;top:0;height:100%;border-radius:2px;background:var(--ink3);min-width:14px}
+.gantt-swipe .hint-a{white-space:nowrap}
+@media (prefers-color-scheme:dark){
+  a{color:#7ea9ff}
+  a:hover{color:#a7c4ff}
+  a.cl code{color:#7ea9ff!important;
+    border-bottom-color:color-mix(in srgb,#7ea9ff 55%,transparent)!important}
+  code{color:var(--ink)}
+  .ch-num[style*="--p0"]{color:#94a3b8!important}
+  .ch-num[style*="--p1"]{color:#93c5fd!important}
+  .ch-num[style*="--p2"]{color:#c4b5fd!important}
+  .ch-num[style*="--p3"]{color:#fdba74!important}
+  .ch-num[style*="--p4"]{color:#6ee7b7!important}
+  .ch-num[style*="--p5"]{color:#67e8f9!important}
+  b[style*="var(--p3)"]{color:#fdba74!important}
+  .selfcheck summary{color:#7ea9ff}
+  .gantt-swipe .thumb{background:var(--ink2)}
+}
+@media (max-width:640px){
+  nav.phases{margin:20px -18px 0;padding:10px 18px}
+  .gantt-ctl{flex-wrap:wrap}
+  .gantt-swipe{font-family:inherit;font-size:12px}
+  .gantt-swipe .hint-a{white-space:normal}
+  .gantt-swipe .track{display:none}
+  table{display:block;max-width:100%;overflow-x:auto}
+  table.tb td:first-child{white-space:normal}
+  code{white-space:normal;overflow-wrap:anywhere}
+  nav.phases{position:static}
+  nav.phases a{padding:7px 13px}
+  .wrap{padding:0 18px 90px}
+  figure.diag{padding:14px}
+}
+/* ===== 4.3 CUDA Graph 捕获/回放交互演示 ===== */
+.cg-demo{position:relative;--ckw:4.6%;--cgw:7.4%;--clw:6%;--ckw2:8%}
+.cg-demo [hidden]{display:none!important}
+.cg-demo.hl-cfg .cgd-cfg code{box-shadow:0 0 0 2px color-mix(in srgb,var(--p1) 45%,transparent)}
+.cgd-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:2px}
+.cgd-head .cgd-t{font-size:14px;font-weight:650;color:var(--ink)}
+.cgd-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-family:var(--mono);
+  padding:3px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink2);white-space:nowrap}
+.cgd-badge .dot{width:8px;height:8px;border-radius:50%;flex:none;display:none}
+.cgd-badge.b-warm{background:var(--p0b);border-color:color-mix(in srgb,var(--p0) 40%,transparent);color:var(--ink)}
+.cgd-badge.b-warm .dot{display:inline-block;background:var(--p0)}
+.cgd-badge.b-rec{background:var(--p3b);border-color:color-mix(in srgb,var(--p3) 45%,transparent);color:var(--ink)}
+.cgd-badge.b-rec .dot{display:inline-block;background:var(--p3);animation:cgd-blink 1s infinite}
+.cgd-badge.b-ready{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 40%,transparent);color:var(--ink)}
+.cgd-badge.b-ready .dot{display:inline-block;background:var(--p4)}
+.cgd-badge.b-run{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 40%,transparent);color:var(--ink)}
+.cgd-badge.b-run .dot{display:inline-block;background:var(--p4);animation:cgd-blink 1.4s infinite}
+@keyframes cgd-blink{0%,100%{opacity:1}50%{opacity:.25}}
+.cgd-cfg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0;font-size:12.5px;color:var(--ink3)}
+.cgd-cfg code{transition:box-shadow .35s}
+.cgd-req{min-height:26px;display:flex;align-items:center;margin-top:4px}
+.cgd-chip{display:inline-block;font-size:12.5px;padding:2px 11px;border-radius:999px;
+  background:var(--p1b);border:1px solid color-mix(in srgb,var(--p1) 40%,transparent);color:var(--ink)}
+.cgd-stage{position:relative;margin-top:8px}
+.cgd-lane{position:relative;padding-left:64px;margin-bottom:16px}
+.cgd-ltag{position:absolute;left:0;top:50%;transform:translateY(-50%);width:56px;
+  font-size:11px;line-height:1.3;color:var(--ink3)}
+.cgd-ltag b{color:var(--ink2);font-weight:650;font-family:var(--mono)}
+.cgd-track{position:relative;height:26px;border-bottom:1px solid var(--line)}
+.cgd-lane.gpu .cgd-track{height:32px}
+.cgd-pharea{position:absolute;left:64px;right:2px;top:2px;bottom:20px;pointer-events:none}
+.cgd-ph{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;border-radius:2px;
+  background:var(--ink2);opacity:0}
+.cgd-frag{opacity:0;transform:translateY(5px);transition:opacity .22s ease,transform .22s ease}
+.cgd-frag.show{opacity:1;transform:none}
+.cgd-kn{position:absolute;top:2px;height:calc(100% - 8px);width:var(--ckw);border-radius:4px;
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:600;
+  overflow:hidden;background:color-mix(in srgb,var(--kc) 22%,transparent);
+  border:1px solid color-mix(in srgb,var(--kc) 50%,transparent)}
+.cgd-kn.fl{animation:cgd-flife .5s ease forwards}
+@keyframes cgd-flife{0%{opacity:0}25%{opacity:.5}70%{opacity:.4}100%{opacity:0}}
+.cgd-lp{position:absolute;top:1px;height:calc(100% - 8px);width:var(--clw);border-radius:999px;
+  display:flex;align-items:center;justify-content:center;gap:4px;font-family:var(--mono);font-size:11px;
+  background:var(--bg2);border:1px solid var(--line2);color:var(--ink2)}
+.cgd-lp .recdot{width:6px;height:6px;border-radius:50%;background:var(--p3);animation:cgd-blink 1s infinite}
+.cgd-lp-wide{width:13%;border-radius:6px;background:var(--p4);border-color:var(--p4);color:#fff;font-weight:600}
+.cgd-gap{position:absolute;top:5px;height:calc(100% - 12px);width:var(--cgw);border-radius:3px;
+  background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--p3) 26%,transparent) 0 3px,transparent 3px 7px)}
+.cgd-gap.soft{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ink3) 18%,transparent) 0 3px,transparent 3px 7px)}
+.cgd-legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:2px;font-size:11.5px;color:var(--ink3)}
+.cgd-lg{display:inline-flex;align-items:center;gap:5px}
+.cgd-lg .sw{width:9px;height:9px;border-radius:2px;flex:none}
+.cgd-lg .sw.hatch{width:14px;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--p3) 35%,transparent) 0 3px,transparent 3px 6px)}
+.cgd-buf{display:flex;align-items:center;gap:12px;margin-top:10px}
+.cgd-bufl{flex:none;width:86px;font-size:11.5px;line-height:1.35;color:var(--ink3)}
+.cgd-bufmain{flex:1;min-width:0}
+.cgd-slots{display:flex;gap:2px}
+.cgd-slot{flex:1;min-width:0;height:20px;border-radius:3px;transition:background .22s,border-color .22s}
+.cgd-slot.empty{border:1px dashed var(--line2)}
+.cgd-slot.dummy{background:var(--bg2);border:1px solid var(--line)}
+.cgd-slot.real{background:color-mix(in srgb,var(--p4) 30%,transparent);border:1px solid color-mix(in srgb,var(--p4) 55%,transparent)}
+.cgd-slot.pad{border:1px dashed color-mix(in srgb,var(--ink3) 60%,transparent)}
+.cgd-bufg{display:none;gap:2px;margin-top:4px;font-size:11px;color:var(--ink3);text-align:center}
+.cgd-buf.show-g .cgd-bufg{display:flex}
+.cgd-bufg .g1{flex:27}
+.cgd-bufg .g2{flex:5}
+.cgd-pooll{margin-top:12px;font-size:11.5px;color:var(--ink3)}
+.cgd-pool{display:flex;gap:5px;margin-top:4px;flex-wrap:wrap}
+.cgd-card{flex:1 1 calc(10% - 6px);min-width:58px;border-radius:7px;padding:4px 4px 5px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  transition:box-shadow .25s,border-color .25s,background .25s}
+.cgd-card.ghost{border:1px dashed var(--line2)}
+.cgd-card.ghost .bs{color:var(--ink3);opacity:.7}
+.cgd-card.done{background:var(--bg2);border:1px solid var(--line2)}
+.cgd-card.rec{border:1px solid color-mix(in srgb,var(--p3) 60%,transparent);background:var(--p3b)}
+.cgd-card.scan{box-shadow:0 0 0 2px color-mix(in srgb,var(--p2) 65%,transparent)}
+.cgd-card.active{box-shadow:0 0 0 2px var(--p4)}
+.cgd-card.pulse{animation:cgd-pulse 1.1s ease-in-out infinite}
+@keyframes cgd-pulse{0%,100%{box-shadow:0 0 0 2px var(--p4)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--p4) 30%,transparent)}}
+.cgd-card .bs{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--ink2)}
+.cgd-card .dots{display:flex;gap:2px}
+.cgd-card .gd{width:4px;height:4px;border-radius:50%;background:var(--line2)}
+.cgd-cmp{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.cgd-cmprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cgd-cmpt{flex:none;width:52px;font-family:var(--mono);font-size:11.5px;color:var(--ink3)}
+.cgd-cmptk{flex:1;min-width:140px;height:12px;border-radius:6px;background:var(--bg2);
+  position:relative;overflow:hidden;border:1px solid var(--line)}
+.cgd-cmpseg{position:absolute;inset:0;display:flex}
+.cgd-cs{height:100%;opacity:0;transition:opacity .2s}
+.cgd-cs.show{opacity:1}
+.cgd-cs.k{background:color-mix(in srgb,var(--p1) 60%,transparent)}
+.cgd-cs.g{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--p3) 40%,transparent) 0 3px,transparent 3px 6px)}
+.cgd-cs.l{background:var(--p4);opacity:1}
+.cgd-cmpfill{position:absolute;top:0;bottom:0;left:0;width:0;display:flex;gap:1px;transition:width .7s ease}
+.cgd-cmpv{flex:none;font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.cgd-cap{margin-top:12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13.5px;line-height:1.65}
+.cgd-capchip{flex:none;font-family:var(--mono);font-size:11px;padding:1px 8px;border-radius:999px;
+  background:var(--bg2);border:1px solid var(--line2);color:var(--ink3)}
+.cgd-capt b{font-weight:650;margin-right:6px}
+.cgd-capt span{color:var(--ink2)}
+.cgd-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.cgd-ctl button{font:inherit;font-size:13px;padding:5px 16px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}
+.cgd-ctl button:hover{border-color:var(--ink3)}
+.cgd-ctl button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cgd-ctl button:disabled{opacity:.45;cursor:default}
+.cgd-ctl button:disabled:hover{border-color:var(--line2)}
+.cgd-dots{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.cgd-dots .cgd-sdot{width:12px;height:12px;padding:0;border:1px solid var(--line2);border-radius:50%;
+  background:var(--bg2);cursor:pointer;flex:none;transition:background .15s,border-color .15s}
+.cgd-dots .cgd-sdot:hover{border-color:var(--ink3)}
+.cgd-dots .cgd-sdot.on{background:var(--ink);border-color:var(--ink)}
+.cgd-dots .cgd-sdot:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+.cgd-fly{position:absolute;width:10px;height:10px;border-radius:50%;z-index:30;pointer-events:none;
+  box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 30%,transparent);
+  transition:transform .4s cubic-bezier(.5,0,.3,1),opacity .4s}
+@media (prefers-reduced-motion:reduce){
+  .cg-demo *{animation:none!important;transition:none!important}
+}
+@media (max-width:640px){
+  .cg-demo{--ckw:5.6%;--cgw:6.4%}
+  .cgd-dots{margin-left:0}
+}
+
+#lab .lab-src{margin-top:14px}
+#lab summary{cursor:pointer;color:var(--ink);font-weight:600}
+#lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
+#lab .save-src:hover{border-color:var(--p1)}
+#lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===================== 头部 ===================== -->
+<div class="crumbs"><a href="index.html">← 推理引擎三部曲</a><span class="sep">/</span><b>vLLM</b></div>
+<header class="hero">
+  <div class="kicker">Serving Internals · Interactive Timeline</div>
+  <h1>一个请求在 vLLM 中的完整生命<br>—— 从用户发送 prompt 到收到流式回复</h1>
+  <p class="sub">先看<b>三十秒版本</b>与<b>阅读路径</b>（正下方），需要的话先读<b>预备知识</b>补上 LLM（Large Language Model，大语言模型）推理的最小原理；
+  再用<b>全景图</b>建立一个请求穿过整个推理系统的 12 步地图（两个进程、CPU/GPU 各自负责什么、所有组件的工作状态）；
+  再用两张时间线建立<b>时间坐标</b>：第一张是服务启动（每个请求到来之前的一次性准备），
+  第二张是三个并发请求（R1/R2/R3）在约一秒钟内经过 vLLM 的全过程。每根色条都可以点击，下方会展开该步骤的说明，
+  并链接到正文中对应的「幕」。正文六幕按同样的颜色推进，把每一步拆到组件、文件与 CUDA（Compute Unified Device Architecture，统一计算设备架构） kernel 级别。</p>
+  <p class="meta">依据 codewiki.google 对 vllm-project/vllm（commit
+  <a href="https://github.com/vllm-project/vllm/commit/6df7adc" target="_blank" rel="noopener">6df7adc</a>，2026-08-20 快照）的仓库结构分析绘制 ·
+  时间数值为示意量级，非基准数据 · 凡形如 vllm/…、csrc/… 的仓库路径均可点击，链接至 GitHub 上<b>同一 commit</b> 的源码</p>
+</header>
+
+<div class="readpath">
+  <div class="rp-t">三十秒版本（TL;DR，Too Long; Didn't Read）</div>
+  <p class="tl">vLLM 的全部魔法可以压缩成三件事：<b>分页 KV（Key-Value）显存</b>（PagedAttention——像操作系统分页一样管理注意力缓存，治显存碎片与前缀浪费）、
+  <b>连续批</b>（continuous batching——每个引擎步动态重组 GPU 批，治吞吐）、<b>CUDA Graph 回放</b>（把整步 kernel 序列录成图一次提交，治 decode 阶段的 CPU 启动开销）。
+  其余一切（进程拆分、调度器、前缀缓存、投机解码……）都是围绕这三件事的工程化。</p>
+  <div class="rp-t" style="margin-top:14px">怎么读这一页</div>
+  <ol>
+    <li><b>零基础</b>（不清楚 LLM 怎么「生成」文字、什么是 KV cache）：先读下面的<a href="#prelude">预备知识</a>（约 5–8 分钟）→ 回看全景图 → 按第 0→5 幕顺读；卡住的概念查<a href="#gloss">文末术语表</a>。</li>
+    <li><b>了解 LLM 推理</b>：跳过预备知识，直接用全景图 + 时间线 ② 建立坐标，再按兴趣跳幕——每幕开头的「对应时间线」都能回到甘特图定位。</li>
+    <li><b>想对照源码</b>：每幕末尾有「代码位置」清单，正文中凡形如 vllm/… / csrc/… 的路径都可点击，直达 GitHub 上同一 commit 的源码。</li>
+  </ol>
+</div>
+
+<nav class="phases" aria-label="阶段导航">
+  <a href="#prelude"><span class="dot" style="background:var(--ink3)"></span>预备知识</a>
+  <a href="#panorama"><span class="dot" style="background:var(--ink3)"></span>全景图</a>
+  <a href="#ch0"><span class="dot" style="background:var(--p0)"></span>第 0 幕 启动</a>
+  <a href="#ch1"><span class="dot" style="background:var(--p1)"></span>第 1 幕 接入</a>
+  <a href="#ch2"><span class="dot" style="background:var(--p2)"></span>第 2 幕 调度</a>
+  <a href="#ch3"><span class="dot" style="background:var(--p3)"></span>第 3 幕 Prefill</a>
+  <a href="#ch4"><span class="dot" style="background:var(--p4)"></span>第 4 幕 Decode</a>
+  <a href="#ch5"><span class="dot" style="background:var(--p5)"></span>第 5 幕 输出</a>
+  <a href="#builder"><span class="dot" style="background:var(--ink3)"></span>构建者视角</a>
+  <a href="#lab"><span class="dot" style="background:var(--p4)"></span>动手实验</a>
+  <a href="#beyond">扩展形态</a>
+  <a href="#gloss">术语表</a>
+</nav>
+
+<div class="legend" aria-label="颜色图例">
+  <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
+  <span class="it"><span class="sw" style="background:var(--p1)"></span>接入：HTTP / 协议 / 分词</span>
+  <span class="it"><span class="sw" style="background:var(--p2)"></span>调度与 KV 显存管理</span>
+  <span class="it"><span class="sw" style="background:var(--p3)"></span>Prefill（提示词前向）</span>
+  <span class="it"><span class="sw" style="background:var(--p4)"></span>Decode（逐 token 解码）</span>
+  <span class="it"><span class="sw" style="background:var(--p5)"></span>流式输出 / 收尾</span>
+</div>
+
+<!-- ===================== 预备知识 ===================== -->
+<section class="ch" id="prelude">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">PRELUDE</span>
+    <h2 style="margin:0">预备知识：LLM 推理的最小原理，与 vLLM 要解决的三个问题</h2></div>
+  <p class="when">约 5–8 分钟 · 需要的数学只有「矩阵乘法 = 把一批数字线性变换成另一批数字」· 读完本节，正文六幕的每个设计决策都会有了「为什么」</p>
+
+  <h3>P.0 语言模型在算什么：token 与自回归</h3>
+  <p>模型从不直接处理「文字」。文本先被 <b>tokenizer</b> 切成 <b>token</b>——词、子词或字符片段——每个 token 对应词表（vocabulary，常见 5 万–15 万项）里的一个整数 id。
+  例如 <code>"把这段代码"</code> 可能被切成 <code>[106, 3421, 88]</code>（示意）；汉字常一字或两字一个 token，英文一个单词约 1.3 个 token。
+  模型的输入输出始终是 <b>token id 序列</b>，id 与文字的互转由 tokenizer 完成。</p>
+  <p><b>自回归（autoregressive）生成</b>是理解一切的第一把钥匙：模型一次前向只计算「下一个 token 的概率分布」，
+  采样（或取最大）得到一个 token，把它拼回输入末尾，再算下一个——你看到的打字机式流式输出，本质就是每几十毫秒跑一圈这个循环：</p>
+<pre><code>P(x₁, x₂, …, xₙ) = P(x₁) · P(x₂|x₁) · P(x₃|x₁,x₂) · … · P(xₙ|x₁,…,xₙ₋₁)
+                                    ↑ 每一项 = 一次模型前向，产出一个 token</code></pre>
+  <p>于是任何一次「回复」都天然分成两个阶段：<b>先读完提示词</b>（prompt，可能几百上千 token）<b>再逐个生成</b>——
+  这正是后面 Prefill / Decode 两幕的由来，也是两个阶段性能特征完全不同的根源。</p>
+
+  <h3>P.1 注意力与 K/V：为什么生成新词必须带着全部历史</h3>
+  <p>Transformer（以自注意力为基本结构的神经网络架构）的每一层核心是<b>自注意力（self-attention）</b>。每个位置的 token 在每层都会产出三个向量：
+  <b>Q</b>（Query，我在找什么）、<b>K</b>（Key，我有什么可被检索）、<b>V</b>（Value，我的内容本身）。
+  第 i 个 token 的输出，是用它的 Q 去和<b>所有前文（含自己）的 K</b> 算相似度，再按相似度加权求和对应的 V：</p>
+<pre><code>output_i = Σ (j ≤ i)  softmax( Q_i · K_j / √d ) · V_j
+                       ↑ 因果掩码：只看前文，不看未来</code></pre>
+  <p>把 K/V 想象成每个 token 的「<b>内容卡片</b>」：生成新 token 时，它拿着自己的问题 Q 去检索<b>全部历史卡片</b>，再综合出答案。
+  这就意味着一条硬约束：<b>预测第 n 个 token，需要第 1…n−1 个 token 在每一层的 K 和 V</b>——少一张卡片，注意力就算不了。</p>
+
+  <h3>P.2 KV cache：用显存换掉平方级重复计算</h3>
+  <p>如果什么都不缓存：生成第 n 个 token 时，得把整段文本重新过一遍网络、重算全部历史 K/V——生成 n 个 token 的回复总共要做 O(n²) 次 token 级前向，回复越长浪费越大。
+  解决办法直白得近乎朴素：<b>把历史 K/V 存下来（KV cache），每步只算新 token 那一份</b>。</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 336" style="width:100%;max-width:940px;height:auto;display:block" role="img" aria-label="KV cache 对比图：左侧无缓存时每步重算全部前文（下三角全部橙色重复），右侧有缓存时每格只算一次（对角线绿色），代价是历史 K/V 常驻显存（紫色）">
+      <text class="d-t" x="181" y="56" text-anchor="middle">没有 KV cache：每步全量重算</text>
+      <text class="d-t" x="651" y="56" text-anchor="middle">有 KV cache：只算新 token</text>
+      <g class="d-s">
+        <text x="128" y="80" text-anchor="middle">位置1</text><text x="166" y="80" text-anchor="middle">2</text><text x="204" y="80" text-anchor="middle">3</text><text x="242" y="80" text-anchor="middle">4</text><text x="280" y="80" text-anchor="middle">5</text>
+        <text x="598" y="80" text-anchor="middle">位置1</text><text x="636" y="80" text-anchor="middle">2</text><text x="674" y="80" text-anchor="middle">3</text><text x="712" y="80" text-anchor="middle">4</text><text x="750" y="80" text-anchor="middle">5</text>
+      </g>
+      <!-- 左：全部重算 -->
+      <g>
+        <text class="d-s" x="80" y="112" text-anchor="end">第1步</text>
+        <rect x="112" y="96" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/>
+        <text class="d-s" x="80" y="150" text-anchor="end">第2步</text>
+        <rect x="112" y="134" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="150" y="134" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/>
+        <text class="d-s" x="80" y="188" text-anchor="end">第3步</text>
+        <rect x="112" y="172" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="150" y="172" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="188" y="172" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/>
+        <text class="d-s" x="80" y="226" text-anchor="end">第4步</text>
+        <rect x="112" y="210" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="150" y="210" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="188" y="210" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="226" y="210" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/>
+        <text class="d-s" x="80" y="264" text-anchor="end">第5步</text>
+        <rect x="112" y="248" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="150" y="248" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="188" y="248" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="226" y="248" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/><rect x="264" y="248" width="32" height="28" rx="4" fill="var(--p3)" opacity=".7"/>
+      </g>
+      <!-- 右：对角新算 + 下三角缓存 -->
+      <g>
+        <text class="d-s" x="550" y="112" text-anchor="end">第1步</text>
+        <rect x="582" y="96" width="32" height="28" rx="4" fill="var(--p4)" opacity=".9"/>
+        <text class="d-s" x="550" y="150" text-anchor="end">第2步</text>
+        <rect x="582" y="134" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="620" y="134" width="32" height="28" rx="4" fill="var(--p4)" opacity=".9"/>
+        <text class="d-s" x="550" y="188" text-anchor="end">第3步</text>
+        <rect x="582" y="172" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="620" y="172" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="658" y="172" width="32" height="28" rx="4" fill="var(--p4)" opacity=".9"/>
+        <text class="d-s" x="550" y="226" text-anchor="end">第4步</text>
+        <rect x="582" y="210" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="620" y="210" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="658" y="210" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="696" y="210" width="32" height="28" rx="4" fill="var(--p4)" opacity=".9"/>
+        <text class="d-s" x="550" y="264" text-anchor="end">第5步</text>
+        <rect x="582" y="248" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="620" y="248" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="658" y="248" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="696" y="248" width="32" height="28" rx="4" fill="var(--p2)" opacity=".35"/><rect x="734" y="248" width="32" height="28" rx="4" fill="var(--p4)" opacity=".9"/>
+      </g>
+      <!-- 图例与结论 -->
+      <g>
+        <rect x="112" y="296" width="11" height="11" rx="2" fill="var(--p3)" opacity=".7"/><text class="d-s" x="129" y="306">重复重算（浪费）</text>
+        <rect x="330" y="296" width="11" height="11" rx="2" fill="var(--p4)" opacity=".9"/><text class="d-s" x="347" y="306">仅计算一次</text>
+        <rect x="500" y="296" width="11" height="11" rx="2" fill="var(--p2)" opacity=".35"/><text class="d-s" x="517" y="306">缓存驻留显存</text>
+      </g>
+      <text class="d-n" x="112" y="326">同样生成 5 个 token：左 15 次格计算且越后越浪费；右 5 次，代价是紫色格子须常驻显存。</text>
+    </svg>
+    <figcaption>KV cache 的本质：用 O(n) 的显存，换掉 O(n²) 的重复计算。橙色/绿色表示该步实际计算的格子。</figcaption>
+  </figure>
+
+  <p>但这个交换把瓶颈从计算搬到了<b>显存</b>。算一笔账（示意，8B 级模型，BF16 精度，即 BFloat16 的 16 位脑浮点）：</p>
+<pre><code>每 token 的 KV 字节 = 2(K和V) × 层数(36) × KV头数(8) × 头维度(128) × 2字节 ≈ 0.14 MB
+→ 100 万 token 的并发上下文 ≈ 140 GB 显存（模型权重本身才约 16 GB）</code></pre>
+  <p>也就是说：<b>服务一个 LLM，显存的大头根本不是模型，而是 KV cache</b>。它能装多少、装得多碎、能不能复用，
+  直接决定了一个服务能同时接多少请求、响应多快——vLLM 的故事，本质上就是一部「KV 显存管理史」。</p>
+
+  <h3>P.3 vLLM 之前的世界：三个痛点与三件套</h3>
+  <ul class="flow">
+    <li><b>痛点一：KV 显存按「最大长度」连续预留</b>。早期实现给每个请求预留一整段连续显存（按 max_len），
+    请求没写满就是内部碎片；两个请求即使前缀完全相同（同一段系统提示词），K/V 也各存一份。
+    → <b>vLLM 解法：PagedAttention</b>——把 KV 切成固定小块、按需分配、按块表索引、相同前缀共享物理块（操作系统虚拟内存的思路，详见第 2 幕）。</li>
+    <li><b>痛点二：静态批</b>。一批请求必须同生共死，短请求陪着长请求空转，新请求要等整批结束才能进场。
+    → <b>vLLM 解法：continuous batching</b>——调度粒度从「请求」压到「引擎步」，完成即退场、到达即插队（详见第 4 幕）。</li>
+    <li><b>痛点三：decode 阶段 GPU 喂不饱</b>。每步每请求只算 1 个 token，计算量极小，但 CPU 要逐个发射几百个 kernel——
+    GPU 大部分时间在等 CPU 发指令。
+    → <b>vLLM 解法：CUDA Graph</b>——启动时把整步 kernel 序列录成图，运行时一次调用全部提交（详见第 4 幕）。</li>
+  </ul>
+  <div class="whatis"><span class="wt">什么是 kernel？</span>GPU 上真正干活的函数。它由 CPU 发射出去，在 GPU 上被成千上万个线程同时执行——同一个函数，作用于不同的数据。一次 Transformer 前向不是「一条指令」，而是几百个 kernel 依次发射、依次执行。<br><b>记住这个粒度</b>：后面所有性能讨论——CUDA Graph、算子融合、启动开销——说的都是这几百次「发射」的成本。</div>
+
+  <div class="note why">三件套各自都不是 vLLM 首创（分页来自 SOSP'23 论文，连续批思想来自 OSDI'22 的 Orca，CUDA Graph 是 NVIDIA 的机制），
+  vLLM 的贡献是把它们与大量极致的 kernel 工程整合成一个能直接生产部署的开源系统。带着这三个「为什么」往下读，
+  全景图与六幕里的每个组件都会变得顺理成章。</div>
+</section>
+
+<!-- ===================== 全景图 ===================== -->
+<section class="ch" id="panorama">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">MAP</span>
+    <h2 style="margin:0">全景：一个请求穿过整个推理系统时，每个组件在做什么</h2></div>
+  <p class="when">①–⑫ 与下方两条时间线、正文六幕的颜色一一对应（编号圈用阶段色） · 执行位置是独立的一套两色系统——<b style="color:var(--cpu)">灰底=CPU 上执行</b> / <b style="color:var(--gpu)">黄底=GPU 上（或其显存里）</b>，看组件背景色即可 · 凡形如 vllm/… 的路径可点击</p>
+
+  <figure class="diag">
+      <svg viewBox="0 0 1120 640" style="width:100%;max-width:1120px;height:auto;display:block" role="img" aria-label="vLLM 全景架构图：客户端、API 进程与 EngineCore 引擎进程两个进程，请求经 12 步穿过 InputProcessor、ZMQ、Scheduler、KVCacheManager、GPU Worker、OutputProcessor 等组件；跨进程只传 token id">
+      <defs><marker id="arrp" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+
+      <!-- CPU/GPU 底色图例 -->
+      <g><rect x="18" y="4" width="36" height="16" rx="4" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+        <text x="36" y="16" text-anchor="middle" font-size="10.5" fill="var(--cpu)">CPU</text></g>
+      <g><rect x="60" y="4" width="36" height="16" rx="4" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
+        <text x="78" y="16" text-anchor="middle" font-size="10.5" fill="var(--gpu)">GPU</text></g>
+      <text class="d-s" x="104" y="16">= 组件背景色（灰=CPU 上执行 · 黄=GPU 上/其显存），与阶段色无关</text>
+      <text class="d-s" x="616" y="16">回程：EngineCoreOutput.new_token_ids（只传 token id）</text>
+
+      <!-- ===== 客户端 ===== -->
+      <rect class="d-box cpu-box" x="18" y="94" width="140" height="110" rx="10"/>
+      <text class="d-t" x="88" y="122" text-anchor="middle">客户端</text>
+      <text class="d-n" x="88" y="146" text-anchor="middle">messages →</text>
+      <text class="d-n" x="88" y="166" text-anchor="middle">← SSE 流式回复</text>
+      <path class="d-arrow" d="M158,118 L207,118"/>
+      <g><circle cx="183" cy="118" r="10" fill="var(--p1)"/><text x="183" y="122" text-anchor="middle" fill="#fff" font-size="11">1</text></g>
+
+      <!-- ===== API 进程 ===== -->
+      <rect x="210" y="40" width="330" height="600" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="225" y="66">API 进程（asyncio · 全程不碰 GPU）</text>
+      <rect class="d-box cpu-box" x="235" y="84" width="280" height="48"/>
+      <text class="d-n" x="375" y="106" text-anchor="middle">FastAPI 路由 + 协议校验</text>
+      <a href="https://github.com/vllm-project/vllm/tree/6df7adc/vllm/entrypoints/openai/chat_completion" target="_blank" rel="noopener"><text class="d-s" x="375" y="123" text-anchor="middle">entrypoints/openai/chat_completion/</text></a>
+      <path class="d-arrow" d="M375,132 L375,150"/>
+      <g><circle cx="375" cy="141" r="10" fill="var(--p1)"/><text x="375" y="145" text-anchor="middle" fill="#fff" font-size="11">2</text></g>
+      <rect class="d-box cpu-box" x="235" y="152" width="280" height="48"/>
+      <text class="d-n" x="375" y="174" text-anchor="middle">Chat 模板渲染（Jinja2 → prompt 串）</text>
+      <text class="d-s" x="375" y="191" text-anchor="middle">serving.py</text>
+      <path class="d-arrow" d="M375,200 L375,250"/>
+      <rect class="d-box cpu-box" x="235" y="252" width="280" height="48"/>
+      <text class="d-n" x="375" y="274" text-anchor="middle">AsyncLLM · 引擎客户端</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/async_llm.py" target="_blank" rel="noopener"><text class="d-s" x="375" y="291" text-anchor="middle">v1/engine/async_llm.py</text></a>
+      <path class="d-arrow" d="M375,300 L375,322"/>
+      <g><circle cx="375" cy="311" r="9" fill="var(--p1)"/><text x="375" y="315" text-anchor="middle" fill="#fff" font-size="11">3</text></g>
+      <rect class="d-box cpu-box" x="235" y="324" width="280" height="56"/>
+      <text class="d-n" x="375" y="346" text-anchor="middle">InputProcessor：分词 + 采样参数</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/input_processor.py" target="_blank" rel="noopener"><text class="d-s" x="375" y="364" text-anchor="middle">v1/engine/input_processor.py</text></a>
+      <rect class="d-box cpu-box" x="250" y="396" width="265" height="56"/>
+      <g><circle cx="238" cy="424" r="9" fill="var(--p5)"/><text x="238" y="428" text-anchor="middle" fill="#fff" font-size="11">10</text></g>
+      <text class="d-n" x="382" y="418" text-anchor="middle">OutputProcessor：增量解码 → 文本</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/output_processor.py" target="_blank" rel="noopener"><text class="d-s" x="382" y="436" text-anchor="middle">v1/engine/output_processor.py</text></a>
+      <path class="d-arrow" d="M375,452 L375,556"/>
+      <text class="d-n" x="384" y="500">每个 token 一帧</text>
+      <rect class="d-box cpu-box" x="235" y="558" width="280" height="44"/>
+      <text class="d-n" x="375" y="585" text-anchor="middle">SSE 流式帧（data:{"delta": …}）</text>
+      <path class="d-arrow" d="M235,580 L190,580 L190,166 L160,166"/>
+      <g><circle cx="190" cy="395" r="10" fill="var(--p5)"/><text x="190" y="399" text-anchor="middle" fill="#fff" font-size="11">12</text></g>
+
+      <!-- ===== ZMQ 去程：只传 token id ===== -->
+      <path class="d-arrow" d="M515,352 L553,352 L553,118 L601,118"/>
+      <g><circle cx="553" cy="236" r="10" fill="var(--p1)"/><text x="553" y="240" text-anchor="middle" fill="#fff" font-size="11">4</text></g>
+      <text class="d-s" x="566" y="500" text-anchor="middle" transform="rotate(-90 566 500)">ZeroMQ 通道（双向只传 token id）</text>
+
+      <!-- ===== EngineCore 进程 ===== -->
+      <rect x="580" y="40" width="525" height="600" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="595" y="66">EngineCore 引擎进程（独占驱动 GPU）</text>
+      <text class="d-n" x="868" y="106">ZMQ 通道只传 token id</text>
+      <text class="d-s" x="868" y="126">去程：prompt_token_ids + 采样参数</text>
+      <text class="d-s" x="868" y="144">回程：new_token_ids，API 侧解分词</text>
+
+      <rect class="d-box cpu-box" x="605" y="84" width="220" height="64"/>
+      <text class="d-n" x="715" y="106" text-anchor="middle">EngineCoreRequest</text>
+      <text class="d-s" x="715" y="122" text-anchor="middle">prompt_token_ids + 采样参数</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/__init__.py" target="_blank" rel="noopener"><text class="d-s" x="715" y="140" text-anchor="middle">v1/engine/__init__.py</text></a>
+
+      <path class="d-arrow" d="M715,148 L715,180"/>
+      <g><circle cx="715" cy="164" r="10" fill="var(--p2)"/><text x="715" y="168" text-anchor="middle" fill="#fff" font-size="11">5</text></g>
+
+      <!-- Scheduler -->
+      <rect class="d-box cpu-box" x="605" y="184" width="220" height="156"/>
+      <text class="d-n" x="620" y="206">Scheduler（每步组批）</text>
+      <rect x="620" y="216" width="64" height="13" rx="3" fill="var(--bg)" stroke="var(--line2)"/>
+      <rect x="620" y="233" width="64" height="13" rx="3" fill="var(--bg)" stroke="var(--line2)"/>
+      <rect x="620" y="250" width="64" height="13" rx="3" fill="var(--bg)" stroke="var(--line2)"/>
+      <text class="d-s" x="692" y="240">waiting 队列</text>
+      <rect x="620" y="270" width="126" height="16" rx="3" fill="var(--p4b)" stroke="var(--p4)"/>
+      <text class="d-s" x="628" y="282">running 批（连续重组）</text>
+      <text class="d-s" x="620" y="308">chunked prefill · 重算式抢占</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/core/sched/scheduler.py" target="_blank" rel="noopener"><text class="d-s" x="620" y="328">v1/core/sched/scheduler.py</text></a>
+
+      <path class="d-arrow" d="M825,262 L851,262"/>
+      <g><circle cx="838" cy="262" r="10" fill="var(--p2)"/><text x="838" y="266" text-anchor="middle" fill="#fff" font-size="11">6</text></g>
+
+      <!-- KVCacheManager -->
+      <rect class="d-box cpu-box" x="855" y="184" width="220" height="156"/>
+      <text class="d-n" x="870" y="206">KVCacheManager + 块哈希</text>
+      <g>
+        <rect x="875" y="218" width="14" height="11" rx="2" fill="var(--ink3)"/>
+        <rect x="891" y="218" width="14" height="11" rx="2" fill="var(--ink3)"/>
+        <rect x="907" y="218" width="14" height="11" rx="2" fill="var(--gpu)" opacity=".85"/>
+        <rect x="923" y="218" width="14" height="11" rx="2" fill="var(--gpu)" opacity=".85"/>
+        <rect x="939" y="218" width="14" height="11" rx="2" fill="var(--gpu)" opacity=".85"/>
+        <rect x="955" y="218" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="971" y="218" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="987" y="218" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="875" y="233" width="14" height="11" rx="2" fill="var(--gpu)" opacity=".85"/>
+        <rect x="891" y="233" width="14" height="11" rx="2" fill="var(--gpu)" opacity=".85"/>
+        <rect x="907" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="923" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="939" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="955" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="971" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="987" y="233" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="875" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="891" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="907" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="923" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="939" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="955" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="971" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+        <rect x="987" y="248" width="14" height="11" rx="2" fill="var(--bg)" stroke="var(--line2)"/>
+      </g>
+      <rect x="1020" y="218" width="8" height="8" fill="var(--ink3)"/><text class="d-s" x="1032" y="226">共享</text>
+      <rect x="1020" y="236" width="8" height="8" fill="var(--gpu)" opacity=".85"/><text class="d-s" x="1032" y="244">占用</text>
+      <rect x="1020" y="254" width="8" height="8" fill="var(--cpub)" stroke="var(--cpu)"/><text class="d-s" x="1032" y="262">空闲</text>
+      <g><circle cx="884" cy="291" r="9" fill="var(--p2)"/><text x="884" y="295" text-anchor="middle" fill="#fff" font-size="11">11</text></g>
+      <text class="d-s" x="898" y="294">EOS → 块回收</text>
+      <text class="d-s" x="898" y="309">前缀块按哈希留驻（LRU）</text>
+      <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/core/kv_cache_manager.py" target="_blank" rel="noopener"><text class="d-s" x="875" y="328">v1/core/kv_cache_manager.py</text></a>
+
+      <!-- 块表就绪 → 交给 Worker 执行 -->
+      <path class="d-arrow" d="M965,344 L965,428"/>
+      <text class="d-s" x="973" y="358">块表就绪，进入前向</text>
+
+      <!-- Worker（一步内 CPU/GPU 两段分工） -->
+      <rect class="d-box" x="605" y="368" width="470" height="128"/>
+      <text class="d-n" x="620" y="390">GPU Worker · ModelRunner — 一步内的两段分工</text>
+      <rect x="620" y="400" width="440" height="26" rx="6" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+      <text class="d-s" x="630" y="417">CPU 段：prepare（拼张量/块表/slot_mapping）→ 发射 kernel 或 graph.replay()</text>
+      <rect x="620" y="434" width="440" height="52" rx="6" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".6"/>
+      <text class="d-s" x="630" y="450" fill="var(--gpu)">GPU 段（execute）：Embedding → GEMM → FMHA → 采样 kernel</text>
+      <rect x="630" y="456" width="112" height="24" rx="6" fill="var(--p3b)" stroke="color-mix(in srgb,var(--p3) 50%,transparent)"/>
+      <g><circle cx="648" cy="468" r="9" fill="var(--p3)"/><text x="648" y="472" text-anchor="middle" fill="#fff" font-size="11">7</text></g>
+      <text class="d-n" x="662" y="472">Prefill</text>
+      <path class="d-arrow" d="M746,468 L768,468"/>
+      <rect x="772" y="456" width="130" height="24" rx="6" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+      <g><circle cx="790" cy="468" r="9" fill="var(--p4)"/><text x="790" y="472" text-anchor="middle" fill="#fff" font-size="11">8</text></g>
+      <text class="d-n" x="804" y="472">采样→首 token</text>
+      <path class="d-arrow" d="M906,468 L928,468"/>
+      <rect x="932" y="456" width="118" height="24" rx="6" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+      <g><circle cx="950" cy="468" r="9" fill="var(--p4)"/><text x="950" y="472" text-anchor="middle" fill="#fff" font-size="11">9</text></g>
+      <text class="d-n" x="964" y="472">Decode 循环</text>
+
+      <!-- 回程：只回 new_token_ids -->
+      <path class="d-arrow" d="M1075,460 L1096,460 L1096,26 L528,26 L528,418 L517,418"/>
+
+      <!-- GPU 硬件 -->
+      <rect class="d-box gpu-box" x="605" y="508" width="470" height="100"/>
+      <text class="d-n" x="620" y="530">GPU 硬件（启动期已划分完毕，在线路径只查表与回放）</text>
+      <circle cx="626" cy="554" r="4" fill="var(--p3)"/><text class="d-s" x="636" y="558">显存：模型权重（只读共享）</text>
+      <circle cx="826" cy="554" r="4" fill="var(--p2)"/><text class="d-s" x="836" y="558">KV 块池（固定块数）</text>
+      <circle cx="986" cy="554" r="4" fill="var(--p4)"/><text class="d-s" x="996" y="558">SM：kernel 执行</text>
+      <text class="d-s" x="620" y="586">块池将满 → waiting 排队 / 抢占（preemption）</text>
+    </svg>
+    <figcaption>一个请求的全景路径：① POST → ② 校验/聊天模板渲染（API 进程）→ ③ InputProcessor 分词、打包成 EngineCoreRequest →
+    ④ 经 ZMQ 入引擎（只传 prompt_token_ids）→ ⑤ 组批（块哈希前缀检查 / 切块）→ ⑥ KV 块分配 → ⑦ Prefill 前向 → ⑧ 采样出首 token →
+    ⑨ Decode 循环（连续批 + CUDA Graph）→ ⑩ OutputProcessor 增量解码 → ⑪ EOS 后块回收 → ⑫ SSE 流回客户端。
+    ⑩ 与 ⑫ 是从首 token 起持续发生的旁路，⑪ 只在请求结束时发生。分词与解分词都在 API 进程，EngineCore 只收 token id、只回 token id；
+    图为单卡默认形态，TP&gt;1 时 EngineCore 之下还有 N 个 GPU worker 进程。</figcaption>
+  </figure>
+
+  <h3>CPU / GPU 分工总表</h3>
+  <table class="tb">
+    <tr><th>模块</th><th>所在进程</th><th>执行者</th><th>职责（与本时间线相关）</th></tr>
+    <tr><td>FastAPI / 协议校验</td><td>API 进程</td><td>CPU</td><td>路由、Pydantic 校验、错误拦截、SSE 封帧</td></tr>
+    <tr><td>Chat 模板渲染</td><td>API 进程</td><td>CPU</td><td>messages 数组 → prompt 字符串（Jinja2）</td></tr>
+    <tr><td>AsyncLLM</td><td>API 进程</td><td>CPU</td><td>引擎客户端 façade：经 ZMQ 收发请求与增量输出</td></tr>
+    <tr><td>InputProcessor 分词</td><td>API 进程</td><td>CPU</td><td>prompt 字符串 → prompt_token_ids，连同采样参数打包成 EngineCoreRequest</td></tr>
+    <tr><td>Scheduler</td><td>EngineCore</td><td>CPU</td><td>每步组批、chunked prefill 切块、抢占决策（亚毫秒级）</td></tr>
+    <tr><td>KVCacheManager</td><td>EngineCore</td><td>CPU（簿记）</td><td>块分配/回收/块哈希前缀缓存管理——管理的是 <b>GPU 显存</b>里的块池</td></tr>
+    <tr><td>ModelRunner · prepare</td><td>EngineCore</td><td>CPU</td><td>拼输入张量/块表/slot_mapping，发射 kernel（decode 时一次 graph.replay 调用）</td></tr>
+    <tr><td>前向 + 采样 kernels</td><td>EngineCore → GPU</td><td style="color:var(--gpu)"><b>GPU</b></td><td>Embedding/GEMM/FMHA/采样 kernel；权重与 KV 块常驻显存，CUDA Graph 回放</td></tr>
+    <tr><td>OutputProcessor · Detokenizer</td><td>API 进程</td><td>CPU</td><td>EngineCore 回传的 token id → 增量文本（UTF-8 字节缓冲），停用词匹配</td></tr>
+  </table>
+  <div class="note why">一句话版本：<b>CPU 负责「决定算什么、把输入摆好、把输出送走」，GPU 只负责「算」</b>。
+  所有 Python 逻辑（协议、分词与解分词、调度、显存簿记）都在 CPU；GPU 上只有 kernel 与显存里的数据，
+  且 decode 循环连 kernel 启动都省成了每步一次 replay 调用。性能优化的主线就是别让 CPU 的准备工作挡住 GPU：
+  这正是第 4 幕的 overlap 调度图要展示的。</div>
+
+  <h3>对照代码树：这些组件住在仓库哪里</h3>
+  <figure class="diag">
+<pre><code>vllm/                          # 核心包（目录与文件以 commit 6df7adc 实测为准，截取 4 层）
+├── entrypoints/                # ① 门面与接入层：所有请求与命令从这里进来（第 1 幕）
+│   ├── cli/                    #   命令行入口
+│   │   ├── serve.py            #     vllm serve：时间线 ① 的起点
+│   │   └── main.py openai.py … #     其余子命令（另有 benchmark/）
+│   ├── openai/                 #   OpenAI 兼容 API（最繁忙的门面）
+│   │   ├── api_server.py       #     FastAPI 应用与路由挂载
+│   │   ├── chat_completion/    #     /v1/chat/completions：api_router / protocol / serving
+│   │   ├── completion/ responses/ models/
+│   │                           #     /v1/completions、Responses API、/v1/models
+│   ├── launchers/              #   应用装配与启动（第 0 幕）
+│   │   ├── app.py launcher.py  #     build_app / init_app_state / serve_http·Uvicorn
+│   │   └── api_server/         #     app_state / routers / entry（/health 在这层）
+│   ├── serve/                  #   服务端公共件：instrumentator/(指标) middleware/ tokenize/ lora/ …
+│   ├── scale_out/              #   三段式：render/ → token_in_token_out/ → derender/（扩展形态）
+│   ├── anthropic/ cohere/ mcp/ #   其它协议门面
+│   ├── pooling/ speech_to_text/ generate/
+│   │                           #   池化（embed/scoring）、语音、生成类离线门面
+│   └── llm.py                  #   离线推理：from vllm import LLM 的 LLM 在这里
+├── config/                     # ② 配置蓝图层：一份子配置一个文件（共 30+，第 0 幕那张表）
+│   ├── cache.py scheduler.py   #   CacheConfig / SchedulerConfig
+│   ├── compilation.py          #   CompilationConfig（torch.compile + CUDA Graph，0.3）
+│   └── parallel.py 等          #   parallel / speculative / kv_transfer / load / lora …
+├── engine/                     # ③ 参数折叠层（V0 引擎遗留与兼容）
+│   ├── arg_utils.py            #   EngineArgs：数百个开关的 argparse 定义与默认值
+│   └── llm_engine.py 等        #   V0 LLMEngine / async_llm_engine / protocol
+├── model_executor/             # ④ 肌肉层：模型与算子
+│   ├── model_loader/           #   权重装载（第 0 幕 0.1）
+│   │   ├── default_loader.py   #     DefaultModelLoader：分片读取 + meta device 逐层填充
+│   │   └── tensorizer*.py 等   #     其它装载后端（runai_streamer / sharded_state …）
+│   ├── layers/                 #   自研层：attention/ fused_moe/ quantization/ rotary_embedding/ …
+│   ├── kernels/                #   底层算子：attention/ linear/ mhc/
+│   ├── models/                 #   上百个模型实现，一架构一文件（afmoe / bailing_moe / bert …）
+│   ├── warmup/                 #   JIT kernel 预热：deep_gemm / flashinfer / triton …（时间线 ①）
+│   └── hw_agnostic/ offloader/ #   硬件无关抽象 / 层卸载（offloader/uva.py 即 UVA 零拷贝）
+├── platforms/                  # ⑤ 硬件抽象层：interface.py + cuda / rocm / tpu / xpu / cpu.py
+├── distributed/                # ⑥ 多卡通信：parallel_state.py（通信组）+ device_communicators/
+│   │                           #   （pynccl / custom_all_reduce / symm_mem…）+ kv_transfer/ kv_events
+├── compilation/                # ⑦ 分段编译与 CUDA Graph（第 0 幕 0.3 / 第 4 幕）
+│   ├── cuda_graph.py           #   图捕获主实现（4.3 演示的三个动作就是它在做）
+│   ├── piecewise_backend.py breakable_cudagraph.py
+│   └── passes/                 #   Inductor 融合 pass
+└── v1/                         # ⑧ V1 架构专区（本页主线）
+    ├── engine/                 #   engine/core.py＝EngineCore 主循环；async_llm.py＝API 进程侧
+    │                           #   另有 input_processor / output_processor / detokenizer
+    ├── core/                   #   CPU 侧大脑（第 2 幕）
+    │   ├── sched/              #     scheduler.py（V1 调度器）request_queue.py async_scheduler.py
+    │   └── kv_cache_manager.py 等
+    │                           #     块池簿记：block_pool / kv_cache_coordinator
+    ├── worker/                 #   GPU 进程：gpu_model_runner.py / gpu_worker.py（每卡一份）
+    │   └── gpu/                #     runner 零部件：input_batch / cudagraph_utils / spec_decode/ …
+    ├── executor/               #   多卡执行器：uniproc / multiproc / ray（含 _v2）
+    ├── attention/              #   注意力后端抽象与选择：backend.py selector.py ops/
+    ├── sample/                 #   采样与投机验证：sampler.py rejection_sampler.py
+    ├── spec_decode/            #   投机解码提议器：eagle / medusa / ngram …（第 4 幕）
+    ├── kv_offload/ simple_kv_offload/
+    │                           #   KV 卸载：cpu/ tiering/（分层下沉）
+    └── structured_output/ 等   #   另有 metrics / fault_tolerance / pool
+</code></pre>
+    <figcaption>层级截至 4 层；<code>models/</code>、<code>layers/</code> 等超大目录只列代表条目，未展开的顶层支撑目录还有 lora / multimodal / reasoning / tokenizers / tool_parsers / renderers / inputs / ir / tracing / profiler 等数十个。这棵树透露三件事：① 顶层已没有 <code>vllm/worker/</code>——V0 时代的同步执行层被整体移除，执行逻辑全部收进 <code>v1/</code>，由 engine（CPU 进程）+ worker（GPU 进程）两个进程异步协作；② <code>platforms/</code> 独立成目录（cuda / rocm / tpu / xpu / cpu，Intel Gaudi 等经插件接入），vLLM 从 NVIDIA 专属工具变成跨硬件底座；③ KV 卸载独立成 <code>v1/kv_offload/</code>，长上下文的显存-内存-硬盘分层管理在专门演进。</figcaption>
+  </figure>
+</section>
+
+<!-- ===================== 甘特图 1：启动 ===================== -->
+<div class="gantt-shell" id="gantt-start">
+  <div class="gantt-title">
+    <h3>时间线 ① 服务启动 — 请求到来之前的一次性开销</h3>
+    <span class="hint">横轴：秒（示意） · 点击色条查看详情</span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="start">播放</button>
+    <button data-reset="start">重置</button>
+  </div>
+  <div class="gantt-scroll" id="svg-start"></div>
+  <div class="evt-detail" id="detail-start"></div>
+</div>
+
+<!-- ===================== 甘特图 2：请求生命周期 ===================== -->
+<div class="gantt-shell" id="gantt-main">
+  <div class="gantt-title">
+    <h3>时间线 ② 请求生命周期 — 三个并发请求穿过 vLLM 引擎</h3>
+    <span class="hint">横轴：毫秒（示意） · R1 约 800 token 提示词，R2/R3 约 600–700 token · 点击色条查看详情<br><b style="color:var(--p3)">注意：各页时间轴独立缩放，绝对毫秒数不可跨页比较</b></span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="main">播放</button>
+    <button data-reset="main">重置</button>
+    <span style="font-size:12px;color:var(--ink3)">斜纹条 = 持续重复的过程（如逐 token 解码循环）</span>
+  </div>
+  <div class="gantt-scroll" id="svg-main"></div>
+  <div class="evt-detail" id="detail-main"></div>
+</div>
+
+<!-- ===================== 第 0 幕 ===================== -->
+<section class="ch" id="ch0">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p0);border-color:var(--p0)">ACT 0</span>
+    <h2 style="margin:0">启动：在第一个请求之前，vLLM 准备了什么</h2></div>
+  <p class="when">对应时间线 ① · <code>vllm serve &lt;model&gt; --tensor-parallel-size N</code> 敲下之后的几十秒</p>
+
+  <p>一切从命令行开始。<code>vllm/entrypoints/cli/serve.py</code> 解析参数，把几十个开关折叠成一个
+  <code>EngineArgs</code>，再校验、归一化为整套 <code>VllmConfig</code>——它不是单个配置对象，而是一族各管一摊的子配置：</p>
+
+  <div class="whatis"><span class="wt">谁来敲这条命令？K8s 与 vLLM 是两层互不重叠的调度</span>
+  生产环境里 <code>vllm serve</code> 通常不是人敲的，而是 Kubernetes（K8s）起的。两层调度维度不同、互补不冲突：
+  <br><b>K8s 管宏观——机器和卡</b>：决定这套容器落在哪台节点、用哪几张 GPU，进程挂了由 kubelet 自动重启。
+  同一台 8 卡机，K8s 可以起两个互不干扰的 vLLM 容器（4 卡跑 Qwen-72B、1 卡跑 8B 测试）；70B 装不下单卡，就给一个实例分 4 卡（内部张量并行）；
+  单进程的网络处理到了顶，就再起一个副本让负载均衡分掉一半流量——在 K8s 眼里这些都是同一件事：<b>分配硬件、盯进程死活</b>。
+  <br><b>vLLM 管微观——请求和显存</b>：只对手里这几张卡负责：把成千上万个 HTTP 请求排队组批（第 2 幕）、给每个请求分页 KV 显存、决定几百个 kernel 何时发射（第 4 幕）。
+  它不知道自己在哪台机器上，也不关心同机其他卡在跑什么——只管把分到的算力榨干。
+  <br>没 K8s 的<b>裸机部署</b>也完全成立：SSH 上去手动启动即可。用 K8s 买到的是三样托管能力——自愈（进程闪退一秒内拉起）、滚动升级（换模型逐个替换容器，用户无感）、跨机扩容（资源池从 1 台到 100 台）。
+  <br><b><code>/health</code> 的角色</b>由此而来：kubelet 周期性探测它，模型加载、编译与图捕获全部完成、返回 200 之前，负载均衡不会把真实流量切进来——即时间线 ① 的最后一个事件。</div>
+
+  <table class="tb">
+    <tr><th>子配置</th><th>位置</th><th>管什么（与本时间线相关的字段）</th></tr>
+    <tr><td><code>CacheConfig</code></td><td><code>vllm/config/cache.py</code></td><td>KV 缓存的 <code>block_size</code>（每块多少 token）、<code>gpu_memory_utilization</code>、是否开 <code>enable_prefix_caching</code>（V1 默认开启）</td></tr>
+    <tr><td><code>SchedulerConfig</code></td><td><code>vllm/config/scheduler.py</code></td><td><code>max_num_seqs</code>（并发请求上限）、<code>max_num_batched_tokens</code>（每步最多算多少 token，决定 chunked prefill 的块大小）</td></tr>
+    <tr><td><code>CompilationConfig</code></td><td><code>vllm/config/compilation.py</code></td><td><code>torch.compile</code> 模式、<code>CUDAGraphMode</code>（NONE / PIECEWISE / FULL / …）、<code>cudagraph_capture_sizes</code>（对哪些批量尺寸捕获 CUDA Graph）</td></tr>
+    <tr><td><code>ParallelConfig</code></td><td><code>vllm/config/parallel.py</code></td><td>张量 / 流水线 / 数据 / 专家并行度（TP/PP/DP/EP）</td></tr>
+    <tr><td><code>SpeculativeConfig</code></td><td><code>vllm/config/speculative.py</code></td><td>投机解码：草稿模型 / MTP（多 token 预测头）</td></tr>
+    <tr><td><code>KVTransferConfig</code></td><td><code>vllm/config/kv_transfer.py</code></td><td>PD（Prefill-Decode）分离部署时跨实例传 KV 的连接器与角色（producer / consumer）</td></tr>
+  </table>
+
+  <div class="whatis"><span class="wt">参数的旅程：命令行字符串如何变成引擎里的一族对象</span>
+  serve.py 不修改磁盘上的任何源码——它把终端敲进来的字符串在<b>内存中实例化</b>成配置对象，四步走完：
+  <br>① <b>接收</b>：argparse 收下原始字符串与数字，此刻 <code>--max-model-len 8192</code> 只是散落的裸值；
+  ② <b>折叠</b>：收进扁平的中间载体 <code>EngineArgs</code>——数百个开关的 argparse 定义与默认值集中在 <code>vllm/engine/arg_utils.py</code> 一个文件里；
+  ③ <b>归一化与交叉校验</b>：实例化成树状 <code>VllmConfig</code>，各子配置成形后相互校验，数学上装不下的组合当场报错拦截（如最大序列长度受 KV 块池容量的上限检查），而不是留到运行中 OOM；
+  ④ <b>分发</b>：校验过的配置树交给引擎，各子配置找到自己的消费者——CacheConfig 决定块池怎么切（本幕 0.2）、SchedulerConfig 决定排队与 chunked prefill 预算（第 2 幕）、CompilationConfig 决定编译与图捕获（本幕 0.3）、ParallelConfig 决定多卡怎么拉起、KVTransferConfig 决定 PD 分离时 KV 走什么通道（见「扩展形态」）。</div>
+
+  <h3>0.1 模型加载：权重如何进显存</h3>
+  <ul class="flow">
+    <li><code>DefaultModelLoader</code>（<code>vllm/model_executor/model_loader/default_loader.py</code>）从 HuggingFace / ModelScope 拉取（或读取本地）safetensors 权重；TP&gt;1 时每个 rank <b>只加载自己那一片</b>——比如 <code>QKVParallelLinear</code> 按注意力头切，MoE（Mixture of Experts，混合专家）模型按专家切。</li>
+    <li>大模型用 <b>meta device</b>（虚拟设备）先搭好结构再逐层填充，避免「完整模型在 CPU 内存 + 完整模型在 GPU」的双份峰值占用；更大的模型可用 <code>OffloadConfig</code> 走逐层装载 / UVA（Unified Virtual Addressing，统一虚拟寻址）零拷贝。</li>
+    <li>量化权重（FP8 / GPTQ / AWQ / MXFP4…）在装载时完成重排与打包（<code>PackedColumnParameter</code> 一类参数子类干的就是这件事）。</li>
+  </ul>
+
+  <div class="whatis"><span class="wt">meta device：为什么「先搭骨架、逐层填充」能砍掉内存双份峰值</span>
+  传统加载是「整套读进 CPU 内存，再整份拷进 GPU」：拷贝进行时 CPU 内存里有完整模型、GPU 显存里也是正在落地的完整模型——两份同时在线，几百 GB 的模型在这一刻就能压垮服务器。
+  <br>meta device 是 PyTorch 的虚拟设备：张量只记形状与 dtype 等<b>元数据</b>，不分配真实数据。加载器先用它搭出只有骨架的空壳模型（MB 量级），再逐层从 safetensors 读真实权重——读入一层、填进一层、释放一层。CPU 侧峰值从「整份模型」降到「当前一层」，双份峰值从此不存在。
+  <br>模型连 GPU 都装不下时才轮到那句的后半段：<code>OffloadConfig</code> 把部分层留在 CPU 内存，靠 UVA（统一虚拟寻址）让 GPU 拿着主机侧地址直接跨 PCIe 读——带宽比显存低得多，但至少跑得起来。</div>
+
+  <h3>0.2 显存剖析：KV 缓存到底分到几块</h3>
+  <p>vLLM 不在推理时临时申请显存。加载完权重后，它会用一批假数据做一次<b>前向试探</b>，测出推理时的<b>峰值激活内存</b>，然后把剩余显存一次性划成 KV 缓存块池：</p>
+<pre><code>可用 KV 显存 ≈ 显存总量 × gpu_memory_utilization − 权重 − 峰值激活
+block_bytes  = 2(K和V) × 层数L × kv头数 × head_dim × 每元素字节数 × block_size
+num_blocks   = 可用 KV 显存 ÷ block_bytes        ← 整个服务生命周期里块数基本固定</code></pre>
+  <p>这个除法就是 vLLM 吞吐能力的物理上限来源：<b>所有并发请求的 KV 加起来不能超过这个块池</b>。
+  池子满了吗？要么暂停接收新请求（waiting 排队），要么抢占某些请求、强制释放它们的块（preemption，第 2 幕）。</p>
+
+  <h3>0.3 编译与捕获：为 decode 循环预付的学费</h3>
+  <ul class="flow">
+    <li><b>分段编译</b>（<code>vllm/compilation/piecewise_backend.py</code>）：<code>torch.compile</code> 是 PyTorch 的编译机制——
+    把 Python 写的模型代码编译成优化过的底层 kernel，跑得更快。但 vLLM 不整图编译，而是把模型按 attention 这类
+    「形状随请求变化」的算子切成段，<b>形状可固定的静态段</b>（GEMM、归一化、残差）交给它按<b>形状区间</b>分别编译；
+    编译产物按「环境 + 配置 + 代码」的哈希落盘，下次启动命中就直接读回，跳过编译。</li>
+    <li><b>CUDA Graph 捕获</b>（<code>vllm/compilation/cuda_graph.py</code>）：对 <code>cudagraph_capture_sizes</code> 里每个批量尺寸
+    （1, 2, 4, 8, … 512）各录一份「整段前向的 kernel 序列」。原理见第 4 幕（那里有一个可逐步播放的捕获 → 回放交互演示）——这显著降低每步的启动开销，幅度取决于批量与 kernel 数。</li>
+    <li><b>JIT（Just-In-Time，即时编译） kernel 预热</b>（<code>vllm/model_executor/warmup/</code>）：DeepGEMM、FlashAttention、Triton 等按需编译（JIT）的 kernel
+    在此刻提前编译并缓存 autotune 结果，避免第一个用户请求替所有人付编译延迟。</li>
+  </ul>
+
+  <div class="whatis"><span class="wt">什么是「形状」？为什么必须按形状编译？</span>
+  形状（shape）就是张量每个维度的长度。模型里绝大多数张量的形状由三个数决定：<b>批大小 B</b>、<b>序列长度 S</b>、<b>隐藏维度 H</b>。
+  其中 H 是模型定死的常数，<b>B 和 S 却随请求实时变化</b>——这就是「动态形状」的全部来源。
+  <br>为什么形状重要：编译器要为具体形状生成 kernel——循环怎么展开、向量化几路、数据块切多大，全都依赖形状。
+  形状一变就得重编，而重编一次要几十秒到几分钟。所以 vLLM 不按「每一个具体形状」编，而是按<b>形状区间</b>编：
+  批大小归到 1 / 2 / 4 / 8 / … / 512 这几档，序列长度按 2 的幂分桶，实际形状落到哪一档就用哪一份编译产物。
+  <br>这也解释了 attention 为什么必须被切出去单独处理：decode 时它的 S 是 1，prefill 时是几百上千，
+  还要和分页块表打交道——天然是动态段，编不进静态图里。</div>
+
+  <div class="whatis"><span class="wt">编译缓存放在哪？怎么读回来？复用要花 CPU 吗？</span>
+  <b>放在哪</b>：默认在 <code>~/.cache/vllm/torch_compile_cache/</code>（可用环境变量 <code>VLLM_CACHE_ROOT</code> 改路径）；
+  Inductor 自己另有一份图缓存，在 <code>~/.cache/torch/inductor/</code>。
+  <br><b>怎么读回</b>：启动时把「torch 版本 + CUDA 版本 + GPU 架构 + 编译配置 + 模型代码 + vLLM 版本」拼起来算一个哈希，
+  去缓存目录找同名子目录——命中就把编译好的动态库与图结构直接 load 回来，跳过编译这一步。
+  <br><b>复用要花 CPU 吗</b>：要。读盘、反序列化、加载 <code>.so</code>、重建 Python 侧对象，全是 CPU 的活；
+  GPU 只负责之后跑一次 warmup 确认产物能用。
+  <br><b>省的是什么</b>：省的是「编译」（分钟级），不省「加载」（秒级），也不省「显存分配」和「CUDA Graph 捕获」——
+  最后这项每次启动都必须重录，因为它绑在当前进程的 GPU 上下文上，没法落盘。
+  <br>所以：换了卡、升了 torch、改了 vLLM 代码，哈希就变，缓存立刻失效，又回到冷启动。</div>
+
+  <div class="note why">把所有「贵且只需做一次」的事——权重装载、显存划分、图编译、kernel 编译——全部前移到启动期，
+  是推理服务与训练框架的一个根本差异：<b>在线路径上只剩查表与回放，不再有惊喜</b>。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/entrypoints/cli/serve.py</code> → <code>vllm/entrypoints/launchers/</code>（build_app / init_app_state / serve_http·Uvicorn）</li>
+      <li><code>vllm/config/*</code>（配置族） · <code>vllm/model_executor/model_loader/</code>（加载器）</li>
+      <li><code>vllm/compilation/</code>（分段编译 + CUDA Graph + 融合 pass） · <code>vllm/model_executor/warmup/</code>（JIT 预热）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch0">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>vLLM 为什么要在启动期用假数据跑一次前向，再据此划分 KV 块池？不做这一步会怎样？
+        <details><summary>看答案</summary><p class="ans">假前向测的是推理时的<b>峰值激活显存</b>。块数 =（总显存 × <code>gpu_memory_utilization</code> − 权重 − 峰值激活）÷ <code>block_bytes</code>，是一次除法定死的。不测就会低估激活 → 在线 OOM（Out Of Memory，显存耗尽）；或者保守高估 → 白扔一大截 KV 容量。</p></details></li>
+      <li><code>cudagraph_capture_sizes</code> 为什么是一组离散尺寸（1, 2, 4, …, 512）而不是「任意尺寸」？
+        <details><summary>看答案</summary><p class="ans">CUDA Graph 的形状在<b>捕获那一刻就固定</b>，回放不能改。所以只能对一批典型尺寸各录一份，运行时把实际批「向上取整」到最近的已捕获尺寸，用一点空转算力换掉每步几百次 kernel 启动开销。</p></details></li>
+      <li>K8s 也在「调度」，它和 vLLM 的调度冲突吗？谁管谁？
+        <details><summary>看答案</summary><p class="ans">不冲突，<b>维度不同</b>。K8s 是宏观调度：决定容器落在哪台节点、用哪几张卡、进程挂了怎么拉起；vLLM 是微观调度：在分到的这几张卡上决定成千上万个请求谁先算（连续批）、KV 显存放哪（分页）、kernel 何时发射（图回放）。一个管资源池，一个把分到的资源榨干——分工，不是竞争（见本幕开头的「谁来敲这条命令」）。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 1 幕 ===================== -->
+<section class="ch" id="ch1">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p1);border-color:var(--p1)">ACT 1</span>
+    <h2 style="margin:0">接入：HTTP 请求如何变成引擎听得懂的东西</h2></div>
+  <p class="when">对应时间线 ② 的 0–11 ms 段（R1）· 组件：FastAPI → 聊天服务层 → AsyncLLM → InputProcessor</p>
+
+  <ul class="flow">
+    <li><b>HTTP 到达</b>。<b>Uvicorn</b>（Python 的 ASGI 服务器——真正监听端口、解析 HTTP 报文、把请求交给 FastAPI 的那个「容器」）
+    把 <code>POST /v1/chat/completions</code> 交给 FastAPI 应用（启动时由 <code>build_app</code> 构建、
+    <code>init_app_state</code> 注入引擎客户端等全局状态）。路由落在
+    <code>vllm/entrypoints/openai/chat_completion/api_router.py</code>。</li>
+    <li><b>协议校验与翻译</b>。请求体先按 OpenAI 规范的 Pydantic 模型（<code>ChatCompletionRequest</code>）解析：
+    <code>messages</code> 数组（系统提示词 + 历史对话 + 用户问题）、<code>temperature</code>、<code>max_tokens</code>、
+    <code>top_p</code>、<code>stream</code>……非法值在这里就被 4xx 拦下，不会污染引擎。
+    Anthropic / Cohere 的请求走各自的翻译层（<code>vllm/entrypoints/anthropic/</code>、<code>cohere/</code>）——
+    <b>进门第一件事，就是把不同方言翻译成同一种内部格式</b>。</li>
+    <li><b>聊天模板渲染</b>。<code>chat_completion/serving.py</code> 用模型自带的 Jinja2 模板，把 <code>messages</code> 数组
+    <b>压平成一条完整的 prompt 字符串</b>——因为模型只认字符串，不认 JSON。系统提示词、历史对话、用户输入在这里
+    变成它真正读到的文本，中间夹着 <code>&lt;|im_start|&gt;</code> 这类特殊标记。</li>
+    <li><b>交给引擎客户端</b>。serving 层调用 <code>AsyncLLM.generate(prompt, sampling_params)</code>，拿到一个异步生成器，
+    之后每产出一个 token 就封成 SSE（Server-Sent Events，服务器推送事件） <code>data: {"delta": …}</code> 帧写回客户端。<b>API 进程到此处为止，它全程不碰 GPU。</b></li>
+  </ul>
+
+  <div class="whatis"><span class="wt">什么是「内部格式」？为什么要多这一层？</span>
+  外面的 API 有好几种「方言」：OpenAI 把对话放在 <code>messages: [{role, content}]</code> 里；
+  Anthropic 把系统提示词提到外层、单独一个 <code>system</code> 字段；Cohere 又是另一种写法。
+  如果让引擎内部去认这三种方言，调度器、KV 分配、采样这些核心代码里就会到处是
+  「如果是 OpenAI…否则如果是 Claude…」的判断，很快就会烂掉。
+  <br>所以 vLLM 在门口（<code>vllm/entrypoints/</code>）设一层<b>翻译官</b>：不管什么方言进来，先翻译成一个内部对象。
+  这个对象已经排除了所有外部差异，是一个纯粹的「计算任务」。
+  <p class="cap">外面来的请求（OpenAI 方言）：</p>
+  <pre><code>{ "model": "Qwen/Qwen3-8B",
+  "messages": [ {"role": "system", "content": "你是一个数学老师。"},
+                {"role": "user",   "content": "1+1 等于几？"} ],
+  "temperature": 0.7, "max_tokens": 512, "stream": true }</code></pre>
+  <p class="cap">经模板渲染与分词后，真正交给引擎的跨进程对象（字段示意）：</p>
+  <pre><code>EngineCoreRequest(
+    request_id       = "chatcmpl-…",
+    prompt_token_ids = [106, 3421, 88, …],        # 文本已在 API 进程分词成 token id
+    sampling_params  = {temperature, top_p, max_tokens, stop},
+)</code></pre>
+  从这里往后——调度、分块、前向、采样——全系统只有一条路，再也不用关心你从哪个门进来。
+  这也正是为什么新增一家协议厂商，只需要在 <code>entrypoints/</code> 下加一个翻译层，引擎一行都不用改。</div>
+
+  <div class="whatis"><span class="wt">什么是聊天模板？为什么模型需要它？</span>
+  模型不认 JSON 数组，只认一串 token（等价于一串文本）。所以必须把 <code>messages</code> 数组「压平」成一条长字符串。
+  <br>但直接拼起来不行：模型会分不清哪句是用户说的、哪句是它自己说的，也不知道系统提示在哪里结束。
+  所以各家模型在训练时就规定了<b>特殊标记</b>来划界——ChatML（Qwen 等常用）用
+  <code>&lt;|im_start|&gt;</code> 与 <code>&lt;|im_end|&gt;</code> 包裹每一句，
+  Llama 3 则用 <code>&lt;|start_header_id|&gt;user&lt;/|end_header_id|&gt;</code> 这类标记。
+  <br>「把数组按这套标记拼成字符串」的规则，就是聊天模板。它<b>随模型一起发布</b>，存在
+  <code>tokenizer_config.json</code> 的 <code>chat_template</code> 字段里，本身就是一段 <b>Jinja2</b> 代码
+  （Python 的模板引擎：<code>{% for %}</code> 循环 + <code>{{ }}</code> 取值，做过网页模板的一眼就懂）：
+  <pre><code># 模板（模型自带，vLLM 只是拿它做一遍填空题）
+{% for m in messages %}&lt;|im_start|&gt;{{ m['role'] }}
+{{ m['content'] }}&lt;|im_end|&gt;
+{% endfor %}&lt;|im_start|&gt;assistant
+
+# 渲染出来的字符串——模型真正读到的就是这串
+&lt;|im_start|&gt;system
+你是一个数学老师。&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+1+1 等于几？&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant</code></pre>
+  注意最后那行 <code>&lt;|im_start|&gt;assistant</code>：它是模型的<b>起跑线</b>——模型从这里开始往下写；
+  生成过程中一旦吐出 <code>&lt;|im_end|&gt;</code>，引擎就知道「它说完了」，立刻停止。
+  <br>因为每家的标记都不一样，模板不能写死在 vLLM 里，只能跟着模型走——这也解释了为什么「模板配错」
+  会让模型答非所问，以及为什么换模型必须同时换模板。</div>
+
+
+  <figure class="diag">
+      <svg viewBox="0 0 940 340" width="940" height="340" role="img" aria-label="进程结构图：API 进程（含 InputProcessor 分词与 OutputProcessor 解分词）与 EngineCore 引擎进程分离，经 ZMQ 双向只传 token id">
+      <defs><marker id="arrh" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+      <!-- API 进程 -->
+      <rect class="d-box" x="20" y="30" width="400" height="280" rx="10" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="40" y="56">API 进程（Python · asyncio）</text>
+      <rect class="d-box" x="45" y="64" width="350" height="44"/>
+      <text class="d-n" x="60" y="84">FastAPI / Uvicorn — 路由 · 协议校验 · SSE 流</text>
+        <a href="https://github.com/vllm-project/vllm/tree/6df7adc/vllm/entrypoints/openai/chat_completion" target="_blank" rel="noopener"><text class="d-s" x="60" y="100">vllm/entrypoints/openai/chat_completion/</text></a>
+      <rect class="d-box" x="45" y="114" width="350" height="44"/>
+      <text class="d-n" x="60" y="134">Chat 模板渲染（Jinja2）→ prompt 字符串</text>
+      <text class="d-s" x="60" y="150">messages 数组拼成单条提示词</text>
+      <rect class="d-box" x="45" y="164" width="350" height="44"/>
+      <text class="d-n" x="60" y="184">AsyncLLM（引擎客户端 façade）</text>
+      <text class="d-s" x="60" y="200">持有 InputProcessor 与 OutputProcessor</text>
+      <rect class="d-box" x="45" y="214" width="350" height="44"/>
+      <text class="d-n" x="60" y="234">InputProcessor：分词 → EngineCoreRequest</text>
+        <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/input_processor.py" target="_blank" rel="noopener"><text class="d-s" x="60" y="250">vllm/v1/engine/input_processor.py</text></a>
+      <rect class="d-box" x="45" y="264" width="350" height="44"/>
+      <text class="d-n" x="60" y="284">OutputProcessor：token id → 增量文本</text>
+        <a href="https://github.com/vllm-project/vllm/blob/6df7adc/vllm/v1/engine/output_processor.py" target="_blank" rel="noopener"><text class="d-s" x="60" y="300">vllm/v1/engine/output_processor.py</text></a>
+      <!-- ZMQ：双向只传 token id -->
+      <path class="d-arrow" d="M395,236 L460,236 L460,86 L518,86"/>
+      <text class="d-s" x="470" y="66" text-anchor="middle">去程：token id</text>
+      <path class="d-arrow" d="M545,186 L480,186 L480,286 L399,286"/>
+      <text class="d-s" x="470" y="306" text-anchor="middle">回程：token id</text>
+      <!-- EngineCore -->
+      <rect class="d-box" x="520" y="30" width="400" height="280" rx="10" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="540" y="56">EngineCore 引擎进程</text>
+      <rect class="d-box" x="545" y="64" width="350" height="44"/>
+      <text class="d-n" x="560" y="84">EngineCoreRequest（跨进程入口）</text>
+      <text class="d-s" x="560" y="100">prompt_token_ids + 采样参数，不含原始 prompt</text>
+      <rect class="d-box" x="545" y="114" width="350" height="44"/>
+      <text class="d-n" x="560" y="134">Scheduler：waiting / running 队列 · 每步组批</text>
+        <a href="https://github.com/vllm-project/vllm/tree/6df7adc/vllm/v1/core/sched" target="_blank" rel="noopener"><text class="d-s" x="560" y="150">vllm/v1/core/sched</text></a>
+      <rect class="d-box" x="545" y="164" width="350" height="44"/>
+      <text class="d-n" x="560" y="184">Worker → ModelRunner → GPU</text>
+      <text class="d-s" x="560" y="200">前向执行 · CUDA Graph 回放</text>
+      <rect class="d-box" x="545" y="214" width="350" height="94"/>
+      <text class="d-n" x="560" y="238">跨进程只传 token id</text>
+      <text class="d-s" x="560" y="258">去程：prompt_token_ids + 采样参数</text>
+      <text class="d-s" x="560" y="276">回程：new_token_ids（每步增量）</text>
+      <text class="d-s" x="560" y="294">分词与解分词都在 API 进程完成</text>
+    </svg>
+    <figcaption>两个进程不共享内存也不共享锁：API 进程负责协议、分词、解分词与 SSE 流式，EngineCore 独占 GPU。
+    拆开的主要动机是让 CPU 密集的预处理/后处理与引擎循环重叠，同时规避 GIL 争用；跨进程只传 token id。
+    图为单卡默认形态，TP&gt;1 时 EngineCore 之下还有 N 个 GPU worker 进程。</figcaption>
+  </figure>
+
+  <div class="note why">为什么不把引擎放进 API 进程？主要动机是让 CPU 密集的前后端工作（分词、解分词、SSE 流式）与引擎循环重叠：
+  放进同一个 Python 进程里，它们会被 GIL（Global Interpreter Lock，全局解释器锁）串成一条线、互相拖累。拆成两个进程后，
+  网络 I/O 与 GPU 调度真正并行，API 进程崩溃也只需重启 façade。代价是跨进程传 token id，所以通道上传的是<b>整数序列而非文本</b>，非常便宜。</div>
+  <div class="whatis"><span class="wt">什么是 GIL？</span>Python 有一条硬性规定：<b>同一个进程里，同一时刻只能有一个线程在执行 Python 代码</b>。注意这不是「核不够」——哪怕你有 32 个核，一个 Python 进程里也只有一个线程能推进 Python 逻辑。于是「处理 HTTP 的事件循环」和「驱动 GPU 的紧密循环」只能交替、无法重叠：一方在跑，另一方就得等。<br>拆成两个进程就绕开了这条规定——两个进程能真正同时跑在不同核上。<b>这是 vLLM 拆分进程的主要收益之一。</b><br>（顺带一句：asyncio 是 Python 的单线程异步框架，靠一个「事件循环」轮流推进成百上千个连接。它最怕的就是被阻塞——这正是 GIL 伤害它的方式。）</div>
+
+  <div class="whatis"><span class="wt">什么是 ZeroMQ？</span>一个轻量消息队列库：让两个进程不用共享内存，也能像「发消息」一样互递数据。vLLM 用它把只含 token id 的请求送进引擎进程、把新采出的 token id 送回 API 进程（文本与 token id 的互转都在 API 进程完成）。选它而不是 HTTP 或共享内存，是因为它够快（微秒级）、天然支持一对多，而且两边传的是整数序列不是文本——这让跨进程这件事几乎不花钱。</div>
+
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/entrypoints/launchers/app.py</code>（build_app）· <code>launchers/api_server/app_state.py</code>（init_app_state）· <code>launchers/launcher.py</code>（serve_http）</li>
+      <li><code>vllm/entrypoints/openai/chat_completion/{api_router,protocol,serving}.py</code></li>
+      <li><code>vllm/entrypoints/generate/base/serving.py</code>（GenerateBaseServing：TTFT 即 Time To First Token、TPS 即 Tokens Per Second，负责两者计量与错误处理的中枢）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch1">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>API 进程与 EngineCore 之间为什么不传文本，而传 token id？
+        <details><summary>看答案</summary><p class="ans">分词在 API 进程的 InputProcessor 里就做完了，EngineCore 收到的 <code>EngineCoreRequest</code> 只带 <code>prompt_token_ids</code>；引擎侧不需要、也不应该再持有 tokenizer。文本跨进程要序列化、体积大且长度不定；token id 是整数序列，编码便宜。<b>跨进程通道只承担最小必要信息</b>。</p></details></li>
+      <li>拆成两个进程，最直接解决的是哪个技术障碍？
+        <details><summary>看答案</summary><p class="ans">Python 的 <b>GIL</b> 是主要障碍之一：HTTP 的 asyncio 事件循环、分词/解分词与「驱动 CUDA 的紧密循环」会互相拖累。拆进程后网络 I/O 与 GPU 调度真正并行，API 层崩溃也只需重启 façade，不牵动引擎。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 2 幕 ===================== -->
+<section class="ch" id="ch2">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p2);border-color:var(--p2)">ACT 2</span>
+    <h2 style="margin:0">调度准入：分词、排队、分显存、切分块</h2></div>
+  <p class="when">对应时间线 ② 的 11–20 ms 段（R1），以及 R2 在 130–138 ms 的「前缀命中」· 组件：InputProcessor（API 进程）/ Scheduler / KVCacheManager</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">一个 800 token 的请求进来，KV 缓存该按什么粒度分配？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · 按请求预留一整段 max_len 的连续显存，简单可靠</button>
+      <button type="button" class="gopt">B · 切成固定大小的块，按需分配、用块表索引</button>
+      <button type="button" class="gopt">C · 每一层单独 malloc 一段，用完即还</button>
+    </div>
+    <div class="gan"><b>B。</b>A 就是 vLLM 之前的世界：请求没写满 max_len，尾部全是内部碎片；两个请求前缀相同也各存一份。C 会让碎片更细、更难跨请求复用。<b>分页的关键不只是「切块」，而是「逻辑序列 ↔ 物理块」之间多了一层间接（块表）</b>——有了这层间接，共享与按需增长才成立。</div>
+  </div>
+
+
+  <h3>2.1 InputProcessor：入引擎之前的最后一步预处理</h3>
+  <p>分词发生在 <b>API 进程</b>。AsyncLLM 持有的 InputProcessor（<code>vllm/v1/engine/input_processor.py</code>）用 tokenizer
+  把聊天模板渲染出的 prompt 字符串切成 <code>prompt_token_ids</code>，连同采样参数打包成 <code>EngineCoreRequest</code>，
+  再经 ZMQ 交给 EngineCore。EngineCore 收到的对象只有 token id，没有原始 prompt 字符串——分词器不跟着过进程。
+  此刻请求只是一个「等着被算的 token 序列」，身份是 Scheduler 的 waiting 队列里的一条记录。</p>
+
+  <h3>2.2 Paged KV Cache：把序列切成块</h3>
+  <p>vLLM 的地基是把每个请求的 KV 缓存按 <code>block_size</code>（常为 16 token）切成<b>块（block）</b>，
+  逻辑序列通过一张<b>块表（block table）</b>映射到物理块池——操作系统虚拟内存的分页思想原样搬到注意力缓存上：</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 330" width="940" height="330" role="img" aria-label="Paged KV Cache 示意图：两个请求的逻辑块通过块表映射到物理块池，共享相同前缀的物理块 7 和 19">
+      <!-- R1 逻辑序列 -->
+      <text class="d-t" x="30" y="42">R1 的 KV 序列（逻辑视角，按 token）</text>
+      <g font-family="var(--mono)" font-size="10.5">
+        <rect x="30"  y="56" width="150" height="30" rx="5" fill="var(--p2b)" stroke="var(--p2)"/><text class="d-n" x="105" y="75" text-anchor="middle">块0: sys 提示词</text>
+        <rect x="186" y="56" width="150" height="30" rx="5" fill="var(--p2b)" stroke="var(--p2)"/><text class="d-n" x="261" y="75" text-anchor="middle">块1: 续</text>
+        <rect x="342" y="56" width="150" height="30" rx="5" fill="var(--p1b)" stroke="var(--p1)"/><text class="d-n" x="417" y="75" text-anchor="middle">块2: 用户问题 A</text>
+        <rect x="498" y="56" width="150" height="30" rx="5" fill="var(--p1b)" stroke="var(--p1)"/><text class="d-n" x="573" y="75" text-anchor="middle">块3: …</text>
+        <text class="d-s" x="670" y="75">→ 每个 16 token 一块</text>
+      </g>
+      <!-- 块表 -->
+      <text class="d-t" x="30" y="132">块表（每请求一张）</text>
+      <g font-family="var(--mono)" font-size="11">
+        <text class="d-s" x="30" y="152">R1: [7, 19, 42, 43, …]</text>
+        <text class="d-s" x="30" y="172">R2: [7, 19, 77, 78, …]</text>
+      </g>
+      <text class="d-n" x="30" y="196">R2 前两块与 R1 指向同一物理块——</text>
+      <text class="d-n" x="30" y="212">这就是前缀缓存的「命中」</text>
+      <!-- 物理池 -->
+      <text class="d-t" x="330" y="194">物理块池（GPU 显存，启动时按 0.2 节公式划分）</text>
+      <g font-family="var(--mono)" font-size="10">
+        <rect x="330" y="144" width="54" height="30" rx="5" fill="var(--p2)" opacity=".85"/><text x="357" y="163" text-anchor="middle" fill="#fff">7</text>
+        <rect x="390" y="144" width="54" height="30" rx="5" fill="var(--p2)" opacity=".85"/><text x="417" y="163" text-anchor="middle" fill="#fff">19</text>
+        <rect x="450" y="144" width="54" height="30" rx="5" fill="var(--p1)" opacity=".8"/><text x="477" y="163" text-anchor="middle" fill="#fff">42</text>
+        <rect x="510" y="144" width="54" height="30" rx="5" fill="var(--p1)" opacity=".8"/><text x="537" y="163" text-anchor="middle" fill="#fff">43</text>
+        <rect x="570" y="144" width="54" height="30" rx="5" fill="var(--p1)" opacity=".8"/><text x="597" y="163" text-anchor="middle" fill="#fff">77</text>
+        <rect x="630" y="144" width="54" height="30" rx="5" fill="var(--p1)" opacity=".8"/><text x="657" y="163" text-anchor="middle" fill="#fff">78</text>
+        <rect x="690" y="144" width="54" height="30" rx="5" fill="var(--bg2)" stroke="var(--line2)"/><text class="d-s" x="717" y="163" text-anchor="middle">·</text>
+        <rect x="750" y="144" width="54" height="30" rx="5" fill="var(--bg2)" stroke="var(--line2)"/><text class="d-s" x="777" y="163" text-anchor="middle">·</text>
+        <rect x="810" y="144" width="54" height="30" rx="5" fill="var(--bg2)" stroke="var(--line2)"/><text class="d-s" x="837" y="163" text-anchor="middle">·</text>
+      </g>
+      <!-- 映射箭头 -->
+      <path class="d-arrow" d="M140,90 C160,110 320,130 357,144"/>
+      <path class="d-arrow" d="M261,90 C280,115 400,130 417,144"/>
+      <!-- 碎片说明 -->
+      <text class="d-t" x="330" y="230">分页带来的三个直接后果</text>
+      <text class="d-n" x="330" y="254">① 序列在显存里不必连续——没有「预留 max_len 连续段」的内部碎片；</text>
+      <text class="d-n" x="330" y="274">② 两个请求可以<b>共享同一物理块</b>（只读前缀），省算省存；</text>
+      <text class="d-n" x="330" y="294">③ 块可以按需分配、按需释放，decode 每生成 16 token 才多要一块。</text>
+    </svg>
+    <figcaption>PagedAttention（SOSP'23）的核心机制。注意力 kernel 不读连续内存，
+    而是按块表「跳着读」——FMHA kernel 里的 block table 参数就是这张表。</figcaption>
+  </figure>
+
+  <h3>2.3 Scheduler：每一步都在做三道选择题</h3>
+  <p>EngineCore 是一个死循环，每圈叫一个 <b>step（引擎步）</b>。每步开头，Scheduler（<code>vllm/v1/core/sched/scheduler.py</code>）决定这一步 GPU 算什么，约束条件有两个硬指标：
+  <code>max_num_batched_tokens</code>（这一步总 token 预算）和 KV 块池余量。它按优先级做三件事：</p>
+  <ul class="flow">
+    <li><b>续 decode</b>：所有 RUNNING 状态的请求每步各贡献 1 个待算 token（上一步刚采出的那个）。</li>
+    <li><b>塞 prefill</b>：预算允许就从 waiting 队列取新请求。长提示词不再整段独占——<b>chunked prefill</b>
+    把它按预算切成块（如 512 token 一块），这次塞一块，剩下的下一轮继续。R2 在时间线里的「Prefill chunk 1」就是这么来的。</li>
+    <li><b>处理到期</b>：检出的 EOS（End Of Sequence，序列结束符）/ 达到 max_tokens 的请求转 FINISHED，KV 块归还块池（可复用的前缀块按块哈希留在前缀缓存里供后续请求复用）。</li>
+  </ul>
+  <p>块池不足时还有第四招：<b>抢占（preemption）</b>——V1 只有<b>重算式抢占</b>：把某些请求的 KV 块整个释放掉，
+  请求退回 waiting 队列（<code>scheduler.py</code> 的 <code>_preempt_request()</code> 只做三件事：释放块、
+  <code>num_computed_tokens</code> 归零、prepend 回 waiting），之后重新 prefill 恢复；已命中的前缀块可以复用，减少重算量。
+  它不把 KV 换出到 CPU——swap 是 V0 的机制，V1 里没有这条路径。这是 vLLM 在「尽量不拒绝服务」与「尽量不停机」之间的兜底。</p>
+
+  <h3>2.4 前缀缓存：R2 为什么比 R1 快</h3>
+  <p><code>enable_prefix_caching</code> 在 V1 里<b>默认开启</b>。vLLM 给每个 KV 块算一个<b>块哈希</b>：
+  该块的 token 内容、它的父块哈希、以及额外信息（如多模态、LoRA、cache_salt）一起算，得到一个 64 位整数；
+  块池里维护 <code>{block_hash: KVCacheBlock}</code> 的映射。新请求分词后按块逐个查哈希（默认 16 token 一块，块粒度）：
+  R2 的系统提示词与 R1 完全相同，于是 R1 留下的那几个物理块被直接<b>挂到 R2 的块表上</b>——这段前缀既不用算，也不用重新存。
+  对话式产品里多轮请求的命中收益极其可观（这正是各家 API「提示词缓存」的机制本体）。</p>
+  <div class="whatis"><span class="wt">什么是块哈希？为什么不是前缀树？</span>把「这一块 KV 是由哪些 token、在哪个父块之上算出来的」压成一个哈希值，用哈希表查重——相同的块自然得到相同的哈希，命中即可复用。<br>
+  <b>与 SGLang 的区别</b>：目标同源（都是复用相同前缀的 KV），结构不同。SGLang 的 RadixAttention 用 token 级 radix 树（前缀树），任意 token 边界都能命中；vLLM 用块哈希表，命中粒度是一整块（默认 16 token）。所以 vLLM 的前缀缓存对齐全的前缀收益最大，前缀没对齐到块边界时，最后一块仍要重算。<br>
+  树与哈希表不是优劣问题，是粒度与实现复杂度的取舍：树能做 token 级匹配，但要用引用计数维护节点；哈希表实现简单、天然支持 LRU 链，代价是块粒度。</div>
+
+
+  <div class="note warn">「批处理请求」在 vLLM 语境下有两层含义，别混：
+  <b>① 离线批</b>——<code>vllm run-batch</code> / <code>LLM.generate(list_of_prompts)</code> 把一批文件请求灌给同一个引擎，本质仍是并发请求进同一条流水线；
+  <b>② 连续批（continuous batching）</b>——引擎内部每一步动态重组的 GPU 批，第 4 幕的主角。时间线 ② 展示的是两者叠加：三个「用户」各自独立发请求，GPU 却始终在算一个混合大批。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/v1/engine/input_processor.py</code>（预处理） · <code>vllm/v1/core/sched/</code>（Scheduler + 抢占 + chunked prefill）</li>
+      <li><code>vllm/v1/kv_cache_interface.py</code> 与 <code>vllm/v1/core/kv_cache_manager.py</code>（块池/块表） · <code>vllm/v1/core/kv_cache_utils.py</code>（块哈希计算 / BlockHash 工具）</li>
+      <li>配置入口：<code>CacheConfig</code>、<code>SchedulerConfig</code></li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch2">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>分页 KV 相对「按 max_len 连续预留」，省掉的是哪种碎片？共享物理块又额外带来什么？
+        <details><summary>看答案</summary><p class="ans">省掉<b>内部碎片</b>（预留了根本用不到的尾部）。共享物理块让相同前缀的多个请求只存一份 KV——既省显存，也省算（命中即免算）。这就是前缀缓存的物理基础。</p></details></li>
+      <li><code>chunked prefill</code> 为什么必须存在？把长提示词整段塞进一个引擎步不行吗？
+        <details><summary>看答案</summary><p class="ans">每步都有 <code>max_num_batched_tokens</code> 预算和 KV 余量约束。整段塞入会挤掉所有正在 decode 的请求（ITL 剧烈抖动——Inter-Token Latency，相邻 token 间隔），甚至直接超预算。切块后长 prefill 与 decode 混批：TTFT 略增，换来 ITL 稳定。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 3 幕 ===================== -->
+<section class="ch" id="ch3">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p3);border-color:var(--p3)">ACT 3</span>
+    <h2 style="margin:0">Prefill：一次前向吃下整段提示词，吐出第一个 token</h2></div>
+  <p class="when">对应时间线 ② 的 18–81 ms（R1）· 组件：Worker / ModelRunner / 数十个 CUDA kernel</p>
+
+  <p>这是整条流水线中<b>计算量最大</b>的一步：800 个提示词 token 一次性并行通过全部 L 层 Transformer。
+  调度器已把 R1 从 waiting 升为 running，ModelRunner（<code>vllm/v1/worker/gpu_model_runner.py</code>）
+  把这一步的输入打包——token id 张量、每请求的块表、每个 token 要写入的 KV 槽位（<code>slot_mapping</code>）、位置编码……
+  然后整批送进前向。</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 560" width="940" height="560" role="img" aria-label="Prefill 前向数据流：从 token id 嵌入开始，经过 L 层解码器，每层含 RMSNorm、QKV 投影、RoPE、写 KV 缓存、FMHA 注意力、MLP，最后 LogitsProcessor 只保留最后一个位置的 logits，Sampler 采样出第一个生成 token">
+      <defs><marker id="arrh2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+      <!-- 输入 -->
+      <rect class="d-box" x="330" y="14" width="280" height="40"/>
+      <text class="d-n" x="470" y="32" text-anchor="middle">输入：prompt_token_ids（[800]，800 个 token）</text>
+      <text class="d-s" x="470" y="47" text-anchor="middle">+ 块表 + slot_mapping + 位置 ids</text>
+      <path d="M470,54 L470,72" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+      <rect class="d-box" x="330" y="74" width="280" height="34"/>
+      <text class="d-n" x="470" y="95" text-anchor="middle">Embedding 查表 → [800, hidden]</text>
+      <!-- decoder layer 框 -->
+      <rect x="200" y="122" width="540" height="330" rx="12" fill="var(--p3b)" stroke="color-mix(in srgb,var(--p3) 45%,transparent)"/>
+      <text class="d-t" x="220" y="146">Decoder Layer × L（如 32/60/90 层，串行执行）</text>
+      <g>
+        <rect class="d-box" x="240" y="158" width="460" height="32"/>
+        <text class="d-n" x="470" y="178" text-anchor="middle">RMSNorm（融合 residual-add 版本 kernel）</text>
+        <path d="M470,190 L470,204" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <rect class="d-box" x="240" y="206" width="460" height="32"/>
+        <text class="d-n" x="470" y="226" text-anchor="middle">QKV 投影 GEMM（TP 下按注意力头切到多卡）</text>
+        <path d="M470,238 L470,252" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <rect class="d-box" x="240" y="254" width="220" height="44"/>
+        <text class="d-n" x="350" y="272" text-anchor="middle">RoPE 旋转位置编码</text>
+        <text class="d-s" x="350" y="288" text-anchor="middle">fused_qk_norm_rope 可一步融合</text>
+        <rect class="d-box" x="480" y="254" width="220" height="44"/>
+        <text class="d-n" x="590" y="272" text-anchor="middle">写 KV 缓存</text>
+        <text class="d-s" x="590" y="288" text-anchor="middle">reshape_and_cache（按 slot_mapping 散写）</text>
+        <path d="M350,298 L440,320" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <path d="M590,298 L500,320" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <rect class="d-box" x="240" y="322" width="460" height="44"/>
+        <text class="d-n" x="470" y="340" text-anchor="middle">FMHA 注意力（FlashAttention 类 kernel）</text>
+        <text class="d-s" x="470" y="356" text-anchor="middle">Q·Kᵀ → softmax → ·V，K/V 按块表从分页缓存读取；因果掩码</text>
+        <path d="M470,366 L470,380" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <rect class="d-box" x="240" y="382" width="460" height="32"/>
+        <text class="d-n" x="470" y="402" text-anchor="middle">O 投影 GEMM → 残差相加</text>
+        <path d="M470,414 L470,426" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+        <rect class="d-box" x="240" y="416" width="460" height="28"/>
+        <text class="d-n" x="470" y="434" text-anchor="middle">MLP：SiluAndMul 门控 → 升维/降维 GEMM（MoE 则先 router 选专家再算融合 MoE kernel）</text>
+      </g>
+      <path d="M470,452 L470,470" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+      <rect class="d-box" x="290" y="472" width="360" height="40"/>
+      <text class="d-n" x="470" y="490" text-anchor="middle">LogitsProcessor：lm_head 投影到词表</text>
+      <text class="d-s" x="470" y="506" text-anchor="middle">关键：只保留每个序列<b>最后一个位置</b>的 logits [1, vocab]</text>
+      <path d="M470,512 L470,526" stroke="var(--ink3)" stroke-width="1.3" marker-end="url(#arrh2)" fill="none"/>
+      <rect class="d-box" x="290" y="528" width="360" height="30" fill="var(--p4b)" stroke="var(--p4)"/>
+      <text class="d-n" x="470" y="547" text-anchor="middle">Sampler：采样出第 1 个生成 token → 送回调度器</text>
+    </svg>
+    <figcaption>Prefill 的前向数据流。橙框内的整段流程在 prefill 与 decode 中都会执行，
+    区别只在批量形状与注意力 kernel 的形态（详见第 4 幕）。</figcaption>
+  </figure>
+
+  <h3>3.1 逐件事说清楚</h3>
+  <ul class="flow">
+    <li><b>为什么整段并行</b>。提示词所有 token 互相可见（因果掩码下每个位置只看前文——预备知识 P.1 的那个 Σ<sub>j≤i</sub>），可以同批通过 GEMM（GEneral Matrix Multiply，通用矩阵乘法）——
+    大矩阵乘法把 GPU 算力喂饱，所以 prefill 是<b>算力受限（compute-bound）</b>阶段，耗时近似正比于 token 数。</li>
+    <li><b>KV 在注意力之前写入</b>。本层算完 QKV（Query-Key-Value）投影，K/V 就被 <code>reshape_and_cache</code> kernel
+    （<code>csrc/libtorch_stable/cache_kernels.cu</code>）按 <code>slot_mapping</code> 写进分页缓存；
+    紧接着的 FMHA（Fused Multi-Head Attention，融合多头注意力） kernel 反手从块表把刚写进去的 K/V 读出来做注意力。<b>缓存先落库、计算后查询</b>，这两个 kernel 在每个 decode 步也都会再来一次。</li>
+    <li><b>只输出一个 token</b>。自回归生成此刻只需要「读完提示词后下一个词」，所以 LogitsProcessor
+    只把每个序列<b>末位</b>的 hidden state 投到词表——这是 prefill 与训练前向最大的行为差异。</li>
+    <li><b>MoE 模型的岔路</b>。若 MLP 是 MoE（DeepSeek、Qwen-MoE 等），先由 router GEMM（小批量下强制 FP32 精度，<code>csrc/libtorch_stable/fp32_router_gemm.cu</code>）算出每个 token 的 top-k 专家，
+    再由融合 MoE kernel 按 <code>moe_align_block_size</code> 重排后成组计算。</li>
+    <li><b>多卡（TP）时</b>：注意力按头切、MLP（Multi-Layer Perceptron，前馈网络）按列/行切，每层结尾一次 all-reduce（vLLM 自带的 custom kernel，可被捕获进 CUDA Graph）。</li>
+  </ul>
+  <div class="whatis"><span class="wt">什么是 MoE？</span>Mixture of Experts，混合专家：把原本一个大 MLP 换成 N 个小 MLP（「专家」），每个 token 只走其中 top-k 个。好处是<b>参数量大但每次计算量小</b>——8B 的模型可以带上百 B 参数，跑起来却只花 8B 的算力。代价是要先算一次 router 决定「这个 token 该找哪几个专家」，而这个小矩阵乘在批很小时效率极低，所以要单独用 FP32 优化。</div>
+
+  <div class="whatis"><span class="wt">什么是 all-reduce？</span>多卡并行时的一句「大家把各自算的部分加起来，再把结果发给所有人」。张量并行把一层拆到 N 张卡上算，每层结尾必须做一次 all-reduce 才能拼出完整结果——它是跨卡通信的主要开销，也是张量并行规模上不去的根本原因。</div>
+
+
+  <h3>3.2 采样：logits 如何变成一个 token id</h3>
+<pre><code>logits /= temperature            # 温度：&lt;1 更确定，&gt;1 更发散
+top_k 过滤                        # 只留概率最高的 k 个
+top_p（核采样）过滤                # 只留累计概率 ≥ p 的最小集合
+softmax → 多项分布抽样 → token_id  # 也可能是 greedy：直接 argmax</code></pre>
+  <div class="whatis"><span class="wt">什么是 logits？</span>模型最后一层吐出的<b>原始分数</b>：词表里每个 token 各得一个实数，越高越可能被选中。它还不是概率——可能为负、也不和为 1，要先除以温度、再过 softmax 才变成概率分布。所谓「采样」，就是从这份分数里挑一个 id 出来。</div>
+
+  <p>采出的 token id 被追加到该请求的序列尾，请求状态从「刚 prefill 完」翻转为「decode 中」。
+  下一个引擎步，它就会以 1-token 批的身份进入第 4 幕的循环。至此 R1 的 <b>TTFT≈96 ms</b>。拆开看是：排队 + 分词 ~18ms、prefill 前向 ~63ms、解码回流 ~15ms——<b>prefill 占了大头</b>，所以长提示词时 TTFT 近似正比于提示词长度，短回复时它几乎就是全部体感。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/v1/worker/gpu_model_runner.py</code>（组批、构造 attn metadata、调 CUDA Graph）</li>
+      <li><code>vllm/model_executor/layers/</code>：RMSNorm、SiluAndMul、LogitsProcessor、attention/、fused_moe/</li>
+      <li>kernel 层：<code>csrc/libtorch_stable/cache_kernels.cu</code>（reshape_and_cache）· FMHA 见 <code>csrc/libtorch_stable/attention/</code> · 采样 <code>vllm/v1/sample/</code></li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch3">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>Prefill 的前向与「训练时的前向」最大的行为差异是什么？
+        <details><summary>看答案</summary><p class="ans">只取每个序列<b>末位</b>的 hidden state 投到词表算 logits，其余位置算完就丢——因为自回归此刻只需要「下一个词」。这一行差异省掉了 [800, vocab] 的巨大输出。</p></details></li>
+      <li>为什么说 prefill 是 compute-bound、decode 是 memory-bound？
+        <details><summary>看答案</summary><p class="ans">prefill 把几百上千 token 拼成一个大 GEMM，算力被喂饱；decode 每请求每步只算 1 个 token，但<b>全部权重仍要整份过一遍显存</b>，算力大量闲置、瓶颈在带宽。这正是量化与「增大批」在 decode 阶段收益最大的原因。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 4 幕 ===================== -->
+<section class="ch" id="ch4">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">ACT 4</span>
+    <h2 style="margin:0">Decode 循环：continuous batching 与 CUDA Graph 回放</h2></div>
+  <p class="when">对应时间线 ② 的 83 ms 之后所有绿色斜纹 · 每步约 10–20 ms，循环到请求完成</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">decode 阶段每步只算 1 个 token，GPU 却经常在等。这段「CPU 发指令、GPU 等指令」的空隙主要来自哪里？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · GPU 算力不够，kernel 本身算得慢</button>
+      <button type="button" class="gopt">B · CPU 逐个发射几百个 kernel，GPU 在等指令</button>
+      <button type="button" class="gopt">C · 显存带宽不够，权重读不过来</button>
+    </div>
+    <div class="gan"><b>B。</b>这个空隙来自 CPU 逐个发射几百个 kernel 的固定开销，CUDA Graph 把整段序列录成图、一次提交，把它消掉。C（显存带宽）也真实存在——decode 确实是 memory-bound——但它决定的是<b>优化上限</b>，不是「GPU 等指令」这种空转；带宽要靠量化 / 增大批去解，图解决不了。两者别混。</div>
+  </div>
+
+
+  <h3>4.1 Continuous batching：批的边界是「步」而不是「请求」</h3>
+  <p>经典静态批（request-level batching）要把同批请求从头做到尾：批里最长的请求决定所有人的耗时，短请求生成完后 GPU 空转。
+  vLLM（承袭 Orca, OSDI'22 的 iteration-level scheduling）把调度粒度压到<b>每一步</b>：每个引擎步重新组批——
+  刚完成 prefill 的请求加进来，刚出 EOS 的请求摘出去，互不等待。看时间线 ② 的绿色长条：R1 先独自解码，R2 在 120ms 到达、
+  prefill 一块后就在 186ms 并入；R3 到 600ms 才到达，618ms 它就开始 prefill 插进同一个批，而 R1 要到 700ms 才退出——
+  <b>插入与退出各走各的，GPU 上始终是一个尺寸浮动的混合批，没有任何请求等过别人</b>。</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 240" width="940" height="240" role="img" aria-label="静态批与连续批对比：静态批中短请求陪长请求空转，连续批中每个引擎步动态重组批量">
+      <text class="d-t" x="30" y="30">静态批（request-level）</text>
+      <g font-size="11">
+        <rect x="30" y="44" width="220" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="140" y="61" text-anchor="middle" fill="#fff">请求 A 生成中</text>
+        <rect x="30" y="76" width="380" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="220" y="93" text-anchor="middle" fill="#fff">请求 B 生成中（更长）</text>
+        <rect x="30" y="108" width="150" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="105" y="125" text-anchor="middle" fill="#fff">请求 C</text>
+        <rect x="186" y="108" width="224" height="26" rx="5" fill="var(--line2)" opacity=".5"/><text class="d-s" x="298" y="125" text-anchor="middle">C 已完成，槽位空转等 B</text>
+        <text class="d-s" x="30" y="158">整批耗时 = 最长请求的耗时；短请求被迫陪跑</text>
+      </g>
+      <text class="d-t" x="510" y="30">连续批（iteration-level，vLLM）</text>
+      <g font-size="11">
+        <rect x="510" y="44" width="200" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="610" y="61" text-anchor="middle" fill="#fff">A</text>
+        <rect x="510" y="76" width="260" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="640" y="93" text-anchor="middle" fill="#fff">B</text>
+        <rect x="510" y="108" width="130" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="575" y="125" text-anchor="middle" fill="#fff">C</text>
+        <rect x="714" y="44" width="86" height="26" rx="5" fill="var(--p3)" opacity=".85"/><text x="757" y="61" text-anchor="middle" fill="#fff">D prefill</text>
+        <rect x="800" y="44" width="110" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="855" y="61" text-anchor="middle" fill="#fff">D decode</text>
+        <rect x="646" y="108" width="120" height="26" rx="5" fill="var(--p3)" opacity=".85"/><text x="706" y="125" text-anchor="middle" fill="#fff">E prefill</text>
+        <rect x="774" y="108" width="136" height="26" rx="5" fill="var(--p4)" opacity=".8"/><text x="842" y="125" text-anchor="middle" fill="#fff">E decode</text>
+        <text class="d-s" x="510" y="158">每个引擎步重组批量：完成即退场、到达即插队（先 prefill 一块）</text>
+      </g>
+      <text class="d-n" x="30" y="200">A 完成后 D 的 prefill 立即补位；C 完成后 E 补位。GPU 每一步都在做有用功，</text>
+      <text class="d-n" x="30" y="218">且新请求 TTFT 只等一个步边界（加上它自己那块 prefill），而不是等整批。</text>
+    </svg>
+    <figcaption>连续批是 vLLM 吞吐量数量级领先静态批的根本原因。</figcaption>
+  </figure>
+
+  <h3>4.2 一步引擎迭代（engine step）的解剖</h3>
+  <ul class="flow">
+    <li><b>schedule（CPU，亚毫秒）</b>：如第 2 幕所述组批——decode token + 可能的一块 prefill chunk，产出本步的请求集合与 KV 分配。</li>
+    <li><b>prepare（CPU）</b>：ModelRunner 拼输入张量：上一步采出的 token id、新的 slot_mapping、每请求块表指针、注意力元数据。所有形状要在这一刻确定下来。</li>
+    <li><b>execute（GPU，10 ms 级）</b>：整批前向。decode 形态下每请求只有 1 个新 token，
+    GEMM 退化成瘦矩阵乘（<b>显存带宽受限，memory-bound</b>）——瓶颈从「算」变成「搬运权重与 KV」，
+    这也是为什么 decode 阶段批量越大越划算（权重只搬一次，喂给所有请求）。</li>
+    <li><b>sample</b>：同第 3 幕，每请求采 1 个 token（投机解码开启时可能一次验收多个，见 4.4）。</li>
+    <li><b>postprocess</b>：token 追加进序列、需要的块向块池续借、detokenizer 增量解码（第 5 幕）、完成判定、输出经 ZMQ 送回 API 进程。</li>
+  </ul>
+  <p>现代 vLLM 默认开启<b>async scheduling（异步调度）</b>：CPU 在 GPU 算第 N 步时就开始准备第 N+1 步的组批与输入，
+  把每步的 CPU 间隙藏进 GPU 执行时间里——时间线 ② 里 decode 步与步之间的衔接看不到空隙，就是这个机制的效果。</p>
+
+  <figure class="diag" id="cpu-gpu-overlap">
+    <svg viewBox="0 0 940 250" style="width:100%;max-width:940px;height:auto;display:block" role="img" aria-label="单个引擎步内 CPU 与 GPU 的重叠执行时间线：CPU 在 GPU 执行第 N 步时并行准备第 N+1 步">
+      <defs><marker id="arr4" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+
+      <!-- 并行区底色 -->
+      <rect x="160" y="52" width="380" height="148" rx="8" fill="var(--bg2)" opacity=".9"/>
+      <text x="350" y="44" text-anchor="middle" class="d-s" fill="var(--ink2)">并行区（overlap）</text>
+      <text x="540" y="44" text-anchor="middle" class="d-s">第 N 步完成 · token 产出</text>
+      <line x1="540" y1="52" x2="540" y2="200" stroke="var(--ink3)" stroke-width="1" stroke-dasharray="4 4"/>
+
+      <!-- CPU 泳道 -->
+      <text x="40" y="60" class="d-n" fill="var(--ink2)">CPU（EngineCore 进程 · Python + CUDA 驱动）</text>
+      <g font-size="11">
+        <rect x="40" y="64" width="120" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="100" y="84" text-anchor="middle" fill="var(--ink)">post(N−1) 收尾</text>
+        <rect x="160" y="64" width="108" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="214" y="84" text-anchor="middle" fill="var(--ink)">schedule(N+1)</text>
+        <rect x="268" y="64" width="124" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="330" y="84" text-anchor="middle" fill="var(--ink)">prepare(N+1)</text>
+        <rect x="392" y="64" width="148" height="32" rx="6" fill="none" stroke="var(--line2)" stroke-dasharray="4 4"/><text x="466" y="84" text-anchor="middle" fill="var(--ink3)">空闲 / 增量输出</text>
+        <rect x="540" y="64" width="120" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="600" y="84" text-anchor="middle" fill="var(--ink)">post(N) 收尾</text>
+        <rect x="660" y="64" width="108" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="714" y="84" text-anchor="middle" fill="var(--ink)">schedule(N+2)</text>
+        <rect x="768" y="64" width="124" height="32" rx="6" fill="var(--bg2)" stroke="var(--line2)"/><text x="830" y="84" text-anchor="middle" fill="var(--ink)">prepare(N+2)</text>
+      </g>
+
+      <!-- GPU 泳道 -->
+      <text x="40" y="150" class="d-n" fill="var(--ink2)">GPU（CUDA 流）</text>
+      <g font-size="11">
+        <rect x="160" y="158" width="380" height="32" rx="6" fill="var(--gpu)" opacity=".92"/><text x="350" y="178" text-anchor="middle" fill="var(--bg)">execute(N)：L 层前向 + 采样（CUDA Graph 回放）</text>
+        <rect x="540" y="158" width="352" height="32" rx="6" fill="var(--gpu)" opacity=".92"/><text x="716" y="178" text-anchor="middle" fill="var(--bg)">execute(N+1)</text>
+      </g>
+
+      <!-- 供给关系 -->
+      <path d="M330,96 C330,130 480,140 538,156" stroke="var(--ink3)" stroke-width="1.2" fill="none" stroke-dasharray="3 3" marker-end="url(#arr4)"/>
+      <text x="438" y="124" class="d-s">输入喂给下一步</text>
+
+      <text x="40" y="226" class="d-s">无重叠时：schedule/prepare 串行插在两步之间，每步额外付 CPU 开销（虚线框 = CPU 空闲/杂务）</text>
+    </svg>
+    <figcaption>单个引擎步的 CPU/GPU 分工与重叠。CPU 做的全部是「决定算什么、摆好输入、送走输出」；
+    GPU 只做 execute。重叠调度让两条泳道满负荷并行——总耗时由 GPU 决定，而不是两者相加。</figcaption>
+  </figure>
+
+  <h3>4.3 CUDA Graph：为什么 decode 能这么快</h3>
+  <p>decode 每步要发射几百个 kernel，若逐个由 CPU 提交，Python/CUDA API 的调用开销（每 kernel 几微秒 × 数百个）会反过来超过 GPU 计算本身。
+  CUDA Graph 的解法分两段：</p>
+  <ul class="flow">
+    <li><b>捕获（启动时，第 0 幕）</b>：对一个固定批量尺寸（如 32）空跑一遍前向，CUDA 把整个 kernel 序列连同参数地址<b>录成一整张图</b>。
+    录制要求形状与指针全静态——这就是为什么必须按尺寸逐个捕获（<code>cudagraph_capture_sizes</code>），也是为什么块池地址在启动后就固定。</li>
+    <li><b>回放（每个 decode 步）</b>：把新输入拷进录制时的那块固定输入缓冲区，然后 <code>graph.replay()</code>——
+    <b>一次调用提交全部 kernel</b>，CPU 开销从「数百次提交」塌缩成「一次」。若实际批量是 27，就 padding 到 32 回放，
+    多出来的 5 个槽位用 padding 掩码屏蔽（日志里的 padded/unpadded token 统计即来源于此）。</li>
+  </ul>
+
+  <figure class="diag cg-demo" id="cg-demo">
+    <div class="cgd-head">
+      <span class="cgd-t">把上面两段连起来看：逐尺寸捕获 → 一次回放（交互演示）</span>
+      <span class="cgd-badge" id="cgdBadge"><i class="dot"></i><span id="cgdMode">初始化</span></span>
+    </div>
+    <div class="cgd-cfg"><code>cudagraph_capture_sizes = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]</code><span>——启动时要为其中每个尺寸各录一份</span></div>
+    <div class="cgd-req"><span class="cgd-chip" id="cgdChip" hidden></span></div>
+
+    <div class="cgd-stage" role="img" aria-label="CPU 与 GPU 双泳道动画：eager 模式下 CPU 逐个发射 kernel、GPU 带着间隙执行；捕获阶段 kernel 被逐个记入图；回放阶段一次调用跑完整段序列">
+      <div class="cgd-lane"><span class="cgd-ltag"><b>CPU</b><br>launch</span><div class="cgd-track" id="cgdCpu"></div></div>
+      <div class="cgd-lane gpu"><span class="cgd-ltag"><b>GPU</b><br>kernel</span><div class="cgd-track" id="cgdGpu"></div></div>
+      <div class="cgd-pharea"><div class="cgd-ph" id="cgdPh"></div></div>
+    </div>
+
+    <div class="cgd-legend" id="cgdLegend"></div>
+
+    <div class="cgd-buf" id="cgdBuf">
+      <span class="cgd-bufl">静态输入 buffer<br>（地址固定）</span>
+      <div class="cgd-bufmain">
+        <div class="cgd-slots" id="cgdSlots"></div>
+        <div class="cgd-bufg"><span class="g1">27 真实请求</span><span class="g2">5 pad</span></div>
+      </div>
+    </div>
+
+    <div class="cgd-pooll">图池 · 每张卡片 = 该批量尺寸一整段前向的 kernel 序列（所有卡片共享同一显存池）</div>
+    <div class="cgd-pool" id="cgdPool" role="list" aria-label="已捕获的 CUDA 图，按批量尺寸排列"></div>
+
+    <div class="cgd-cmp" id="cgdCmp" hidden>
+      <div class="cgd-cmprow">
+        <span class="cgd-cmpt">eager</span>
+        <div class="cgd-cmptk"><div class="cgd-cmpseg" id="cgdCmpEager"></div></div>
+        <span class="cgd-cmpv">8 次 launch ≈ 73µs</span>
+      </div>
+      <div class="cgd-cmprow">
+        <span class="cgd-cmpt">replay</span>
+        <div class="cgd-cmptk"><div class="cgd-cmpfill" id="cgdCmpFill"></div></div>
+        <span class="cgd-cmpv">1 次 launch ≈ 31µs</span>
+      </div>
+    </div>
+
+    <div class="cgd-cap" aria-live="polite">
+      <span class="cgd-capchip" id="cgdCapChip">1/8</span>
+      <span class="cgd-capt"><b id="cgdCapTitle"></b><span id="cgdCapText"></span></span>
+    </div>
+
+    <div class="cgd-ctl">
+      <button type="button" class="primary" id="cgdPlay">播放</button>
+      <button type="button" id="cgdPrev">上一步</button>
+      <button type="button" id="cgdNext">下一步</button>
+      <button type="button" id="cgdReset">重置</button>
+      <div class="cgd-dots" id="cgdDots" role="group" aria-label="跳转到步骤"></div>
+    </div>
+
+    <figcaption>建议先点「播放」连看一遍，再用「上一步 / 下一步」逐步对照上文两条。kernel 序列为示意（真实前向有数百个 kernel，收益按比例放大）；时间比例按 launch ≈7µs、kernel ≈3µs 夸张呈现。</figcaption>
+  </figure>
+
+  <div class="note tip">一段前向里并不是所有算子都能进图：attention、KV 写入这类形状随序列变化的操作是天然的「断点」。
+  vLLM 的分段编译（piecewise compilation）正是把静态段（GEMM、Norm、激活）编进图，把动态段留在断点处
+  （<code>BreakableCUDAGraphWrapper</code> 甚至允许在捕获图中嵌入急行执行的小段）——既拿到图的低开销，又不牺牲动态性。</div>
+
+  <h3>4.4 提速变奏：投机解码（MTP）</h3>
+  <p>decode 一步只出一个 token 太保守。vLLM 支持让草稿模型或模型自带的 MTP 头（多 token 预测，
+  见 <code>SpeculativeConfig</code> 与 BailingMoe/DeepSeek 系列的 <code>*MTPModel</code> 实现）一次<b>猜 k 个</b> token，
+  主模型用一个加长批一次性前向<b>并行验证</b>这 k 个猜测：猜对几个就白赚几个 token（一步出多 token），
+  猜错则回退到第一个错误位置。以额外算力换更低 ITL，在 batch 较小时收益显著。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/v1/engine/core.py</code>（EngineCore 主循环 / async scheduling） · <code>vllm/v1/core/sched/</code>（组批）</li>
+      <li><code>vllm/compilation/cuda_graph.py</code> + <code>breakable_cudagraph.py</code>（捕获与回放） · <code>vllm/v1/worker/gpu_worker.py</code></li>
+      <li>投机解码：<code>vllm/v1/spec_decode/</code> · 配置 <code>vllm/config/speculative.py</code></li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch4">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>连续批把调度粒度从「请求」降到「引擎步」，具体消掉了哪种浪费？
+        <details><summary>看答案</summary><p class="ans">静态批的边界由最长请求决定，短请求做完只能空转陪跑；按步重组后<b>完成即退场、到达即插队</b>，GPU 上始终是一个尺寸浮动的满批，没有任何请求等过别人。</p></details></li>
+      <li>CUDA Graph 解决的是「算得慢」还是「发指令慢」？
+        <details><summary>看答案</summary><p class="ans">发指令慢。decode 每步要发射几百个 kernel，CPU 逐个提交的开销可能超过 GPU 的实际计算时间。图把整段序列录下来，运行时一次 <code>replay</code> 全部提交——<b>算的还是那些 kernel，省的是提交</b>。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 5 幕 ===================== -->
+<section class="ch" id="ch5">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p5);border-color:var(--p5)">ACT 5</span>
+    <h2 style="margin:0">输出：增量解码、SSE 流、收尾与块回收</h2></div>
+  <p class="when">对应时间线 ② 的青色条与所有客户端收包事件 · 组件：OutputProcessor / Detokenizer / AsyncLLM 输出循环 / serving 层（都在 API 进程）</p>
+
+  <h3>5.1 增量解码（incremental detokenization）</h3>
+  <p>GPU 吐的是 token id，用户要看的是文字。最朴素的办法是每步把<b>整个序列</b>重新 <code>decode</code> 一遍——O(n²) 且无法流式。
+  解分词也在 API 进程：OutputProcessor 调用 Detokenizer（<code>vllm/v1/engine/detokenizer.py</code>）只解码<b>新增</b>的 id，并维护一个字节缓冲：
+  中文等 UTF-8 多字节字符常被拆在两个 token 里，缓冲区攒够一个完整字符的字节才对外发布，避免流出乱码半字。
+  停用词（<code>stop</code> 字符串）的匹配也在增量文本上滑动进行，命中即截断输出。</p>
+
+  <h3>5.2 从引擎到浏览器</h3>
+<pre><code>data: {"id":"chatcmpl-…","choices":[{"delta":{"content":"把"}}]}     ← 第 1 帧（TTFT）
+data: {"id":"chatcmpl-…","choices":[{"delta":{"content":"这段"}}]}
+data: {"id":"chatcmpl-…","choices":[{"delta":{"content":"代码"}}]}
+…
+data: {"id":"chatcmpl-…","choices":[{"delta":{},"finish_reason":"stop"}],
+       "usage":{"prompt_tokens":800,"completion_tokens":52}}      ← 终帧
+data: [DONE]</code></pre>
+  <p>每一步：EngineCore 把 <code>EngineCoreOutput</code>（只带 <code>new_token_ids</code>，不含文本）经 ZMQ 推回 API 进程；
+  AsyncLLM 的 OutputProcessor 把这些 id 追加到对应请求、交给 Detokenizer 解出增量文本，再唤醒对应的异步生成器，
+  serving 层封成 SSE 帧写出。<b>每个用户只看到自己的流，但 GPU 上大家挤在同一批里互相摊薄成本</b>——
+  稳态吞吐换更平滑的 ITL；TTFT 与排队深度、前缀命中强相关，负载升高时会变长。</p>
+
+  <h3>5.3 请求死亡之后</h3>
+  <ul class="flow">
+    <li><b>块回收</b>：FINISHED 请求的 KV 块归还块池；开启前缀缓存时，可复用的块按块哈希留在缓存里、按 LRU 逐出——R3 若与 R1 共用系统提示词，R1 的遗产还在给它省钱。</li>
+    <li><b>计量</b>：<code>GenerateBaseServing</code> 在此结算 TTFT（首帧时刻−到达时刻）与每 token 间隔，喂给 Prometheus（<code>/metrics</code>）与日志。</li>
+    <li><b>槽位释放</b>：并发计数减一，waiting 队列里的下一个请求获得入场资格——闭环回到第 2 幕。</li>
+  </ul>
+
+  <div class="note why">把整条时间线收成一行：<b>R1 端到端 ≈ 716ms = TTFT 96ms + 52 个 token × 平均 11.92ms（≈620ms）</b>（≈ 表示四舍五入）。
+  首输出延迟包括排队、分词、prefill 和首 token 回传。后续间隔还受批次调度、显存带宽和内核提交影响。</div>
+
+  <h3>5.4 亲手验证这条时间线</h3>
+<pre><code># 终端 A 启动服务
+export VLLM_LOGGING_LEVEL=INFO
+vllm serve Qwen/Qwen3-8B
+
+# 终端 B 在服务就绪后运行
+
+# 压测并观察 TTFT / ITL 分布（对应本页两条指标线）
+vllm bench serve --model Qwen/Qwen3-8B --dataset-name random --seed 7 --num-prompts 100 --random-input-len 512 --random-output-len 128 --max-concurrency 4
+curl -s localhost:8000/metrics | grep -E "time_to_first_token|time_per_output_token"</code></pre>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>vllm/v1/engine/detokenizer.py</code> · <code>vllm/v1/engine/output_processor.py</code></li>
+      <li><code>vllm/entrypoints/openai/chat_completion/serving.py</code>（SSE 封装） · <code>vllm/entrypoints/serve/instrumentator/metrics.py</code>（/metrics）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch5">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>Detokenizer 为什么必须维护一个「不完整 UTF-8 字节」缓冲？
+        <details><summary>看答案</summary><p class="ans">一个汉字在 UTF-8 里可能占 3 字节，而 token 边界不与字符边界对齐——半个字符直接输出就是乱码。把不完整的前缀缓冲住，等后续字节补齐再发，这是所有流式接口的必修课。</p></details></li>
+      <li>请求结束后，它的 KV 块为什么不是全部归还？
+        <details><summary>看答案</summary><p class="ans">无人引用的块才真正回池；<b>可复用的块按块哈希留在缓存里</b>，后续同前缀请求直接挂块表复用。完成的请求不是垃圾，是下个请求的资产。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 扩展 ===================== -->
+<!-- ===================== 构建者视角 ===================== -->
+<section class="ch" id="builder">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">BUILDER</span>
+    <h2 style="margin:0">构建者视角：想改它，该动哪一层</h2></div>
+  <p class="when">前面六幕回答「一个请求经过了谁」· 这一节回答「如果我要改它、或者自己造一个，从哪下手」· 约 6 分钟</p>
+
+  <p>读到这里，你已经能在脑子里跑一遍 vLLM。但「看懂一个系统」和「会改一个系统」之间还有一道坎：
+  前者靠流程，后者靠<b>接缝（seam）</b>——也就是那些「换掉它，就能换一种能力」的抽象边界。</p>
+  <p>一个引擎的接缝通常只有五到七个，但它们决定了这个系统能长出什么、长不出什么。
+  下面这张表是 vLLM 的接缝清单：<b>左列是「你想做的事」，右列是「该动的那一层」</b>。</p>
+
+  <h3>B.1 七道接缝</h3>
+  <table class="tb">
+    <tr><th>想做的事</th><th>动哪里</th><th>为什么接缝在这里</th></tr>
+    <tr><td><b>支持一种新硬件</b><br>NPU / 新卡 / 新互联</td>
+        <td><code>vllm/platforms/</code> 新增 Platform 实现<br>+ 注册一个 <code>AttentionBackend</code></td>
+        <td>硬件差异最终只落在两个问题上：<b>显存怎么分配</b>、<b>注意力 kernel 怎么写</b>。其余部分不该知道你在什么卡上跑。</td></tr>
+    <tr><td><b>接一个新模型架构</b></td>
+        <td><code>ModelRegistry</code> 注册 + 权重名映射</td>
+        <td>模型代码只描述「层怎么搭、张量叫什么」，不碰调度、缓存、协议。</td></tr>
+    <tr><td><b>换采样策略</b><br>新惩罚 / 新约束 / 新水印</td>
+        <td><code>vllm/v1/sample/</code> 的 LogitsProcessor</td>
+        <td>采样只吃 logits、只吐 token id，与模型完全解耦——所以能做成可插拔的链。</td></tr>
+    <tr><td><b>换 KV 管理</b><br>更大块 / 分层 / 压缩</td>
+        <td><code>KVCacheSpec</code> + <code>KVCacheManager</code></td>
+        <td>块大小与布局是<b>策略</b>，不是模型属性。改这里不用碰一行模型代码。</td></tr>
+    <tr><td><b>换调度策略</b><br>新优先级 / 新抢占规则</td>
+        <td><code>vllm/v1/core/sched/scheduler.py</code></td>
+        <td>调度只看两个数：<b>token 预算</b>与<b>块余量</b>。它不知道模型有几层。</td></tr>
+    <tr><td><b>加一种并行</b><br>TP / PP / DP / EP</td>
+        <td><code>ParallelConfig</code> + <code>distributed/</code></td>
+        <td>切分方式是「怎么把一个张量摊到多卡」，与模型定义正交。</td></tr>
+    <tr><td><b>换前后端协议</b><br>Anthropic / gRPC / 自定义</td>
+        <td><code>entrypoints/</code> 下的协议翻译层</td>
+        <td>协议层只做「翻译成内部格式」，翻译完后面的路只有一条。</td></tr>
+  </table>
+
+  <div class="note why">注意这七道接缝里<b>没有一道叫「模型」</b>。模型不是接缝，模型是<b>插件</b>——
+  它被第 ④ 块（前向）调用，而引擎的其余部分对「模型长什么样」一无所知。
+  这就是为什么同一个 vLLM 能跑几百种模型、却不改一行调度代码；也是为什么「读懂 vLLM」的关键不在模型，而在这七道缝。</div>
+
+  <h3>B.2 最小可行引擎：六块拼图</h3>
+  <p>如果要自己写一个能跑通的推理引擎，最少需要这六块。每一块我都给了「最笨的实现」——
+  <b>先让它正确，再让它快</b>，这正是所有引擎自己走过的路。</p>
+  <ul class="flow">
+    <li><b>① 分词与模板</b> — messages → prompt 串 → token id 序列。<br>
+        <span style="color:var(--ink3)">最笨实现：直接调 HuggingFace tokenizer + 模型自带的 chat template，二十行。</span></li>
+    <li><b>② 块池与块表</b> — 把 KV 切成固定大小的块，块表就是一串整数。<br>
+        <span style="color:var(--ink3)">最笨实现：启动时预分配一个 <code>[num_blocks, block_size, ...]</code> 的大 tensor，块表用 Python list。分页的全部魔法就在这张 list 里。</span></li>
+    <li><b>③ 调度循环</b> — 每步决定「这一步算哪些 token」。<br>
+        <span style="color:var(--ink3)">最笨实现：FCFS（First-Come First-Served），先到先算；不做抢占、不做 chunked prefill、不做前缀缓存。</span></li>
+    <li><b>④ 组批与前向</b> — 把多个请求的 token 拼成一个扁平 batch，配 <code>slot_mapping</code>。<br>
+        <span style="color:var(--ink3)">最笨实现：逐请求串行跑，完全不批——先正确，再谈吞吐。</span></li>
+    <li><b>⑤ 采样</b> — 取末位 logits → 温度 / top-p → 抽一个 id。<br>
+        <span style="color:var(--ink3)">最笨实现：<code>argmax</code>（greedy），够跑通就不加复杂度。</span></li>
+    <li><b>⑥ 流式端点</b> — 每个 token 一帧 SSE。<br>
+        <span style="color:var(--ink3)">最笨实现：FastAPI + <code>StreamingResponse</code>，十行。</span></li>
+  </ul>
+  <p>这六块缺一不可，但<b>每一块都可以先用最笨的实现跑通，再逐块替换成 vLLM 的做法</b>。
+  从「最笨」到「vLLM」之间的每一级台阶，正好对应正文的六幕——这就是这份材料真正的读法。</p>
+
+  <h3>B.3 引擎主循环：七行伪代码</h3>
+  <p>EngineCore 的骨架，压掉所有工程细节之后就是这七行：</p>
+<pre><code>while True:                                      # EngineCore 主循环（第 4 幕）
+    out  = scheduler.schedule()                  # ① 这一步算什么：token 预算 + 块余量
+    kv   = kv_cache_manager.allocate(out)        # ② 给新 token 分配块，更新块表
+    logits = model_runner.execute(out, kv)       # ③ 组批 → 前向（decode 时一次 graph.replay）
+    ids  = sampler(logits)                       # ④ 采样：温度 / top-p / 约束
+    scheduler.update(out, ids)                   # ⑤ 追加 token、判 EOS、回收块
+    emit(EngineCoreOutputs(ids))                 # ⑥ 只回 token id（解分词在 API 进程）
+</code></pre>
+  <p>你在这份材料里学到的每一个机制，都是在这七行里某一行的<b>内部</b>展开的：
+  PagedAttention 在第 ② 行，continuous batching 在第 ① 行，CUDA Graph 在第 ③ 行，块哈希前缀缓存横跨 ② 和 ⑤。
+  <b>记住这七行，比记住任何一个组件都管用。</b></p>
+  <p>第 ⑥ 行之后不属于引擎循环：API 进程的 OutputProcessor 收到这些 token id，交给 Detokenizer 解成文本、封成 SSE 帧——
+  分词与解分词都在 API 进程，EngineCore 只碰 token id。</p>
+
+  <h3>B.4 读源码：从这三个函数进去</h3>
+  <p>源码树很大，但骨架只有三个函数。按这个顺序读，一天能读完主干：</p>
+  <ol>
+    <li><code>EngineCore.step()</code>（<code>vllm/v1/engine/core.py</code>）—— 上面那七行就是它的真实结构。</li>
+    <li><code>Scheduler.schedule()</code>（<code>vllm/v1/core/sched/scheduler.py</code>）—— 「这一步算什么」的全部决策都在这一个函数里，两百行左右。</li>
+    <li><code>GPUModelRunner.execute_model()</code>（<code>vllm/v1/worker/gpu_model_runner.py</code>）—— 把调度结果翻译成张量与 kernel 调用的地方。</li>
+  </ol>
+  <div class="note">建议的读法：<b>先只看函数签名和 return，不看实现</b>，把三个函数串成那条七行伪代码；
+  确认骨架对了，再逐个展开你最想搞懂的那一块。反过来（从第一个 if 开始逐行读）几乎必然迷路。</div>
+
+  <div class="selfcheck">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>为什么「模型」不在这七道接缝里？
+        <details><summary>看答案</summary><p class="ans">因为模型不是接缝，是<b>插件</b>——它只是第 ④ 块（前向）里被调用的一个函数，而引擎其余六块对「模型长什么样」一无所知。这正是同一个 vLLM 能跑几百种模型、却不改一行调度代码的原因。</p></details></li>
+      <li>要支持一种全新硬件，最少改哪两处？为什么是这两处？
+        <details><summary>看答案</summary><p class="ans"><code>Platform</code>（显存怎么分配、设备怎么管）与 <code>AttentionBackend</code>（注意力 kernel 怎么写）。因为硬件差异最终只落在这两个问题上——其余部分（调度、缓存簿记、协议）都只依赖这两者的抽象。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 动手实验 ===================== -->
+<section class="ch" id="lab">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">LAB</span>
+    <h2 style="margin:0">三个实验：把「读过的」变成「见过的」</h2></div>
+  <p class="when">准备好 vLLM 和 Qwen/Qwen3-8B。以下命令用 Bash，测量脚本只依赖 Python 3.9+ 标准库。</p>
+  <p>用支持该引擎的 NVIDIA GPU，预留模型权重和 KV 缓存所需的显存。先记录显卡、驱动、引擎版本和模型版本。<b>终端 A</b> 每次只运行一条启动命令，等模型就绪，再在<b>终端 B</b> 运行对应测量命令。测完按 Ctrl+C 停掉 A，换下一组。两组用同一张卡，避开其他负载。</p>
+  <h3>E.1 同样的 KV 容量，能分成多少块？</h3>
+  <p>先确认当前注意力后端支持两档块长。终端 A 依次测试两种配置。</p>
+<pre><code>vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --block-size 16 --gpu-memory-utilization 0.90 --no-enable-prefix-caching
+vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --block-size 32 --gpu-memory-utilization 0.90 --no-enable-prefix-caching</code></pre>
+  <p>终端 B 用固定种子产生同一组请求，无需下载数据集。两组都关闭前缀缓存，避免预热请求影响后续的命中率。先预热一遍，再跑三遍，记下输出吞吐中位数。</p>
+<pre><code>vllm bench serve --model Qwen/Qwen3-8B --dataset-name random --seed 7 --num-prompts 100 --random-input-len 512 --random-output-len 128 --max-concurrency 4</code></pre>
+  <p>从启动日志抄下 GPU KV cache size（token），对于单一块长的池子，用总 token 数除以块长估算块数。块长翻倍时，容量相近的池子能分出的块大致减半。试算一条 513 token 的序列，最后一块会空出 15 或 31 个位置。恰好对齐时两者都没有尾部浪费。吞吐还受内核与批量影响。</p>
+  <h3>E.2 长前缀复用能省多少首输出时间？</h3>
+  <p>终端 A 依次开启、关闭前缀缓存。两次都从空缓存开始。</p>
+<pre><code>vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --enable-prefix-caching
+vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --no-enable-prefix-caching</code></pre>
+<details class="lab-src"><summary>查看测量脚本 · stream_probe.py</summary><pre><code>import json
+import sys
+import time
+from statistics import median
+from urllib.request import Request, urlopen
+
+port = int(sys.argv[1])
+mode = sys.argv[2]
+assert mode in ("cache", "decode")
+url = f"http://127.0.0.1:{port}/v1/completions"
+
+def measure(prompt, limit):
+    body = dict(model="Qwen/Qwen3-8B", prompt=prompt, stream=True,
+                max_tokens=limit, temperature=0, ignore_eos=True,
+                stream_options={"include_usage": True})
+    req = Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    start = time.perf_counter()
+    stamps = []
+    usage = {}
+    complete = False
+    with urlopen(req, timeout=180) as response:
+        for line in response:
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                complete = True
+                break
+            event = json.loads(data)
+            if event.get("error"):
+                raise RuntimeError(event["error"])
+            usage = event.get("usage") or usage
+            choices = event.get("choices")
+            if choices and choices[0].get("text"):
+                stamps.append(time.perf_counter())
+    if not complete or not stamps:
+        raise RuntimeError("Missing text or incomplete stream")
+    n = usage.get("completion_tokens", 0)
+    ttft = 1000 * (stamps[0] - start)
+    print("prompt / output tokens", usage.get("prompt_tokens"), n,
+          "TTFT ms", round(ttft, 2), "text events", len(stamps))
+    if mode == "decode":
+        if n &lt; 2 or len(stamps) &lt; 2:
+            raise RuntimeError("Need stream usage and multiple text events")
+        return 1000 * (stamps[-1] - stamps[0]) / (n - 1)
+    return ttft
+
+measure("Warm up: 1, 2,", 8)
+for trial in range(3):
+    if mode == "cache":
+        prefix = f"Trial {trial}:" + " sky" * 2000
+        vals = [measure(prefix + f"\nQuestion {i}:", 8) for i in range(3)]
+        print("first / repeated median (ms)", round(vals[0], 2), round(median(vals[1:]), 2))
+    else:
+        vals = [measure(f"Sample {trial}-{i}: Count from 1 to 200: 1,", 128)
+                for i in range(5)]
+        print("median ms per output token after first", round(median(vals), 2))</code></pre></details><button type="button" class="save-src" data-file="stream_probe.py">下载 stream_probe.py</button>
+<p>在终端 B 进入脚本所在目录，每次重启服务后都执行一次。</p>
+<pre><code>python3 stream_probe.py 8000 cache</code></pre>
+<p>脚本先用无关短句预热。随后跑三轮，每轮用不同的开头，接上 2,000 个重复单词，仅改变末尾的问题编号。实际长度看返回的 prompt token 数。每轮比较首次请求和后两次的中位数，再看关闭缓存后这段差距还剩多少。</p>
+<p>从发出请求到第一段非空文本到达，得到客户端可见的首输出延迟，近似 TTFT。脚本跳过空事件。网络缓冲、分词和排队都会影响结果。若两组接近，先核对共享前缀的长度、缓存命中情况和并发负载。</p>
+  <h3>E.3 只关 CUDA Graph，观察相邻 token 间隔</h3>
+  <p>两组都关闭前缀缓存。终端 A 先使用默认的图配置，确认启动日志中有图捕获，再只关闭 CUDA Graph。<code>--enforce-eager</code> 会同时关闭编译优化，无法分辨两者各自的贡献。详见 <a href="https://docs.vllm.ai/en/v0.31.0/design/debug_vllm_compile/">vLLM 编译配置</a>。</p>
+<pre><code>vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --no-enable-prefix-caching
+vllm serve Qwen/Qwen3-8B --port 8000 --max-model-len 4096 --no-enable-prefix-caching -cc.cudagraph_mode=NONE</code></pre>
+  <p>终端 B 固定并发为 1，拉长输出。先预热，再跑三遍，比较 ITL 的中位数与 P99。</p>
+<pre><code>vllm bench serve --model Qwen/Qwen3-8B --dataset-name random --seed 7 --num-prompts 100 --random-input-len 64 --random-output-len 256 --max-concurrency 1</code></pre>
+  <p>回放能减少 CPU 提交内核的开销。差异很小时，检查实际捕获的尺寸、编译缓存是否预热，以及 GPU 计算是否已占据大部分时间。</p>
+  <div class="note why"><details><summary>排查题 · 显存还有空余，吞吐为什么上不去？</summary><p>先看等待队列。队列为空时逐步提高压测并发。队列积压时，对照每轮调度的 token 预算、活动请求数和 GPU 时间线，再判断瓶颈在调度还是计算。</p></details></div>
+  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+</section>
+
+<section class="ch" id="beyond">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">EPILOGUE</span>
+    <h2 style="margin:0">超出单机：同一套引擎的其它部署形态</h2></div>
+  <p class="when">单进程对（API + EngineCore）只是最常见形态；仓库里还有几个正交的扩展方向</p>
+  <table class="tb">
+    <tr><th>形态</th><th>机制</th><th>解决什么</th></tr>
+    <tr><td>PD 分离（disaggregated prefill/decode，预填充与解码拆成两套实例）</td><td><code>KVTransferConfig</code> 定义 producer/consumer 角色，prefill 实例算完把 KV 块直接传给 decode 实例</td><td>长提示词的 prefill 与 decode 资源特征不同，分池部署互不干扰（时间线里 R2 的 prefill 不再挤占 decode 步）</td></tr>
+    <tr><td>Scale-out 三段式</td><td><code>vllm/entrypoints/scale_out/</code>：render（CPU 预处理/分词）→ token-in/token-out（纯生成）→ derender（CPU 后处理）</td><td>把与 GPU 无关的 CPU 工作剥离到无卡机器，GPU 实例只做 token 进 token 出</td></tr>
+    <tr><td>DP attach（多个数据并行副本挂到一个统一入口）</td><td><code>dp_supervisor.py</code> 管理多个数据并行 API server</td><td>多副本横向扩容 + 统一入口</td></tr>
+    <tr><td>gRPC / Rust 前端</td><td><code>AsyncLLM</code> 之上包 gRPC servicer；或用 Rust 实现的 serve 前端</td><td>非 HTTP 客户端、更低协议开销</td></tr>
+    <tr><td>K8s 托管的多实例部署（本机多实例 / 跨机多副本）</td><td>vLLM 只暴露 <code>/health</code> 与指标；容器调度、探活、滚动升级、副本扩缩由外部编排器负责——它管机器与卡这一层，vLLM 管请求与显存这一层（见第 0 幕开头）</td><td>自愈、灰度升级、跨机扩容；同机多模型隔离（如 4 卡跑 72B + 1 卡跑 8B）</td></tr>
+  </table>
+
+  <h3>延伸阅读</h3>
+  <ul>
+    <li>Efficient Memory Management for LLM Serving with PagedAttention — SOSP'23（分页 KV 缓存原始论文）</li>
+    <li>Orca: A Distributed Serving System for Transformer-Based Generative Models — OSDI'22（iteration-level / continuous batching）</li>
+    <li>vLLM 官方文档设计与架构章节（<a href="https://docs.vllm.ai/" target="_blank" rel="noopener">docs.vllm.ai</a>，v1 引擎各组件设计说明；仓库内 docs/ 下的设计文档不在本页链接范围）</li>
+    <li>本页结构依据：codewiki.google/github.com/vllm-project/vllm（Google CodeWiki，Powered by Gemini 生成的仓库结构分析，commit 6df7adc）</li>
+  </ul>
+</section>
+
+<!-- ===================== 术语表 ===================== -->
+<section class="ch" id="gloss">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">GLOSSARY</span>
+    <h2 style="margin:0">术语速查</h2></div>
+
+  <h3>基础词（正文高频使用的通用概念）</h3>
+  <div class="gloss">
+    <div class="g"><b>Token / Tokenizer<span class="en">分词</span></b><span>文本的最小处理单位（词/子词/字符片段），每个 token 对应词表里的一个整数 id。Tokenizer 负责文字与 id 序列的互转。英文一个单词约 1.3 个 token，汉字常一至两字一个 token。</span></div>
+    <div class="g"><b>自回归生成<span class="en">Autoregressive</span></b><span>模型一次前向只算「下一个 token」的概率分布，采样出的 token 拼回输入再算下一个。回复 = 这个循环的产物，因此天然分成「读提示词」与「逐词生成」两阶段。</span></div>
+    <div class="g"><b>Logits / Softmax / 采样<span class="en">从分数到 token</span></b><span>Logits 是模型前向输出的、词表上每个候选 token 的未归一化分数；softmax 把分数变成概率分布；采样（temperature/top-k/top-p 或 greedy argmax）从分布里挑出一个 token id。</span></div>
+    <div class="g"><b>KV Cache<span class="en">注意力缓存</span></b><span>注意力中每个 token 每层产出的 K/V 向量缓存。没有它，每生成一个 token 都要重算全部前文（O(n²)）；有了它每步只算新 token（O(n)），代价是显存随请求线性增长——vLLM 的核心管理对象。</span></div>
+    <div class="g"><b>Kernel<span class="en">CUDA kernel</span></b><span>在 GPU 上执行的一个函数（及其并行实例）。一次前向 = 发射几百个 kernel；「kernel 启动开销」指 CPU 每次提交 kernel 的固定成本，正是 CUDA Graph 要消除的对象。</span></div>
+    <div class="g"><b>GEMM<span class="en">矩阵乘</span></b><span>通用矩阵乘法（GEneral Matrix-Matrix Multiplication）。LLM 前向绝大部分计算量就是一层层权重矩阵的 GEMM，GPU 的峰值算力基本为它标定。</span></div>
+    <div class="g"><b>FMHA / FlashAttention<span class="en">融合注意力</span></b><span>Fused Multi-Head Attention：把 Q·Kᵀ→softmax→·V 整个注意力过程融合进一个 kernel 完成（中间结果不落显存）。vLLM 的注意力 kernel 均为此类，支持按块表读分页 KV。</span></div>
+    <div class="g"><b>层组件速览<span class="en">RoPE / RMSNorm / 残差 / MoE</span></b><span>RoPE：旋转位置编码，给 Q/K 注入位置信息；RMSNorm：轻量归一化；残差：输出加回输入的旁路；MoE：混合专家——每个 token 只激活少数「专家」FFN，参数多但计算省。</span></div>
+    <div class="g"><b>TP / PP / DP / EP<span class="en">并行方式</span></b><span>张量并行（把单层权重矩阵切到多卡）、流水线并行（把层分段到多卡）、数据并行（多副本各接各的请求）、专家并行（MoE 的专家分布到多卡）。</span></div>
+    <div class="g"><b>量化<span class="en">FP8 / GPTQ / AWQ</span></b><span>用更少比特表示权重（和激活）：FP8 是 8 位浮点；GPTQ/AWQ 是 4 位整数方案。显存减半以上、算得更快，精度略降——推理部署的常规操作。</span></div>
+    <div class="g"><b>GIL<span class="en">全局解释器锁</span></b><span>CPython 的锁：同一进程内 Python 字节码同一时刻只有一个线程执行。vLLM 把 API 层与引擎拆成两个进程的直接原因。</span></div>
+    <div class="g"><b>ZMQ / SSE<span class="en">消息与流</span></b><span>ZMQ（ZeroMQ）：轻量进程间消息库，vLLM 两进程间传请求与 token 增量的通道；SSE（Server-Sent Events）：HTTP 上的服务器单向推送流，ChatGPT 式打字机输出的载体。</span></div>
+    <div class="g"><b>块哈希 / 前缀树 / meta device / safetensors<span class="en">杂项</span></b><span>块哈希：vLLM 前缀缓存的索引方式，按「父块哈希 + 本块 token + 额外信息」算出块 id，再用哈希表查重（块粒度命中）；前缀树（radix 树）：SGLang 的前缀缓存结构，按 token 级共享前缀；meta device：PyTorch 虚拟设备，先建结构不占内存再逐层填权重；safetensors：HuggingFace 的安全张量序列化格式，权重的标准容器。</span></div>
+  </div>
+
+  <h3>vLLM 术语</h3>
+  <div class="gloss">
+    <div class="g"><b>TTFT<span class="en">Time To First Token</span></b><span>请求到达至第一个生成 token 流回客户端的耗时。由排队 + tokenize + prefill + 首 chunk 组成，长提示词时近似正比于提示词长度。</span></div>
+    <div class="g"><b>ITL / TPOT<span class="en">Inter-Token Latency</span></b><span>流式输出中相邻两个 token 的间隔 ≈ 单个引擎步耗时。decode 是显存带宽受限阶段，批量增大时它几乎不变——这正是 continuous batching 划算的原因。</span></div>
+    <div class="g"><b>Prefill / Decode<span class="en">两阶段生成</span></b><span>Prefill 一次前向处理整段提示词（算力受限）；Decode 每步每请求只算 1 个新 token（带宽受限）。二者 kernel 形态、瓶颈、优化手段完全不同。</span></div>
+    <div class="g"><b>Block / Block Table<span class="en">KV 分页</span></b><span>KV 缓存以 block_size（常 16）token 为单位分页；每个请求持有一张块表把逻辑块映射到物理块。注意力的 kernel 按块表访存。</span></div>
+    <div class="g"><b>Prefix Caching<span class="en">前缀缓存</span></b><span>按块哈希登记已完成请求的 KV 块；新请求命中相同前缀块（默认 16 token 一块）时直接复用物理块，免算免存。V1 默认开启，多轮对话与提示词模板场景收益最大。</span></div>
+    <div class="g"><b>Chunked Prefill<span class="en">分块预填充</span></b><span>长提示词按 max_num_batched_tokens 预算切块，分散到多个引擎步，避免一次超长 prefill 把所有 decode 请求卡住上百毫秒。</span></div>
+    <div class="g"><b>Continuous Batching<span class="en">连续批</span></b><span>以引擎步（iteration）为粒度动态组批：请求完成即退场、到达即插入。对比静态批（整批同生共死）数量级提升吞吐。</span></div>
+    <div class="g"><b>CUDA Graph<span class="en">图捕获/回放</span></b><span>启动时按批量尺寸录制整段 kernel 序列；decode 每步只需一次 replay 提交全部 kernel，消除 CPU 端数百次 kernel 启动开销。需要静态形状 → padding 到捕获尺寸。</span></div>
+    <div class="g"><b>MTP / 投机解码<span class="en">Speculative Decoding</span></b><span>草稿头一次猜 k 个 token，主模型一个加长批并行验证；猜对则一步多出多 token，以算力换时延。</span></div>
+    <div class="g"><b>Preemption<span class="en">抢占</span></b><span>KV 块池耗尽时让部分运行中请求释放块、退回 waiting 队列，之后再重算 prefill。V1 只有重算式抢占；swap 到 CPU 是 V0 的机制。</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="foot-cols">
+    <div>
+      <b>关于本页</b>
+      <p class="dim">组件与文件路径依据 codewiki.google 对 vllm-project/vllm@6df7adc（2026-08-20）的仓库结构分析；
+      引擎内部数据流按 vLLM v1 架构（AsyncLLM / EngineCore / Scheduler / KVCacheManager / GPUModelRunner）整理。
+      凡形如 vllm/… / csrc/… 的仓库路径均已链接到 GitHub 上该 commit 的源码（文件 → blob、目录 → tree）。
+      所有时间数值为<b>示意量级</b>——真实耗时取决于模型规模、提示词长度、批量与硬件，请以 <code>vllm bench</code> 实测为准。<br>姊妹篇：<a href="llamacpp-request-timeline.html">llama.cpp</a> · <a href="sglang-request-timeline.html">SGLang</a>（三页同一请求、同一骨架，横向读差异最大）。</p>
+    </div>
+    <div>
+      <b>阅读建议</b>
+      <p class="dim">零基础路径：预备知识（P.0–P.3）→ 全景图 → 时间线 ② → 第 0–5 幕顺读；有基础可从全景图直接进入。
+      每幕开头的「对应时间线」可回到甘特图定位，点击甘特图中任意色条可查看该步骤摘要并跳转到对应章节。</p>
+    </div>
+  </div>
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+/* ================================================================
+   源码链接化：把正文中出现的仓库路径链接到 GitHub 对应源码
+   （文件 → blob/，目录 → tree/，统一钉定 CodeWiki 分析的 commit 6df7adc，
+     已对 404 逐类核对：v1/engine 下预处理文件名为 input_processor.py，
+     metrics 位于 entrypoints/serve/instrumentator/；仓库内 docs/ 不在本页链接范围）
+================================================================ */
+(function(){
+  const BASE = 'https://github.com/vllm-project/vllm', REF = '6df7adc';
+  const BLOB_EXT = /\.(py|cu|cuh|cpp|hpp|h|js|mjs|rs|sh|md|txt|json|toml|yaml|yml|proto)$/;
+  /* 缩写 / 相对路径 → 仓库内完整路径 */
+  const MAP = {
+    'launchers/app.py': 'vllm/entrypoints/launchers/app.py',
+    'launchers/api_server/app_state.py': 'vllm/entrypoints/launchers/api_server/app_state.py',
+    'launchers/launcher.py': 'vllm/entrypoints/launchers/launcher.py',
+    'chat_completion/serving.py': 'vllm/entrypoints/openai/chat_completion/serving.py',
+    'breakable_cudagraph.py': 'vllm/compilation/breakable_cudagraph.py',
+    'dp_supervisor.py': 'vllm/entrypoints/openai/dp_supervisor.py',
+    'cohere/': 'vllm/entrypoints/cohere',
+  };
+  /* 花括号展开的三文件 */
+  const BRACE = 'vllm/entrypoints/openai/chat_completion/{api_router,protocol,serving}.py';
+  const BRACE_DIR = 'vllm/entrypoints/openai/chat_completion';
+
+  function urlOf(path){
+    return BASE + '/' + (BLOB_EXT.test(path) ? 'blob' : 'tree') + '/' + REF + '/' + path;
+  }
+  function anchorOf(path, label){
+    const a = document.createElement('a');
+    a.className = 'cl'; a.href = urlOf(path); a.target = '_blank'; a.rel = 'noopener';
+    a.title = '在 GitHub 查看（commit ' + REF + '）';
+    const c = document.createElement('code'); c.textContent = label || path;
+    a.appendChild(c);
+    return a;
+  }
+  function linkifyCode(root){
+    root.querySelectorAll('code').forEach(code => {
+      if (code.closest('a') || code.closest('pre')) return;
+      const raw = code.textContent.trim();
+      if (raw.includes('\n') || raw.includes(' ')) return;
+      if (raw === BRACE){
+        const frag = document.createDocumentFragment();
+        ['api_router.py', 'protocol.py', 'serving.py'].forEach((f, i) => {
+          if (i) frag.appendChild(document.createTextNode(' '));
+          frag.appendChild(anchorOf(BRACE_DIR + '/' + f, f));
+        });
+        code.replaceWith(frag);
+        return;
+      }
+      if (MAP[raw]){ code.replaceWith(anchorOf(MAP[raw], raw)); return; }
+      const t = raw.replace(/\*+$/, '').replace(/\/+$/, '');
+      if (!/^(vllm|csrc)\//.test(t)) return;
+      if (!/^[A-Za-z0-9_.\-/]+$/.test(t)) return;
+      code.replaceWith(anchorOf(t, raw));
+    });
+  }
+  /* 纯文本里出现的短文件名（甘特详情等） */
+  const PLAIN = [
+    ['serve.py', 'vllm/entrypoints/cli/serve.py'],
+    ['arg_utils.py', 'vllm/engine/arg_utils.py'],
+    ['attention/', 'vllm/model_executor/layers/attention'],
+    ['fused_moe/', 'vllm/model_executor/layers/fused_moe'],
+  ];
+  function linkifyPlain(root){
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(n => {
+      if (n.parentElement && n.parentElement.closest('code, a, pre')) return;
+      /* SVG 命名空间内的文本不做 HTML 替换（图表内链接手工包裹） */
+      if (n.parentElement && n.parentElement.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
+      const hit = PLAIN.find(([k]) => n.nodeValue.includes(k));
+      if (!hit) return;
+      const [key, path] = hit;
+      const frag = document.createDocumentFragment();
+      n.nodeValue.split(key).forEach((part, i) => {
+        if (i) frag.appendChild(anchorOf(path, key));
+        if (part) frag.appendChild(document.createTextNode(part));
+      });
+      n.replaceWith(frag);
+    });
+  }
+  window.__linkify = root => { linkifyCode(root); linkifyPlain(root); };
+  window.__linkify(document.querySelector('.wrap'));
+})();
+
+/* ================================================================
+   甘特图引擎：由数据绘制两条时间线，支持点击详情与播放动画
+================================================================ */
+(function(){
+  const CSS = getComputedStyle(document.documentElement);
+  const c = (name) => CSS.getPropertyValue(name).trim();
+  const PH = { p0:c('--p0'), p1:c('--p1'), p2:c('--p2'), p3:c('--p3'), p4:c('--p4'), p5:c('--p5') };
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+  const LABEL_W = 212, ROW_H = 56, TOP = 64, AXIS_H = 34;
+  /* 估算 11px 文本宽度：CJK ≈ 11px，其它 ≈ 6.2px */
+  const textW = s => { let w = 0; for (const ch of s) w += ch.codePointAt(0) > 0x2E80 ? 11 : 6.2; return w; };
+
+  function draw(id, cfg){
+    const host = document.getElementById('svg-'+id);
+    const W = LABEL_W + cfg.span * cfg.ppu + 70;
+    const H = TOP + cfg.lanes.length * ROW_H + AXIS_H;
+    const svg = el('svg', {width:W, height:H, viewBox:`0 0 ${W} ${H}`, role:'img'});
+    const X = t => LABEL_W + (t - cfg.t0) * cfg.ppu;
+
+    // 网格与坐标轴
+    for (let t = cfg.t0; t <= cfg.t1 + 1e-9; t += cfg.step){
+      const x = X(t), major = Math.round((t - cfg.t0)/cfg.step) % 5 === 0;
+      svg.appendChild(el('line',{x1:x, x2:x, y1:TOP-8, y2:H-AXIS_H+4,
+        class: major?'g-grid-major':'g-grid'}));
+      if (major){ const tx = el('text',{x:x, y:H-AXIS_H+22, 'text-anchor':'middle', class:'g-axis'});
+        tx.textContent = cfg.fmt(t); svg.appendChild(tx); }
+    }
+    // 泳道
+    cfg.lanes.forEach((ln,i)=>{
+      const y = TOP + i*ROW_H;
+      if (i%2===0) svg.appendChild(el('rect',{x:8, y:y-ROW_H/2+3, width:W-16, height:ROW_H-6,
+        fill:'var(--bg2)', opacity:.5, rx:6}));
+      const name = el('text',{x:20, y:y-3, class:'g-lane-label'}); name.textContent = ln.name; svg.appendChild(name);
+      if (ln.sub){ const s = el('text',{x:20, y:y+13, class:'g-lane-sub'}); s.textContent = ln.sub; svg.appendChild(s); }
+    });
+
+    // 斜纹 pattern（decode 等重复过程）
+    const defs = el('defs',{});
+    for (const p of ['p3','p4','p2']){
+      const pat = el('pattern',{id:`hatch-${id}-${p}`, width:8, height:8,
+        patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)'});
+      pat.appendChild(el('rect',{width:8, height:8, fill:PH[p], opacity:.28}));
+      pat.appendChild(el('line',{x1:0, x2:0, y1:0, y2:8, stroke:PH[p], 'stroke-width':3.4, opacity:.9}));
+      defs.appendChild(pat);
+    }
+    svg.appendChild(defs);
+
+    // 事件条（标签防重叠布局：条内 → 右侧空隙 → 上/下交错 → 截断）
+    const laneEv = {};
+    cfg.events.forEach((ev, ix) => { (laneEv[ev.lane] = laneEv[ev.lane] || []).push({ev, ix}); });
+    const place = {};
+    for (const lane in laneEv){
+      const arr = laneEv[lane].sort((a,b)=>a.ev.s-b.ev.s);
+      let lastAbove = -1, lastBelow = -1;
+      arr.forEach((o, i) => {
+        const ev = o.ev, lw = ev.label ? textW(ev.label) : 0;
+        if (!lw){ place[o.ix] = {mode:'none'}; return; }
+        const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+        const next = arr[i+1];
+        const rightLimit = next ? X(next.ev.s) - 6 : W - 14;
+        if (w >= lw + 14){ place[o.ix] = {mode:'in'}; return; }
+        if (rightLimit - (x2 + 8) >= lw){ place[o.ix] = {mode:'right'}; return; }
+        // 放不下：尝试条的上方/下方（同行上下两条轨道各自记忆已占用区间）
+        let tx = Math.min(x1, rightLimit - lw);
+        if (tx < LABEL_W + 4) tx = Math.max(x1, LABEL_W + 4);
+        let px = Math.max(tx, lastAbove + 10, lastBelow + 10);
+        if (px + lw <= rightLimit){
+          const useAbove = px >= lastAbove + 10 ? true : false;
+          place[o.ix] = {mode: useAbove ? 'above' : 'below', x: px};
+          if (useAbove) lastAbove = px + lw; else lastBelow = px + lw;
+          return;
+        }
+        // 仍放不下：截断显示（悬浮 title 与点击详情保留全文）
+        const avail = rightLimit - px;
+        if (avail >= 46){
+          let t = ev.label;
+          while (t.length > 2 && textW(t + '…') > avail) t = t.slice(0, -1);
+          place[o.ix] = {mode:'above', x: px, text: t + '…'};
+          lastAbove = px + textW(t + '…');
+        } else place[o.ix] = {mode:'none'};
+      });
+    }
+    const bars = [];
+    cfg.events.forEach((ev,ix)=>{
+      const li = cfg.lanes.findIndex(l=>l.id===ev.lane);
+      if (li<0) return;
+      const y = TOP + li*ROW_H;
+      const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+      const g = el('g',{class:'g-bar', tabindex:0, role:'button',
+        'aria-label': `${ev.label}，${cfg.fmt(ev.s)} 起`});
+      const fill = ev.hatch ? `url(#hatch-${id}-${ev.phase})` : PH[ev.phase];
+      const r = el('rect',{x:x1, y:y-12, width:w, height:24, rx:5, fill, class:'g-bar-fill',
+        stroke: PH[ev.phase], 'stroke-opacity': .55});
+      g.appendChild(r);
+      const p = place[ix] || {mode:'none'};
+      if (ev.label && p.mode !== 'none'){
+        const txt = p.text || ev.label;
+        let t;
+        if (p.mode === 'in'){
+          t = el('text',{x:x1+7, y:y+4, class:'g-bar-label'});
+          t.setAttribute('fill', ev.hatch ? 'var(--ink)' : '#fff');
+        } else if (p.mode === 'right'){
+          t = el('text',{x:x2+7, y:y+4, class:'g-bar-label'});
+        } else if (p.mode === 'above'){
+          t = el('text',{x:p.x, y:y-17, class:'g-bar-out'});
+        } else {
+          t = el('text',{x:p.x, y:y+24, class:'g-bar-out'});
+        }
+        t.textContent = txt; g.appendChild(t);
+      }
+      const ttl = el('title'); ttl.textContent = `${ev.label}（${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}）`;
+      g.appendChild(ttl);
+      g.addEventListener('click', ()=>select(id, ix));
+      g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();select(id,ix);} });
+      svg.appendChild(g); bars.push(g);
+    });
+
+    // 标记线
+    (cfg.markers||[]).forEach(mk=>{
+      const x = X(mk.t), g = el('g',{class:'g-marker'});
+      g.appendChild(el('line',{x1:x, x2:x, y1:TOP-24, y2:H-AXIS_H+4}));
+      const t = el('text',{x:x, y:TOP-32, 'text-anchor':'middle', class:'g-axis'});
+      t.textContent = mk.label; g.appendChild(t); svg.appendChild(g);
+    });
+
+    // 播放扫描线
+    const sweep = el('line',{x1:X(cfg.t0), x2:X(cfg.t0), y1:TOP-8, y2:H-AXIS_H+4, class:'g-sweep', opacity:0});
+    svg.appendChild(sweep);
+    host.appendChild(svg);
+
+    const state = {cfg, bars, sweep, X, raf:null};
+    REG[id] = state;
+
+    // 控件
+    document.querySelector(`[data-play="${id}"]`).addEventListener('click', ()=>play(id));
+    document.querySelector(`[data-reset="${id}"]`).addEventListener('click', ()=>reset(id));
+  }
+
+  const REG = {};
+
+  function select(id, ix){
+    const {cfg, bars} = REG[id];
+    bars.forEach((b,i)=>b.classList.toggle('selected', i===ix));
+    const ev = cfg.events[ix];
+    const d = document.getElementById('detail-'+id);
+    const names = {p0:'启动',p1:'接入',p2:'调度/缓存',p3:'Prefill',p4:'Decode',p5:'输出/流式'};
+    d.innerHTML = `
+      <div class="h"><span class="sw" style="background:${PH[ev.phase]}"></span>
+        ${ev.label}<span class="tm">${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}</span></div>
+      <p style="margin:6px 0 2px">${ev.note||''}</p>
+      ${ev.ch ? `<a href="#${ev.ch}">↓ 跳转到正文：${ev.chName||''}</a>` : ''}`;
+    d.classList.add('on');
+    if (window.__linkify) window.__linkify(d); /* 详情面板内的文件名同样链接化 */
+  }
+
+  function play(id){
+    const st = REG[id]; if (!st) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cancelAnimationFrame(st.raf);
+    const {cfg, bars, sweep, X} = st;
+    const dur = cfg.duration || 16000;
+    const t0 = performance.now();
+    sweep.setAttribute('opacity', .65);
+    (function frame(now){
+      const p = Math.min((now - t0)/dur, 1);
+      const t = cfg.t0 + (cfg.t1 - cfg.t0) * p;
+      sweep.setAttribute('x1', X(t)); sweep.setAttribute('x2', X(t));
+      bars.forEach((b,i)=>{ const ev = cfg.events[i];
+        b.classList.toggle('lit', ev.s <= t); });
+      if (p < 1) st.raf = requestAnimationFrame(frame);
+      else { sweep.setAttribute('opacity', 0); }
+    })(t0);
+  }
+  function reset(id){
+    const st = REG[id]; if (!st) return;
+    cancelAnimationFrame(st.raf);
+    st.bars.forEach(b=>b.classList.remove('lit','selected'));
+    st.sweep.setAttribute('opacity', 0);
+    document.getElementById('detail-'+id).classList.remove('on');
+  }
+
+  /* ---------------- 时间线 ①：启动 ---------------- */
+  draw('start', {
+    t0:0, t1:42, span:42, ppu:52, step:1, duration:9000,
+    fmt: t => t+'s',
+    lanes:[
+      {id:'cli',  name:'CLI / 配置'},
+      {id:'api',  name:'API 进程'},
+      {id:'core', name:'EngineCore 进程'},
+      {id:'load', name:'模型加载（CPU→GPU）'},
+      {id:'comp', name:'编译与捕获（GPU）'},
+    ],
+    events:[
+      {lane:'cli', s:0, e:0.6, phase:'p0', label:'EngineArgs → VllmConfig 校验', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'几十个命令行开关折叠成 EngineArgs（定义与全部 argparse 都在 arg_utils.py），再校验归一化成一族子配置（缓存 / 调度 / 编译 / 并行）。配置一定，后面每一步都按它走。'},
+      {lane:'api', s:0.6, e:1.1, phase:'p0', label:'build_app / init_app_state', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'FastAPI 应用在此搭好：挂路由、注入引擎客户端与聊天模板。Uvicorn 还没开始监听，服务仍不可访问。'},
+      {lane:'core', s:1.1, e:1.8, phase:'p0', label:'子进程启动 + ZMQ 通道', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'拉起（spawn）EngineCore 子进程（真正驱动 GPU 的那个），两边用 ZeroMQ 连成一对管道。为什么必须拆进程，见第 1 幕的 GIL 解释。'},
+      {lane:'load', s:1.8, e:18, phase:'p0', label:'权重加载（TP 切分 · meta device · 量化重排）', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'读 safetensors 权重；TP&gt;1 时每张卡只加载自己那一片。meta device 先搭骨架再填数据，避免内存双份峰值。'},
+      {lane:'core', s:18, e:19.5, phase:'p0', label:'显存剖析 → 确定 KV 块数', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'假前向测出峰值激活，剩余显存一次性划成 KV 块池。块数从此固定——服务的并发上限在这一刻物理定型。'},
+      {lane:'comp', s:19.5, e:30, phase:'p0', label:'分段编译（torch.compile，命中缓存可跳过）', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'静态段按形状区间编译，产物按哈希落盘，命中就跳过编译。形状是什么、缓存放哪、复用要不要 CPU——见第 0 幕 0.3。'},
+      {lane:'comp', s:30, e:38, phase:'p0', label:'CUDA Graph 捕获 ×N 尺寸', ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'对每个批量尺寸把「整段前向的 kernel 序列」预录成一张图，decode 之后每步只需一次回放。为什么值得，见第 4 幕。'},
+      {lane:'comp', s:38, e:40, phase:'p0', label:'JIT kernel 预热', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'DeepGEMM / FlashAttention / Triton 这些用到才编译的 kernel，此刻提前编译并 autotune。别让第一个用户替所有人付账。'},
+      {lane:'api', s:40, e:40.5, phase:'p0', label:'/health 就绪', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'Uvicorn 绑定端口开始监听，/health 返回 200：kubelet（或裸机部署的负载均衡器）确认就绪，把真实流量切进来。此刻起，在线路径上只剩「查表与回放」。'},
+    ],
+    markers:[{t:19.5, label:'块池定型'},{t:40, label:'服务就绪'}],
+  });
+
+  /* ---------------- 时间线 ②：请求生命周期 ---------------- */
+  draw('main', {
+    t0:0, t1:1000, span:1000, ppu:2.45, step:25, duration:20000,
+    fmt: t => t+'ms',
+    lanes:[
+      {id:'c1', name:'客户端 · R1', sub:'~800 tok 提示词 · CPU'},
+      {id:'c2', name:'客户端 · R2', sub:'~700 tok，同系统提示词 · CPU'},
+      {id:'c3', name:'客户端 · R3', sub:'~600 tok，晚到 · CPU'},
+      {id:'api', name:'API 进程', sub:'FastAPI + AsyncLLM · CPU'},
+      {id:'pro', name:'API · InputProcessor', sub:'分词 / 入队 · CPU'},
+      {id:'sch', name:'EngineCore · Scheduler', sub:'组批 / 块管理 · CPU'},
+      {id:'gpu', name:'GPU · ModelRunner', sub:'前向 / 采样 · GPU'},
+      {id:'kv',  name:'KV Cache 块池', sub:'GPU 显存池 · CPU 簿记'},
+      {id:'out', name:'API · Detokenizer', sub:'解分词 / SSE 流式 · CPU'},
+    ],
+    events:[
+      /* ---- R1 ---- */
+      {lane:'c1', s:0, e:3, phase:'p1', label:'POST /v1/chat/completions', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'用户发出请求：messages 数组（系统提示词 + 问题）+ 采样参数 + stream=true。此刻只到网络和 API 进程，GPU 毫不知情。'},
+      {lane:'api', s:3, e:9, phase:'p1', label:'协议校验 + chat 模板渲染', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'两道处理：按 OpenAI 规范校验字段（非法即 4xx），再用模型自带的聊天模板把 messages 压平成一条字符串。'},
+      {lane:'api', s:9, e:11, phase:'p1', label:'generate() → ZMQ', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'AsyncLLM.generate() 被调用：它持有 InputProcessor（分词）与 OutputProcessor（解分词），随后经 ZeroMQ 把 EngineCoreRequest 交给引擎进程；API 进程从此只等着收 token id。'},
+      {lane:'pro', s:11, e:15, phase:'p1', label:'R1 tokenize', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'API 进程的 InputProcessor 把 prompt 切成 800 个 token id，打包成 EngineCoreRequest 投入 waiting 队列——请求从此只是一串整数。'},
+      {lane:'sch', s:15, e:18, phase:'p2', label:'前缀检查 + 组批', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'调度器决定这一步 GPU 算什么：按块哈希查前缀缓存（R1 是第一个，无命中），再把 prefill 按 token 预算排进本步。'},
+      {lane:'kv', s:18, e:20, phase:'p2', label:'分配 50 块', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'从块池取 50 个空闲块（800 ÷ 16）挂到 R1 的块表上。之后注意力 kernel 就靠这张表跳着读。'},
+      {lane:'gpu', s:18, e:78, phase:'p3', label:'R1 Prefill 前向（800 tok）', ch:'ch3', chName:'第 3 幕 · Prefill',
+        note:'800 个 token 一次性并行通过全部 L 层，算力受限，是 TTFT 的大头。逐层拆解见第 3 幕。'},
+      {lane:'gpu', s:78, e:81, phase:'p4', label:'采样', ch:'ch3', chName:'第 3 幕 · Prefill',
+        note:'只把末位的隐藏向量投到词表得到 logits，再采样出第一个 token——800 个位置只产出 1 个词。'},
+      {lane:'sch', s:81, e:83, phase:'p2', label:'R1 → RUNNING', ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'R1 转为 RUNNING：此后每步只贡献 1 个 token，与别的请求挤进同一个 decode 批。'},
+      {lane:'out', s:81, e:93, phase:'p5', label:'增量解码 → 首个 SSE 帧', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'API 进程的 OutputProcessor 只解新增的 token（不重解全序列），UTF-8 缓冲防半个汉字，再封成 SSE 帧经回程送回。'},
+      {lane:'c1', s:93, e:96, phase:'p5', label:'首帧到达', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'TTFT ≈ 96ms：排队分词 18 + prefill 63 + 回流 15。长提示词时它近似正比于提示词长度。'},
+      /* ---- R1 decode + R2 到达 ---- */
+      {lane:'gpu', s:83, e:128, phase:'p4', label:'decode ×4（批=R1）', hatch:true, ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'引擎步循环开跑，此刻批里只有 R1。每步五拍的细节见第 4 幕。'},
+      {lane:'c2', s:120, e:123, phase:'p1', label:'R2 POST', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第二个用户到达。它的系统提示词与 R1 一字不差——几毫秒后的前缀检查会白捡一大截。'},
+      {lane:'api', s:123, e:129, phase:'p1', label:'R2 校验+渲染', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'API 进程独立处理 R2，完全不影响引擎进程里 R1 的 decode 节拍。'},
+      {lane:'pro', s:130, e:134, phase:'p1', label:'R2 tokenize', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'API 进程切成约 700 个 token id，进 waiting 队列等调度器划 prefill 预算。'},
+      {lane:'sch', s:134, e:138, phase:'p2', label:'前缀命中！', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'块哈希命中：R2 开头与 R1 相同的那些块（16 token 一块）直接复用 R1 的物理块——既免算，也免存。'},
+      {lane:'gpu', s:138, e:176, phase:'p3', label:'R2 Prefill（chunk 1/2，512 tok）', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'chunked prefill：剩余提示词按预算切块，算完第一块就先出首 token。代价是 R1 的 decode 让一步路。'},
+      {lane:'out', s:176, e:186, phase:'p5', label:'R2 首 chunk', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'TTFT ≈ 66ms（186 − 120），比 R1 短：一半靠前缀缓存免算，一半靠 chunked prefill 只算第一块。'},
+      {lane:'gpu', s:186, e:604, phase:'p4', label:'decode ×35（批=R1+R2）', hatch:true, ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'连续批的日常形态：两个请求的 token 拼进同一个批，权重搬运一次喂两个人。'},
+      {lane:'kv', s:20, e:700, phase:'p2', label:'追加 KV 块（每 16 tok 一块）', hatch:true, ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'每写满 16 个 token 才多借一块，显存按需增长。池子将满时的排队与抢占见第 2 幕。'},
+      /* ---- R3 到达 + R1 完成 ---- */
+      {lane:'c3', s:600, e:603, phase:'p1', label:'R3 POST', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第三个用户到达。它的接入段（校验/渲染、分词、前缀检查）与 R1 相同，时间线上省略；连续批里没有「批已满」这回事——它会在下一个步边界自动补位。'},
+      {lane:'gpu', s:618, e:656, phase:'p3', label:'R3 Prefill（600 tok）', ch:'ch2', chName:'第 2 幕 · 调度',
+        note:'600 token 插进某个引擎步，那一步 R1/R2 的 decode 各多等一次前向——prefill 与 decode 混跑的小代价。'},
+      {lane:'sch', s:700, e:703, phase:'p2', label:'R1 检出 EOS → FINISHED', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'采样出 EOS（或命中 stop 串、达到上限），R1 转 FINISHED，52 个 token 已全部送达。'},
+      {lane:'kv', s:703, e:706, phase:'p2', label:'R1 块回收', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'块还池；可复用的前缀不立即释放，而是按块哈希留在前缀缓存里、按 LRU 留驻——R1 虽走，余温犹存。'},
+      {lane:'out', s:700, e:712, phase:'p5', label:'R1 终帧（stop+usage）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'finish_reason=stop + usage 统计 + [DONE]，客户端据此知道回复完整、可以关连接。'},
+      {lane:'c1', s:712, e:716, phase:'p5', label:'R1 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'端到端 ≈716ms = TTFT 96 + 52 token × 平均 11.92ms（≈620ms）。并发计数减一，下一个请求即刻可以入场。'},
+      /* ---- 收尾段 ---- */
+      {lane:'gpu', s:716, e:1000, phase:'p4', label:'decode ×N（批随到随走）', hatch:true, ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'批随到随走：R1 退出后缩为 R2+R3，R2 也在 940ms 退出，最后只剩 R3 独自解码。'},
+      {lane:'c2', s:940, e:948, phase:'p5', label:'R2 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'同样的死亡流程：块回收、块哈希留驻、槽位释放。它的 KV 遗产继续留在缓存里等下一个同前缀请求。'},
+      {lane:'c3', s:960, e:1000, phase:'p5', label:'R3 仍在流式接收…', hatch:true, ch:'ch4', chName:'第 4 幕 · Decode',
+        note:'时间线在这里开放结束——真实服务里，这个循环 7×24 不停转。'},
+    ],
+    markers:[
+      {t:96,  label:'TTFT R1'},
+      {t:186, label:'TTFT R2'},
+      {t:716, label:'R1 完成'},
+    ],
+  });
+})();
+</script>
+<script>
+/* ================================================================
+   学习层：阅读进度 · 先猜后看 · 幕末自测勾选（localStorage 持久化）
+================================================================ */
+(function(){
+  var PAGE = (location.pathname.split('/').pop() || 'page').replace(/\.html?$/i, '');
+  var KEY  = 'wb-learn:' + PAGE;
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
+  function save(o){ try { localStorage.setItem(KEY, JSON.stringify(o)); } catch(e){} }
+  var state = load();
+
+  /* 1) 顶部阅读进度条 */
+  var bar = document.createElement('div');
+  bar.className = 'lp-bar';
+  document.body.appendChild(bar);
+  function tick(){
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, h.scrollTop / max) : 0).toFixed(4) + ')';
+  }
+  addEventListener('scroll', tick, {passive:true});
+  addEventListener('resize', tick);
+  tick();
+
+  /* 2) 收集可勾选的幕（带自测块的） */
+  var secs = Array.prototype.filter.call(
+    document.querySelectorAll('section.ch[id]'),
+    function(s){ return !!s.querySelector('.sc-foot'); });
+
+  /* 3) 导航勾标 + 计数 */
+  var nav = document.querySelector('nav.phases');
+  var links = nav ? Array.prototype.slice.call(nav.querySelectorAll('a')) : [];
+  links.forEach(function(a){
+    var id = (a.getAttribute('href') || '').replace('#', '');
+    a.setAttribute('data-sec', id);
+    var s = document.createElement('span');
+    s.className = 'nt'; s.textContent = '✓';
+    a.appendChild(s);
+  });
+  var counter = document.createElement('span');
+  counter.className = 'lp-count';
+  if (nav) nav.appendChild(counter);
+
+  function paint(){
+    var done = 0;
+    secs.forEach(function(sec){
+      var on = !!state[sec.id];
+      if (on) done++;
+      sec.classList.toggle('is-learned', on);
+      var b = sec.querySelector('.lp-mark');
+      if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    links.forEach(function(a){
+      a.classList.toggle('learned', !!state[a.getAttribute('data-sec')]);
+    });
+    counter.textContent = '已掌握 ' + done + '/' + secs.length + ' 节';
+  }
+
+  /* 4) 每幕末的「我懂了」按钮 */
+  secs.forEach(function(sec){
+    var foot = sec.querySelector('.sc-foot');
+    if (!foot) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lp-mark';
+    btn.innerHTML = '<span class="lp-tick">✓</span>这一幕我懂了';
+    btn.addEventListener('click', function(){
+      state[sec.id] = !state[sec.id];
+      save(state); paint();
+    });
+    foot.appendChild(btn);
+  });
+
+  /* 5) 先猜后看 */
+  Array.prototype.forEach.call(document.querySelectorAll('.guess'), function(g){
+    var opts = Array.prototype.slice.call(g.querySelectorAll('.gopt'));
+    var ans  = parseInt(g.getAttribute('data-ans'), 10);
+    opts.forEach(function(o, i){
+      o.addEventListener('click', function(){
+        if (g.classList.contains('done')) return;
+        opts.forEach(function(x, j){
+          if (j === ans) x.classList.add('ok');
+          else if (j === i) x.classList.add('no');
+        });
+        g.classList.add('done');
+      });
+    });
+  });
+
+  paint();
+})();
+</script>
+<script>
+/* ==== 第七轮统一补丁 ==== */
+(function(){
+  'use strict';
+  /* 甘特图：位置指示条 + 鼠标拖动平移 + 点击色条后把详情带进视野 */
+  Array.prototype.forEach.call(document.querySelectorAll('.gantt-scroll'), function(sc){
+    if (sc.getAttribute('data-pan') === '1') return;
+    sc.setAttribute('data-pan', '1');
+
+    var swipe = document.createElement('div');
+    swipe.className = 'gantt-swipe';
+    swipe.innerHTML = '<span class="hint-a">← 左右拖动 / 横向滚动，查看完整时间线 →</span>' +
+      '<span class="track"><i class="thumb"></i></span>';
+    sc.parentNode.insertBefore(swipe, sc.nextSibling);
+
+    var thumb = swipe.querySelector('.thumb');
+    var hint = swipe.querySelector('.hint-a');
+    function sync(){
+      var maxW = sc.scrollWidth - sc.clientWidth;
+      swipe.style.display = maxW > 8 ? 'flex' : 'none';
+      if (maxW <= 8) return;
+      var w = Math.max(14, sc.clientWidth * sc.clientWidth / sc.scrollWidth);
+      var left = (sc.scrollLeft / maxW) * (sc.clientWidth - w);
+      thumb.style.width = w + 'px';
+      thumb.style.left = left + 'px';
+      hint.textContent = sc.scrollLeft < 6
+        ? '← 左右拖动 / 横向滚动，查看完整时间线 →'
+        : (sc.scrollLeft >= maxW - 6 ? '← 已到最右端，拖回起点看并发段' : '← 继续向右拖动，后面还有事件');
+    }
+    sc.addEventListener('scroll', sync, {passive:true});
+    window.addEventListener('resize', sync);
+    sync();
+    setTimeout(sync, 400);
+    if (window.ResizeObserver) { try { new ResizeObserver(sync).observe(sc); } catch (e) {} }
+
+    var down = false, moved = false, sx = 0, sl = 0;
+    sc.addEventListener('pointerdown', function(e){
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      down = true; moved = false; sx = e.clientX; sl = sc.scrollLeft;
+      sc.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', function(e){
+      if (!down) return;
+      var dx = e.clientX - sx;
+      if (Math.abs(dx) > 4) moved = true;
+      if (moved) sc.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', function(){
+      if (down) { down = false; sc.classList.remove('dragging'); }
+    });
+    sc.addEventListener('click', function(e){
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+  });
+
+  /* 色条详情展开后滚进视野（面板在图下方，窄屏上不然要自己找） */
+  Array.prototype.forEach.call(document.querySelectorAll('.evt-detail'), function(d){
+    if (d.getAttribute('data-watch') === '1') return;
+    d.setAttribute('data-watch', '1');
+    new MutationObserver(function(){
+      if (d.classList.contains('on')) d.scrollIntoView({block:'nearest', behavior:'smooth'});
+    }).observe(d, {attributes:true, attributeFilter:['class']});
+  });
+
+  /* 外链统一新窗口打开，避免读者在源码站里弄丢教程 */
+  function fixLinks(root){
+    var list = (root || document).querySelectorAll('a[href^="http"]');
+    Array.prototype.forEach.call(list, function(a){
+      if (!a.target) a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    });
+  }
+  fixLinks(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      Array.prototype.forEach.call(m.addedNodes || [], function(n){
+        if (n.nodeType === 1) fixLinks(n);
+      });
+    });
+  }).observe(document.body, {childList:true, subtree:true});
+})();
+</script>
+<script>
+/* ================================================================
+   4.3 CUDA Graph 捕获/回放交互演示
+   双泳道时间线 + 图池卡片：
+   eager 逐个 launch（带间隙）→ capture stream 逐尺寸录图 → replay 一次提交
+   示例与正文对齐：batch=27 → 选最小已捕获尺寸 32 → pad 5 槽
+================================================================ */
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const root = $('cg-demo');
+  if (!root) return;
+  const cpuTrack = $('cgdCpu'), gpuTrack = $('cgdGpu'), ph = $('cgdPh'),
+        badge = $('cgdBadge'), modeTxt = $('cgdMode'), chip = $('cgdChip'),
+        legendEl = $('cgdLegend'), bufEl = $('cgdBuf'), slotsEl = $('cgdSlots'),
+        poolEl = $('cgdPool'), cmpEl = $('cgdCmp'), cmpEager = $('cgdCmpEager'), cmpFill = $('cgdCmpFill'),
+        capChip = $('cgdCapChip'), capTitle = $('cgdCapTitle'), capText = $('cgdCapText'),
+        btnPlay = $('cgdPlay'), btnPrev = $('cgdPrev'), btnNext = $('cgdNext'), btnReset = $('cgdReset'),
+        dotsEl = $('cgdDots');
+
+  const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const SIZES = [1,2,4,8,16,32,64,128,256,512];
+  const REAL = 27, PICK_IDX = 5;   /* batch=27 → 选 bs=32（第 6 张卡），pad 32−27=5 槽 */
+  const KER = [
+    {n:'K1', name:'qkv_proj',   c:'--p1'},
+    {n:'K2', name:'flash_attn', c:'--p4'},
+    {n:'K3', name:'o_proj',     c:'--p1'},
+    {n:'K4', name:'gate_up',    c:'--p2'},
+    {n:'K5', name:'SiLU·mul',   c:'--p2'},
+    {n:'K6', name:'down_proj',  c:'--p2'},
+    {n:'K7', name:'all_reduce', c:'--p5'},
+    {n:'K8', name:'sample',     c:'--p0'},
+  ];
+  const kCol = k => 'color-mix(in srgb, var(' + k.c + ') 80%, transparent)';
+
+  /* ---------- 静态部件 ---------- */
+  KER.forEach((k, i) => {
+    const it = document.createElement('span'); it.className = 'cgd-lg';
+    it.innerHTML = '<span class="sw" style="background:color-mix(in srgb,var(' + k.c + ') 75%,transparent)"></span>' + k.n + ' ' + k.name;
+    legendEl.appendChild(it);
+  });
+  const hg = document.createElement('span'); hg.className = 'cgd-lg';
+  hg.innerHTML = '<span class="sw hatch"></span>launch 间隙 ≈5–10µs/次';
+  legendEl.appendChild(hg);
+
+  const NSLOT = 32, slotEls = [];
+  for (let i = 0; i < NSLOT; i++) {
+    const s = document.createElement('div'); s.className = 'cgd-slot empty';
+    slotsEl.appendChild(s); slotEls.push(s);
+  }
+
+  const cards = [];
+  SIZES.forEach(bs => {
+    const c = document.createElement('div'); c.className = 'cgd-card ghost'; c.setAttribute('role', 'listitem');
+    let dots = ''; for (let j = 0; j < 8; j++) dots += '<i class="gd"></i>';
+    c.innerHTML = '<span class="bs">bs=' + bs + '</span><span class="dots">' + dots + '</span>';
+    poolEl.appendChild(c); cards.push(c);
+  });
+
+  cmpFill.innerHTML = '<span class="cgd-cs l" style="width:22.6%"></span>';
+  for (let i = 0; i < 8; i++) {
+    const k = document.createElement('span'); k.className = 'cgd-cs k show'; k.style.flex = '1';
+    cmpFill.appendChild(k);
+  }
+
+  /* ---------- 调度器 ---------- */
+  let timers = [], gen = 0, cur = -1, playing = false;
+  function at(ms, fn){ const g = gen; const t = setTimeout(() => { if (g === gen) fn(); }, ms); timers.push(t); }
+  function clearTimers(){ gen++; timers.forEach(clearTimeout); timers = []; }
+  function mk(cls, css, html){ const d = document.createElement('div'); d.className = cls; if (css) d.style.cssText = css; if (html != null) d.innerHTML = html; return d; }
+  function pop(el, parent){ (parent || gpuTrack).appendChild(el); void el.offsetWidth; el.classList.add('show'); }
+  function phHide(){ ph.style.transition = 'none'; ph.style.opacity = '0'; ph.style.left = '0%'; }
+  function clearTracks(){ cpuTrack.innerHTML = ''; gpuTrack.innerHTML = ''; phHide(); }
+  function clearFly(){ root.querySelectorAll('.cgd-fly').forEach(n => n.remove()); }
+  function sweep(dur){
+    if (RM || dur <= 0) return;
+    ph.style.transition = 'none'; ph.style.left = '0%'; ph.style.opacity = '1';
+    void ph.offsetWidth;
+    ph.style.transition = 'left ' + dur + 'ms linear';
+    ph.style.left = '100%';
+  }
+  function setBadge(cls, text){ badge.className = 'cgd-badge' + (cls ? ' ' + cls : ''); modeTxt.textContent = text; }
+  function showReq(t){ chip.hidden = false; chip.textContent = t; }
+  function hideReq(){ chip.hidden = true; }
+  function hideCmp(){ cmpEl.hidden = true; }
+  function setSlots(mode){
+    slotEls.forEach((s, i) => { s.className = 'cgd-slot ' + (mode === 'fill' ? (i < REAL ? 'real' : 'pad') : mode); });
+  }
+  function fillDots(card){
+    const ds = card.querySelectorAll('.gd');
+    KER.forEach((k, i) => { if (ds[i]) { ds[i].style.background = kCol(k); ds[i].classList.add('on'); } });
+  }
+  function poolReset(){
+    cards.forEach(c => {
+      c.className = 'cgd-card ghost';
+      c.querySelectorAll('.gd').forEach(d => { d.style.background = ''; d.classList.remove('on'); });
+    });
+  }
+  function poolDone(){ cards.forEach(c => { c.className = 'cgd-card done'; fillDots(c); }); }
+
+  /* 捕获动画：kernel 色点从 GPU 泳道飞进图卡片对应的圆点 */
+  function fly(fromEl, toEl, color){
+    if (!toEl) return;
+    if (RM || !fromEl || !fromEl.isConnected) { toEl.classList.add('on'); toEl.style.background = color; return; }
+    const r = root.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    const d = mk('cgd-fly'); d.style.background = color;
+    d.style.left = (a.left - r.left + a.width / 2 - 5) + 'px';
+    d.style.top  = (a.top  - r.top  + a.height / 2 - 5) + 'px';
+    root.appendChild(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!d.isConnected) return;
+      d.style.transform = 'translate(' + (b.left - r.left + b.width / 2 - (a.left - r.left + a.width / 2)) + 'px,'
+                                 + (b.top  - r.top  + b.height / 2 - (a.top  - r.top  + a.height / 2)) + 'px) scale(.55)';
+      d.style.opacity = '.85';
+    }));
+    const g = gen;
+    setTimeout(() => {
+      d.remove();
+      if (g === gen && toEl.isConnected) { toEl.classList.add('on'); toEl.style.background = color; }
+    }, 430);
+  }
+
+  /* eager 跑一遍：CPU 逐个 L1..L8，GPU kernel 之间留 launch 间隙 */
+  function runEager(opts){
+    const STAG = 430, LEAD = 380;
+    for (let i = 0; i < 8; i++) {
+      const left = 3 + i * 12;
+      let tPill = i * STAG, tKer = tPill + LEAD;
+      if (RM) { tPill = i * 160; tKer = tPill; }
+      at(tPill, () => {
+        const p = mk('cgd-lp cgd-frag', 'left:' + Math.max(0.6, left - 7.4) + '%', (opts.rec ? '<span class="recdot"></span>' : '') + 'L' + (i + 1));
+        pop(p, cpuTrack);
+      });
+      at(tKer, () => {
+        if (i > 0) {
+          const gEl = mk('cgd-gap cgd-frag' + (opts.soft ? ' soft' : ''), 'left:calc(' + (3 + (i - 1) * 12) + '% + var(--ckw)); width:var(--cgw)');
+          pop(gEl, gpuTrack);
+        }
+        const k = mk('cgd-kn cgd-frag', 'left:' + left + '%; width:var(--ckw)', KER[i].n);
+        k.style.setProperty('--kc', 'var(' + KER[i].c + ')');
+        pop(k, gpuTrack);
+        if (opts.onKernel) opts.onKernel(i, k);
+      });
+    }
+    sweep(7 * STAG + LEAD + 420);
+  }
+
+  /* replay：一次调用，kernel 首尾相接、无间隙 */
+  function runReplay(){
+    const p = mk('cgd-lp cgd-lp-wide cgd-frag', '', 'replay()');
+    p.style.left = '1%'; pop(p, cpuTrack);
+    for (let i = 0; i < 8; i++) {
+      at(RM ? i * 60 : 200 + i * 160, () => {
+        const k = mk('cgd-kn cgd-frag', 'left:' + (16 + i * 8.6) + '%; width:var(--ckw2)', KER[i].n);
+        k.style.setProperty('--kc', 'var(' + KER[i].c + ')');
+        pop(k, gpuTrack);
+      });
+    }
+    sweep(1750);
+  }
+
+  /* 快进捕获时的残影闪现 */
+  function flurry(){
+    if (RM) return;
+    for (let i = 0; i < 8; i++) {
+      at(i * 45, () => {
+        const k = mk('cgd-kn fl', 'left:' + (4 + i * 11) + '%; width:var(--ckw)', KER[i].n);
+        k.style.setProperty('--kc', 'var(' + KER[i].c + ')');
+        gpuTrack.appendChild(k);
+        setTimeout(() => { if (k.parentNode) k.parentNode.removeChild(k); }, 500);
+      });
+    }
+  }
+  function montage(){
+    const cyc = RM ? 200 : 540;
+    sweep((SIZES.length - 1) * cyc + 300);
+    for (let s = 1; s < SIZES.length; s++) {
+      const t0 = (s - 1) * cyc;
+      at(t0, () => {
+        modeTxt.textContent = '● 捕获中 · bs=' + SIZES[s] + ' …';
+        cards[s].classList.add('rec');
+        flurry();
+      });
+      at(t0 + cyc - 110, () => { cards[s].classList.remove('rec'); cards[s].classList.add('done'); fillDots(cards[s]); });
+    }
+  }
+
+  /* eager vs replay 对比条：kernel 3µs / launch 7µs 的示意比例 */
+  function buildCmp(){
+    cmpEl.hidden = false;
+    cmpEager.innerHTML = '';
+    cmpFill.style.transition = 'none'; cmpFill.style.width = '0%';
+    void cmpFill.offsetWidth;
+    cmpFill.style.transition = '';
+    const segs = [];
+    for (let i = 0; i < 8; i++) { segs.push('k'); if (i < 7) segs.push('g'); }
+    segs.forEach((t, i) => {
+      const d = document.createElement('span');
+      d.className = 'cgd-cs ' + t;
+      d.style.width = (t === 'k' ? 4.1 : 9.6) + '%';
+      cmpEager.appendChild(d);
+      at(RM ? 0 : i * 45 + 80, () => d.classList.add('show'));
+    });
+    at(RM ? 100 : segs.length * 45 + 260, () => { cmpFill.style.width = '42.5%'; });
+  }
+
+  /* ---------- 八个步骤 ---------- */
+  const STEPS = [
+    { title:'初始化', dur:3400, badge:['', '初始化'],
+      cap:'启动时读取 cudagraph_capture_sizes：要为其中每个批量尺寸各录一份「整段前向的 kernel 序列」',
+      enter(){
+        poolReset(); hideReq(); hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('empty');
+        at(400, () => root.classList.add('hl-cfg'));
+        at(1600, () => root.classList.remove('hl-cfg'));
+      } },
+    { title:'预热（bs=1）', dur:5800, badge:['b-warm', 'warmup · eager · bs=1'],
+      cap:'先以 eager 模式跑一遍 warmup，并分配「地址固定」的输入/输出 buffer——之后图里烙的就是这些指针',
+      enter(){
+        poolReset(); hideReq(); hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('empty');
+        runEager({ rec:false, soft:false });
+      } },
+    { title:'捕获（bs=1）', dur:7000, badge:['b-rec', '● 捕获中 · bs=1'],
+      cap:'换到 capture stream 再跑一遍：kernel 照常执行，但每次 launch 被记进图 bs=1，整段序列就此固化',
+      enter(){
+        poolReset(); hideReq(); hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('dummy');
+        const card = cards[0];
+        at(300, () => card.classList.add('rec'));
+        runEager({ rec:true, soft:true, onKernel(i, kEl){
+          at(160, () => fly(kEl, card.querySelectorAll('.gd')[i], kCol(KER[i])));
+        }});
+        at(4700, () => { card.classList.remove('rec'); card.classList.add('done'); fillDots(card); });
+      } },
+    { title:'批量捕获（快进）', dur:5800, badge:['b-rec', '● 捕获中 · 快进'],
+      cap:'对其余尺寸 2,4,8,…,512 重复「warmup + 录制」，攒齐整柜图',
+      enter(){
+        hideReq(); hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('dummy');
+        cards[0].className = 'cgd-card done'; fillDots(cards[0]);
+        for (let s = 1; s < cards.length; s++) cards[s].className = 'cgd-card ghost';
+        montage();
+      } },
+    { title:'捕获完成', dur:3800, badge:['b-ready', '图池就绪'],
+      cap:'每个尺寸一份现成序列，所有图共享同一显存池；此后推理只查表、不再捕获',
+      enter(){
+        hideReq(); hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('dummy');
+        poolDone();
+      } },
+    { title:'请求到达（batch=27）', dur:4600, badge:['b-run', '推理 · decode'],
+      cap:'decode 阶段来了 27 个并发请求：没有正好 bs=27 的图，得挑一张现成的',
+      enter(){
+        hideCmp();
+        bufEl.classList.remove('show-g'); setSlots('dummy');
+        poolDone(); showReq('请求到达：batch = 27');
+        for (let j = 0; j <= PICK_IDX; j++) {
+          at(500 + j * 300, () => {
+            cards.forEach(c => c.classList.remove('scan'));
+            cards[j].classList.add('scan');
+          });
+        }
+        at(500 + (PICK_IDX + 1) * 300, () => {
+          cards.forEach(c => c.classList.remove('scan'));
+          cards[PICK_IDX].classList.add('active');
+        });
+      } },
+    { title:'选图 + padding', dur:5000, badge:['b-run', '推理 · decode · pad'],
+      cap:'取 ≥27 的最小已捕获尺寸 32：输入拷进固定 buffer，尾部 5 个空位用 padding 挡掉',
+      enter(){
+        hideCmp(); poolDone();
+        cards[PICK_IDX].classList.add('active');
+        bufEl.classList.add('show-g'); setSlots('fill');
+        showReq('挑 ≥27 的最小已捕获图：bs=32 → 输入 pad 到 32');
+      } },
+    { title:'一次 replay()', dur:7600, badge:['b-run', '推理 · replay'],
+      cap:'graph_runners[32].replay()：一次调用回放整段 kernel 序列，CPU 不再逐个下发——launch 间隙全部消失',
+      enter(){
+        poolDone();
+        cards[PICK_IDX].classList.add('active', 'pulse');
+        bufEl.classList.add('show-g'); setSlots('fill');
+        showReq('graph_runners[32].replay()');
+        runReplay();
+        at(2400, buildCmp);
+      } },
+  ];
+
+  /* ---------- 步骤圆点与控制 ---------- */
+  const dotBtns = [];
+  STEPS.forEach((st, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cgd-sdot';
+    b.setAttribute('aria-label', '第' + (i + 1) + '步：' + st.title);
+    b.addEventListener('click', () => { playing = false; syncPlayBtn(); enter(i); });
+    dotsEl.appendChild(b); dotBtns.push(b);
+  });
+
+  function updateDots(){
+    dotBtns.forEach((b, i) => {
+      b.classList.toggle('on', i === cur);
+      if (i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  }
+  function updateNav(){ btnPrev.disabled = cur === 0; btnNext.disabled = cur === STEPS.length - 1; }
+  function syncPlayBtn(){ btnPlay.textContent = playing ? '暂停' : '播放'; }
+
+  function enter(i){
+    clearTimers(); clearFly();
+    cur = i;
+    const st = STEPS[i];
+    clearTracks();
+    capChip.textContent = (i + 1) + '/' + STEPS.length;
+    capTitle.textContent = st.title;
+    capText.textContent = st.cap;
+    setBadge(st.badge[0], st.badge[1]);
+    updateDots(); updateNav();
+    st.enter();
+    if (playing) at(st.dur, () => {
+      if (playing && cur === i) {
+        if (cur < STEPS.length - 1) enter(cur + 1);
+        else { playing = false; syncPlayBtn(); }
+      }
+    });
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (playing) { playing = false; clearTimers(); syncPlayBtn(); return; }
+    playing = true; syncPlayBtn();
+    enter(cur >= STEPS.length - 1 ? 0 : cur);
+  });
+  btnPrev.addEventListener('click', () => { playing = false; syncPlayBtn(); if (cur > 0) enter(cur - 1); });
+  btnNext.addEventListener('click', () => { playing = false; syncPlayBtn(); if (cur < STEPS.length - 1) enter(cur + 1); });
+  btnReset.addEventListener('click', () => { playing = false; syncPlayBtn(); enter(0); });
+
+  enter(0);
+})();
+</script>
+
+<script>
+document.querySelectorAll('#lab .save-src').forEach(button => {
+  button.addEventListener('click', () => {
+    const text = button.previousElementSibling.querySelector('code').textContent;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text+'\n'], {type:'text/plain;charset=utf-8'}));
+    link.download = button.dataset.file;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+</body>
+</html>

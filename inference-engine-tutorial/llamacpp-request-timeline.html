@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>llama.cpp 请求生命周期时间线 — 一个请求从 prompt 到回复（本地推理版）</title>
+<style>
+:root{
+  --bg:#fafaf9; --bg2:#f4f4f3; --card:#ffffff; --ink:#1c1917; --ink2:#57534e; --ink3:#6e6862;
+  --line:#e7e5e4; --line2:#d6d3d1;
+  --p0:#64748b; --p0b:#f1f5f9;
+  --p1:#2563eb; --p1b:#eff6ff;
+  --p2:#7c3aed; --p2b:#f5f3ff;
+  --p3:#ea580c; --p3b:#fff7ed;
+  --p4:#059669; --p4b:#ecfdf5;
+  --p5:#0891b2; --p5b:#ecfeff;
+  --code:#f5f5f4;
+  --cpu:#57534e; --cpub:#e8e7e4;
+  --gpu:#a16207; --gpub:#fef9c3;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,"Cascadia Code",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131313; --bg2:#191919; --card:#1e1e1e; --ink:#f5f5f4; --ink2:#c9c5c1; --ink3:#8e8880;
+    --line:#2e2c2a; --line2:#3f3c39;
+    --p0b:#24303b; --p1b:#12213f; --p2b:#221540; --p3b:#3a1e08; --p4b:#0a2e22; --p5b:#0a2830;
+    --code:#232323;
+    --cpu:#a8a29e; --cpub:#242424;
+    --gpu:#eab308; --gpub:#33290a;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15.5px;line-height:1.75}
+a{color:var(--p1);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.86em;background:var(--code);border:1px solid var(--line);
+  border-radius:4px;padding:1px 6px;white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto}
+pre code{background:none;border:none;padding:0;white-space:pre;font-size:12.8px;line-height:1.65}
+.wrap{max-width:1060px;margin:0 auto;padding:0 28px 120px}
+header.hero{padding:64px 0 8px}
+.hero .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
+h1{font-size:34px;line-height:1.3;margin:10px 0 14px;font-weight:700;letter-spacing:-.01em}
+.hero .sub{color:var(--ink2);font-size:16.5px;max-width:820px}
+.hero .meta{margin-top:14px;font-size:13px;color:var(--ink3);font-family:var(--mono)}
+nav.phases{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:28px -28px 0;padding:10px 28px;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav.phases a{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);
+  display:inline-flex;align-items:center;gap:6px}
+nav.phases a:hover{border-color:var(--ink3);color:var(--ink);text-decoration:none}
+nav.phases a .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend{display:flex;gap:10px 22px;flex-wrap:wrap;margin:26px 0 6px;padding:14px 18px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13.5px;color:var(--ink2)}
+.legend .it{display:inline-flex;align-items:center;gap:8px}
+.legend .sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+.readpath{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;margin:24px 0 6px}
+.readpath .rp-t{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--ink3);margin-bottom:8px}
+.readpath .tl{font-size:15px;margin:0 0 12px}
+.readpath ol{margin:0;padding-left:22px;font-size:14px;color:var(--ink2)}
+.readpath ol li{margin:4px 0}
+.readpath b{color:var(--ink)}
+section.ch{margin-top:74px}
+.ch-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ch-num{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.1em;
+  padding:4px 12px;border-radius:999px;border:1.5px solid}
+h2{font-size:24px;margin:14px 0 6px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:17.5px;margin:34px 0 10px;font-weight:650}
+.when{font-size:13px;color:var(--ink3);font-family:var(--mono);margin-bottom:18px}
+p{margin:12px 0;color:var(--ink);overflow-wrap:break-word}
+p.dim{color:var(--ink2)}
+ul.flow{list-style:none;padding-left:0;counter-reset:step}
+ul.flow>li{position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line);counter-increment:step}
+ul.flow>li::before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:12px;
+  font-family:var(--mono);font-size:12px;color:var(--ink3);border:1px solid var(--line2);
+  border-radius:6px;padding:2px 8px;background:var(--bg2)}
+.files{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--p1);
+  border-radius:8px;padding:12px 18px;margin:16px 0;font-size:13px}
+.files .t{font-weight:600;font-size:12px;color:var(--ink3);letter-spacing:.08em;margin-bottom:6px}
+.files ul{margin:0;padding-left:18px}
+.files li{margin:3px 0;color:var(--ink2)}
+.note{border-radius:10px;padding:14px 18px;margin:18px 0;font-size:14px;border:1px solid}
+.note b{font-weight:650}
+.note.tip{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 35%,transparent)}
+.note.warn{background:var(--p3b);border-color:color-mix(in srgb,var(--p3) 35%,transparent)}
+.note.why{background:var(--p2b);border-color:color-mix(in srgb,var(--p2) 30%,transparent)}
+.note.tip::before{content:"原理要点";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p4);margin-bottom:4px}
+.note.warn::before{content:"易混淆";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p3);margin-bottom:4px}
+.note.why::before{content:"为什么这样设计";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p2);margin-bottom:4px}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px;margin:16px 0}
+table.tb th{text-align:left;font-size:12px;letter-spacing:.06em;color:var(--ink3);
+  border-bottom:1.5px solid var(--line2);padding:8px 10px;font-weight:600}
+table.tb td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;color:var(--ink2)}
+table.tb td:first-child{color:var(--ink);white-space:nowrap}
+table.tb code{white-space:normal}
+.gantt-shell{border:1px solid var(--line);border-radius:14px;background:var(--card);
+  margin:18px 0;overflow:hidden}
+.gantt-title{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;
+  padding:16px 20px 4px}
+.gantt-title h3{margin:0;font-size:16px}
+.gantt-title .hint{font-size:12.5px;color:var(--ink3);font-family:var(--mono)}
+.gantt-ctl{display:flex;gap:8px;align-items:center;padding:10px 20px 12px}
+.gantt-ctl button{font:inherit;font-size:13px;padding:5px 16px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}
+.gantt-ctl button:hover{border-color:var(--ink3)}
+.gantt-ctl button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gantt-scroll{overflow-x:auto;padding:0 0 8px}
+.gantt-scroll svg{display:block}
+.g-lane-label{font-size:12px;fill:var(--ink2);font-weight:600}
+.g-lane-sub{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-grid{stroke:var(--line);stroke-width:1}
+.g-grid-major{stroke:var(--line2);stroke-width:1}
+.g-axis{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-bar{cursor:pointer;rx:5}
+.g-bar.lit .g-bar-fill{opacity:1}
+.g-bar-fill{opacity:.92}
+.g-bar-label{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;font-weight:500}
+.g-bar-out{font-size:10.5px;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.g-marker line{stroke:var(--ink3);stroke-width:1;stroke-dasharray:4 4}
+.g-marker text{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-sweep{stroke:var(--ink);stroke-width:1.5;opacity:.65}
+.g-bar.selected .g-bar-fill{opacity:1}
+.g-bar.selected rect.g-bar-fill{stroke:var(--ink);stroke-width:2}
+.evt-detail{margin:0 20px 18px;border-top:1px dashed var(--line);padding-top:14px;font-size:14px;color:var(--ink2);
+  display:none}
+.evt-detail.on{display:block}
+.evt-detail .h{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);font-size:15px}
+.evt-detail .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.evt-detail .tm{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.evt-detail code{white-space:normal}
+figure.diag{margin:22px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);
+  padding:18px 20px;overflow-x:auto}
+figure.diag figcaption{font-size:12.5px;color:var(--ink3);margin-top:10px;text-align:center}
+figure.diag svg text{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.d-t{font-size:12.5px;font-weight:650;fill:var(--ink)}
+.d-s{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.d-n{font-size:11px;fill:var(--ink2)}
+.d-box{fill:var(--bg2);stroke:var(--line2);stroke-width:1;rx:8}
+.d-arrow{stroke:var(--ink3);stroke-width:1.3;fill:none;marker-end:url(#arrp)}
+.cpu-box{fill:var(--cpub);stroke:var(--cpu);stroke-opacity:.5}
+.gpu-box{fill:var(--gpub);stroke:var(--gpu);stroke-opacity:.55}
+#panorama .d-arrow{stroke-width:1.8}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:18px 0}
+.gloss .g{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.gloss .g b{display:block;font-size:14px}
+.gloss .g b .en{font-family:var(--mono);font-size:11px;color:var(--ink3);font-weight:400;margin-left:6px}
+.gloss .g span{font-size:13px;color:var(--ink2);line-height:1.6;display:block;margin-top:4px}
+footer{margin-top:90px;border-top:1px solid var(--line);padding-top:24px;font-size:13px;color:var(--ink3)}
+.foot-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:760px){.foot-cols{grid-template-columns:1fr}h1{font-size:27px}}
+kbd{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line2);border-bottom-width:2px;
+  border-radius:5px;padding:1px 6px;background:var(--bg2)}
+a.cl{color:inherit;text-decoration:none}
+a.cl code{color:var(--p1);border-bottom:1px dotted color-mix(in srgb,var(--p1) 55%,transparent)}
+a.cl:hover code{text-decoration:underline;text-underline-offset:3px}
+figure.diag svg a{text-decoration:none}
+figure.diag svg a text.d-s{fill:var(--p1)}
+figure.diag svg a:hover text.d-s{text-decoration:underline}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+/* ===== 学习层 ===== */
+.lp-bar{position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);
+  transform-origin:0 50%;background:var(--p1);z-index:999;pointer-events:none}
+.guess{margin:20px 0;border:1px solid color-mix(in srgb,var(--p2) 32%,transparent);
+  background:var(--p2b);border-radius:12px;padding:14px 18px 16px}
+.guess .gq{font-size:14.5px;color:var(--ink);font-weight:600;line-height:1.6}
+.guess .gq::before{content:"先猜一猜 · 别急着往下读";display:block;font-size:11px;font-weight:700;
+  letter-spacing:.12em;color:var(--p2);margin-bottom:7px}
+.guess .gopts{display:flex;flex-direction:column;gap:7px;margin:12px 0 0}
+.guess .gopt{font:inherit;text-align:left;font-size:14px;line-height:1.55;padding:9px 13px;border-radius:8px;
+  cursor:pointer;border:1px solid var(--line2);background:var(--card);color:var(--ink);transition:.12s}
+.guess .gopt:hover{border-color:var(--p2)}
+.guess .gopt.ok{border-color:var(--p4);background:var(--p4b);font-weight:600}
+.guess .gopt.no{border-color:var(--p3);background:var(--p3b);opacity:.72}
+.guess.done .gopts{pointer-events:none}
+.guess .gan{display:none;margin-top:12px;padding-top:11px;font-size:13.8px;color:var(--ink2);
+  border-top:1px dashed color-mix(in srgb,var(--p2) 32%,transparent)}
+.guess.done .gan{display:block}
+.guess .gan b{color:var(--ink)}
+.selfcheck{margin:30px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 20px 14px}
+.selfcheck .sc-h{font-size:11.5px;font-weight:700;letter-spacing:.11em;color:var(--ink3);margin-bottom:10px}
+.selfcheck ol{margin:0;padding-left:20px}
+.selfcheck>ol>li{margin:11px 0;font-size:14.5px;color:var(--ink);line-height:1.65}
+.selfcheck details{margin-top:5px}
+.selfcheck summary{cursor:pointer;font-size:12.8px;color:var(--p1);list-style:none;user-select:none}
+.selfcheck summary::-webkit-details-marker{display:none}
+.selfcheck summary::before{content:"▸ "}
+.selfcheck details[open] summary::before{content:"▾ "}
+.selfcheck .ans{font-size:13.5px;color:var(--ink2);border-left:2px solid var(--line2);
+  padding:2px 0 2px 12px;margin:8px 0 0;line-height:1.7}
+.selfcheck .ans b{color:var(--ink)}
+.sc-foot{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.lp-mark{font:inherit;font-size:12.8px;padding:6px 14px;border-radius:8px;cursor:pointer;
+  border:1px dashed var(--line2);background:transparent;color:var(--ink3);transition:.15s}
+.lp-mark:hover{border-color:var(--p4);color:var(--p4)}
+.lp-mark .lp-tick{opacity:0;margin-right:5px;font-weight:700}
+section.ch.is-learned>.ch-head .ch-num{background:var(--p4b);
+  border-color:var(--p4)!important;color:var(--p4)!important}
+section.ch.is-learned>.ch-head .ch-num::after{content:" ✓";font-weight:700}
+section.ch.is-learned .lp-mark{border:1px solid var(--p4);color:var(--p4);background:var(--p4b)}
+section.ch.is-learned .lp-mark .lp-tick{opacity:1}
+nav.phases a .nt{display:none;color:var(--p4);font-weight:700;font-size:11px}
+nav.phases a.learned{border-color:var(--p4);color:var(--p4)}
+nav.phases a.learned .nt{display:inline}
+.lp-count{font-size:11.5px;font-family:var(--mono);color:var(--ink3);padding:5px 11px;border-radius:999px;
+  border:1px solid var(--line2);margin-left:auto;white-space:nowrap}
+.lp-next{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:34px 0 0;padding:14px 18px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13.5px;color:var(--ink2)}
+.lp-next b{color:var(--ink);font-size:12px;letter-spacing:.08em;font-weight:700}
+.lp-next a{font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.guess .gopt{transition:none}}
+/* 系列导航（指向课程首页） */
+.crumbs{display:flex;align-items:center;gap:8px;font-size:12.5px;font-family:var(--mono);
+  letter-spacing:.04em;padding:20px 0 0;color:var(--ink3)}
+.crumbs a{color:var(--ink3)}
+.crumbs a:hover{color:var(--p1)}
+.crumbs .sep{opacity:.5}
+.crumbs b{color:var(--ink2);font-weight:600}
+/* 术语解释块（首次出现的陌生概念就地解释） */
+.whatis{margin:14px 0 18px;padding:11px 16px 12px;border-left:3px solid var(--line2);
+  background:var(--bg2);border-radius:0 9px 9px 0;font-size:13.6px;line-height:1.8;color:var(--ink2)}
+.whatis .wt{font-weight:700;color:var(--ink);margin-right:8px}
+.whatis b{color:var(--ink)}
+/* ==== 第七轮统一补丁 ==== */
+a code{color:inherit}
+code{color:var(--ink2)}
+p.cap,.gantt-title .hint,.gantt-ctl span{color:var(--ink2)}
+.ch-num[style*="--p0"]{color:#475569!important}
+.ch-num[style*="--p1"]{color:#1d4ed8!important}
+.ch-num[style*="--p2"]{color:#6d28d9!important}
+.ch-num[style*="--p3"]{color:#b45309!important}
+.ch-num[style*="--p4"]{color:#047857!important}
+.ch-num[style*="--p5"]{color:#0e7490!important}
+b[style*="var(--p3)"]{color:#b45309!important}
+.gantt-scroll{cursor:grab;scrollbar-width:thin}
+.gantt-scroll.dragging{cursor:grabbing;user-select:none}
+.gantt-swipe{display:flex;align-items:center;gap:10px;padding:4px 20px 14px;font-size:12px;
+  color:var(--ink2);font-family:var(--mono)}
+.gantt-swipe .track{flex:1 1 auto;height:4px;border-radius:2px;background:var(--line);position:relative}
+.gantt-swipe .thumb{position:absolute;top:0;height:100%;border-radius:2px;background:var(--ink3);min-width:14px}
+.gantt-swipe .hint-a{white-space:nowrap}
+@media (prefers-color-scheme:dark){
+  a{color:#7ea9ff}
+  a:hover{color:#a7c4ff}
+  a.cl code{color:#7ea9ff!important;
+    border-bottom-color:color-mix(in srgb,#7ea9ff 55%,transparent)!important}
+  code{color:var(--ink)}
+  .ch-num[style*="--p0"]{color:#94a3b8!important}
+  .ch-num[style*="--p1"]{color:#93c5fd!important}
+  .ch-num[style*="--p2"]{color:#c4b5fd!important}
+  .ch-num[style*="--p3"]{color:#fdba74!important}
+  .ch-num[style*="--p4"]{color:#6ee7b7!important}
+  .ch-num[style*="--p5"]{color:#67e8f9!important}
+  b[style*="var(--p3)"]{color:#fdba74!important}
+  .selfcheck summary{color:#7ea9ff}
+  .gantt-swipe .thumb{background:var(--ink2)}
+}
+@media (max-width:640px){
+  nav.phases{margin:20px -18px 0;padding:10px 18px}
+  .gantt-ctl{flex-wrap:wrap}
+  .gantt-swipe{font-family:inherit;font-size:12px}
+  .gantt-swipe .hint-a{white-space:normal}
+  .gantt-swipe .track{display:none}
+  table{display:block;max-width:100%;overflow-x:auto}
+  table.tb td:first-child{white-space:normal}
+  code{white-space:normal;overflow-wrap:anywhere}
+  nav.phases{position:static}
+  nav.phases a{padding:7px 13px}
+  .wrap{padding:0 18px 90px}
+  figure.diag{padding:14px}
+}
+
+#lab .lab-src{margin-top:14px}
+#lab summary{cursor:pointer;color:var(--ink);font-weight:600}
+#lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
+#lab .save-src:hover{border-color:var(--p1)}
+#lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===================== 头部 ===================== -->
+<div class="crumbs"><a href="index.html">← 推理引擎三部曲</a><span class="sep">/</span><b>llama.cpp</b></div>
+<header class="hero">
+  <div class="kicker">Local Inference Internals · Interactive Timeline</div>
+  <h1>一个请求在 llama.cpp 中的完整生命周期<br>—— 从你的 prompt 到本地流式回复</h1>
+  <p class="sub">llama.cpp 是「把 LLM 跑在自己电脑上」的那套 C/C++ 引擎：一个可执行文件、一个 GGUF 文件（llama.cpp 的模型格式，见 P.2），
+  不装 Python、不依赖框架，CPU 能跑、有显卡更快。本页沿用与 vLLM 时间线页相同的结构：
+  先用<b>预备知识</b>补足本地推理特有的基础（GGUF / 量化 / mmap / 混合 GPU 卸载），
+  再用<b>全景图</b>看一个请求穿过的全部组件，用<b>两张时间线</b>建立时间坐标，
+  最后按六幕拆到文件与数据结构级别。读完后建议对照姊妹篇：
+  <a href="vllm-request-timeline.html">同一个请求在 vLLM 里怎么走</a> · <a href="sglang-request-timeline.html">在 SGLang 里怎么走</a>——三页放在一起读，「消费级本地推理」「数据中心高吞吐服务」「集群级缓存调度」的设计分歧会非常清晰。</p>
+  <p class="meta">依据 ggml-org/llama.cpp（commit
+  <a href="https://github.com/ggml-org/llama.cpp/commit/f805c57" target="_blank" rel="noopener">f805c57</a>，2026-09-25 快照）整理，另参考 codewiki.google 的仓库结构索引。
+  时间数值为量级示意。源码路径沿用快照版本，CUDA 后端和服务接口另附上游链接。若短提交号无法打开，可在<a href="https://github.com/ggml-org/llama.cpp">上游仓库</a>按路径查找，并核对本机版本。</p>
+</header>
+
+<div class="readpath">
+  <div class="rp-t">三十秒版本（TL;DR，Too Long; Didn't Read）</div>
+  <p class="tl">llama.cpp 的全部魔法可以压缩成四件事：<b>GGUF 单文件模型 + mmap</b>（权重按需从磁盘映入内存，加载近乎零拷贝）、
+  <b>量化是一等公民</b>（Q4_K_M 一类 4-bit 格式的 kernel 直接在压缩数据上计算，8B 模型塞进 5GB 内存）、
+  <b>ggml 后端抽象 + 按层卸载</b>（<code>-ngl</code> 把放得下的层推给 GPU，放不下的留在 CPU——消费级硬件的核心玩法）、
+  <b>每 token 一次采样链</b>（惩罚→top-k→top-p→温度→抽签，全在 CPU 上逐个执行，还能用 GBNF 语法直接屏蔽非法 token，GBNF 即 GGML BNF）。
+  llama-server 在这之上加了 OpenAI 兼容 API、slot 并发与 prompt 缓存。</p>
+  <div class="rp-t" style="margin-top:14px">怎么读这一页</div>
+  <ol>
+    <li><b>零基础</b>：先读<a href="#prelude">预备知识</a>（约 5 分钟）→ 回看全景图 → 按第 0→5 幕顺读；卡住的概念查<a href="#gloss">文末术语表</a>。</li>
+    <li><b>读过 vLLM 那篇</b>：预备知识可跳读，重点看 P.2 起的 llama.cpp 特有部分；正文中所有「与 vLLM 不同」的注记都值得停留。</li>
+    <li><b>想对照源码</b>：每幕末尾有「代码位置」清单，点击带路径的文件名查看源码，留意快照与本机构建之间的差异。</li>
+  </ol>
+</div>
+
+<nav class="phases" aria-label="阶段导航">
+  <a href="#prelude"><span class="dot" style="background:var(--ink3)"></span>预备知识</a>
+  <a href="#panorama"><span class="dot" style="background:var(--ink3)"></span>全景图</a>
+  <a href="#ch0" data-sec="ch0"><span class="dot" style="background:var(--p0)"></span>第 0 幕 启动</a>
+  <a href="#ch1"><span class="dot" style="background:var(--p1)"></span>第 1 幕 接入</a>
+  <a href="#ch2"><span class="dot" style="background:var(--p2)"></span>第 2 幕 Slot 与批</a>
+  <a href="#ch3"><span class="dot" style="background:var(--p3)"></span>第 3 幕 Prompt 处理</a>
+  <a href="#ch4"><span class="dot" style="background:var(--p4)"></span>第 4 幕 生成循环</a>
+  <a href="#ch5"><span class="dot" style="background:var(--p5)"></span>第 5 幕 输出</a>
+  <a href="#builder"><span class="dot" style="background:var(--ink3)"></span>构建者视角</a>
+  <a href="#lab"><span class="dot" style="background:var(--p4)"></span>动手实验</a>
+  <a href="#vs">对比 vLLM</a>
+  <a href="#gloss">术语表</a>
+</nav>
+
+<div class="legend" aria-label="颜色图例">
+  <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
+  <span class="it"><span class="sw" style="background:var(--p1)"></span>接入：HTTP / 模板 / 分词</span>
+  <span class="it"><span class="sw" style="background:var(--p2)"></span>Slot 与批调度</span>
+  <span class="it"><span class="sw" style="background:var(--p3)"></span>Prompt 处理（提示词前向）</span>
+  <span class="it"><span class="sw" style="background:var(--p4)"></span>生成循环（逐 token）</span>
+  <span class="it"><span class="sw" style="background:var(--p5)"></span>流式输出 / 收尾</span>
+</div>
+
+<!-- ===================== 预备知识 ===================== -->
+<section class="ch" id="prelude">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">PRELUDE</span>
+    <h2 style="margin:0">预备知识：本地推理的最小原理</h2></div>
+  <p class="when">约 5 分钟 · P.0–P.1 与任何 LLM 推理引擎共用，P.2 起为 llama.cpp 特有</p>
+
+  <h3>P.0 语言模型在算什么：token 与自回归（30 秒版）</h3>
+  <p>模型不读文字，只读 <b>token</b>——tokenizer 把文本切成词表里的整数 id。生成是<b>自回归</b>的：
+  每次前向只算「下一个 token 的概率分布」，采出一个、拼回末尾、再算下一个——打字机效果就是这个循环。
+  于是每次回复天然分两段：先<b>读完提示词</b>（prompt processing），再<b>逐 token 生成</b>（text generation）。
+  两段的性能特征完全不同，llama-bench 里那两个指标 <code>pp2048</code>（prompt processing，提示词处理）与 <code>tg32</code>（text generation，文本生成）（t/s）量的就是它们。</p>
+
+  <h3>P.1 KV（Key-Value） cache：为什么不重复算（30 秒版）</h3>
+  <p>注意力机制要求：预测第 n 个 token，必须读到前 n−1 个 token 在每一层的 K/V 向量。
+  把它们缓存下来（<b>KV cache</b>），每步就只需算新 token 那一份——代价是显存/内存随上下文线性增长。
+  llama.cpp 的 KV cache 按上下文长度 <code>-c</code>（n_ctx）一次性分配，装不下时的策略见第 2 幕。
+  原理细节（注意力公式、KV 必要性）在姊妹篇 vLLM 页的预备知识里有完整展开，此处不重复。</p>
+
+  <h3>P.2 GGUF 与量化：一个文件装下整个模型</h3>
+  <p><b>GGUF</b> 是 llama.cpp 的模型格式：一个二进制文件 = 元数据（层数、头数、聊天模板、词表……）+ 全部权重张量。
+  HuggingFace 上的模型需先用 <code>conversion/</code> 的脚本转成 GGUF，通常顺手完成<b>量化</b>——把 16-bit 权重压成 4-bit 整数
+  （Q4_K_M 一类格式：每 32/256 个数共享一组缩放因子，存储 4bit、计算时即时还原）。
+  效果是数量级的：8B 模型 FP16（16-bit Floating Point）要 16GB，Q4_K_M 只要约 5.0GB（4.7GiB）——这正是「笔记本上跑大模型」的物理基础。
+  量化会掉精度，用 <code>llama-perplexity</code> 度量损失、<code>llama-imatrix</code> 的重要性矩阵来补偿。</p>
+
+  <h3>P.3 mmap：权重不「加载」，只「映射」</h3>
+  <p>启动时 llama.cpp 不把权重读进内存，而是 <b>mmap</b>——让操作系统把文件直接映射进地址空间，
+  用到哪一页才从磁盘调入哪一页（页缓存）。三个直接好处：启动快（不等待全量读取）、
+  物理内存按需占用（内存紧张时系统自动回收冷页）、同一模型的多个进程共享同一份物理页。
+  这是本地推理与服务器框架（vLLM 整块载入显存）在哲学上的第一个分歧。</p>
+
+  <h3>P.4 后端与混合卸载：CPU 是底座，GPU 是加速器</h3>
+  <p>ggml 把「张量算子在什么硬件上执行」抽象成<b>后端（backend）</b>：CPU 后端（OpenMP 线程池 + AVX/NEON 向量指令，OpenMP 即 Open Multi-Processing 多线程并行库）永远可用，
+  CUDA（Compute Unified Device Architecture，统一计算设备架构）/ Metal / Vulkan / SYCL / ROCm 等后端按编译选项启用，<code>ggml/src/ggml-backend-reg.cpp</code> 负责注册与发现。
+  关键玩法是<b>按层卸载</b>：<code>-ngl N</code>（--n-gpu-layers）把模型底部 N 层的权重放进显存、其余留在内存。
+  以本页的 Qwen3-8B 为例（36 层）：12GB 卡放得下全部 36 层，本页时间线用的就是 <code>-ngl all</code>；
+  显存更小的卡才会退而求其次，例如 8GB 卡在 8K 上下文下大致只能放 34 层，剩 2 层跑 CPU——代价见 3.2 表的算式。
+  <b>注意语义</b>：<code>-ngl all</code>（或 -2、或给一个大于层数的数）才是全部放显存；<code>-ngl -1</code> 是 auto（默认，按显存自动分配）；0 是纯 CPU。
+  注意力与 KV cache 也可单独指定去留。
+  本页全景图里的「黄色 = GPU」，在 llama.cpp 语境下具体指「已被卸载的那部分层所在的加速器」。</p>
+  <div class="whatis"><span class="wt">什么是 ggml？</span>llama.cpp 底下那个「张量计算库」——可以理解成作者自研的迷你版 PyTorch，只做推理不做训练。它负责三件事：定义张量、把算子排成计算图、把图分派给不同后端（CPU / CUDA / Metal…）执行。<br>换句话说，<b>llama.cpp 本身只是「用 ggml 搭出来的一个 Transformer」</b>——这也解释了为什么它能跑在几乎所有硬件上。</div>
+
+  <div class="note why">与 vLLM 对着读：vLLM 的优化目标是<b>一个 GPU 服务尽量多的并发用户</b>（连续批、分页 KV、CUDA Graph）；
+  llama.cpp 的目标是<b>一台消费级设备跑起来一个模型</b>（量化、mmap、混合卸载、零依赖）。
+  两者在「批处理」「KV 管理」「图执行」上做出了几乎处处相反的选择——本页各幕的注记会把分歧点一一指出。</div>
+</section>
+
+<!-- ===================== 全景图 ===================== -->
+<section class="ch" id="panorama">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">MAP</span>
+    <h2 style="margin:0">全景：一个请求穿过 llama-server 时，每个组件在做什么</h2></div>
+  <p class="when">①–⑫ 与两条时间线、正文六幕颜色对应（编号圈用阶段色） · 背景色系统：<b style="color:var(--cpu)">灰底=CPU</b> / <b style="color:var(--gpu)">黄底=GPU（已卸载层所在的加速器）</b> · 带路径的文件名可点击</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 1120 660" style="width:100%;max-width:1120px;height:auto;display:block" role="img" aria-label="llama.cpp 全景架构图：客户端、llama-server 单进程（HTTP 线程、任务队列、tokenizer、slot、llama_context、采样链、detokenize、SSE）、ggml 后端（CPU 线程池 + 已卸载 GPU 层）、磁盘 GGUF mmap">
+      <defs><marker id="arrp" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+
+      <!-- 底色图例 -->
+      <g><rect x="18" y="4" width="36" height="16" rx="4" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+        <text x="36" y="16" text-anchor="middle" font-size="10.5" fill="var(--cpu)">CPU</text></g>
+      <g><rect x="60" y="4" width="36" height="16" rx="4" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
+        <text x="78" y="16" text-anchor="middle" font-size="10.5" fill="var(--gpu)">GPU</text></g>
+      <text class="d-s" x="104" y="16">= 组件背景色（灰=CPU · 黄=GPU），与阶段色无关</text>
+
+      <!-- ===== 客户端 ===== -->
+      <rect class="d-box cpu-box" x="18" y="94" width="140" height="110" rx="10"/>
+      <text class="d-t" x="88" y="122" text-anchor="middle">客户端</text>
+      <text class="d-n" x="88" y="146" text-anchor="middle">messages →</text>
+      <text class="d-n" x="88" y="166" text-anchor="middle">← SSE 流式回复</text>
+      <path class="d-arrow" d="M158,118 L207,118"/>
+      <g><circle cx="183" cy="118" r="10" fill="var(--p1)"/><text x="183" y="122" text-anchor="middle" fill="#fff" font-size="11">1</text></g>
+
+      <!-- ===== llama-server 进程 ===== -->
+      <rect x="210" y="40" width="360" height="600" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="225" y="66">llama-server 单进程（C++ · 线程协作，无进程拆分）</text>
+
+      <rect class="d-box cpu-box" x="235" y="84" width="280" height="48"/>
+      <text class="d-n" x="375" y="106" text-anchor="middle">HTTP 线程 · 路由 + 校验</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/tools/server/server-http.cpp" target="_blank" rel="noopener"><text class="d-s" x="375" y="123" text-anchor="middle">tools/server/server-http.cpp</text></a>
+      <path class="d-arrow" d="M375,132 L375,150"/>
+      <g><circle cx="375" cy="141" r="10" fill="var(--p1)"/><text x="375" y="145" text-anchor="middle" fill="#fff" font-size="11">2</text></g>
+
+      <rect class="d-box cpu-box" x="235" y="152" width="280" height="48"/>
+      <text class="d-n" x="375" y="174" text-anchor="middle">聊天模板渲染（GGUF 内置模板）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/tools/server/server-chat.cpp" target="_blank" rel="noopener"><text class="d-s" x="375" y="191" text-anchor="middle">server-chat.cpp · src/llama-chat.cpp</text></a>
+
+      <rect class="d-box cpu-box" x="235" y="222" width="280" height="48"/>
+      <text class="d-n" x="375" y="244" text-anchor="middle">Tokenizer 分词（llama-vocab）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-vocab.cpp" target="_blank" rel="noopener"><text class="d-s" x="375" y="261" text-anchor="middle">src/llama-vocab.cpp</text></a>
+      <g><circle cx="230" cy="246" r="10" fill="var(--p1)"/><text x="230" y="250" text-anchor="middle" fill="#fff" font-size="11">3</text></g>
+      <path class="d-arrow" d="M375,200 L375,218"/>
+
+      <rect class="d-box cpu-box" x="235" y="292" width="280" height="60"/>
+      <text class="d-n" x="375" y="314" text-anchor="middle">任务队列 + Slot 分配</text>
+      <text class="d-s" x="375" y="331" text-anchor="middle">连续批 · prompt 缓存 · 每 slot 独立采样参数</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/tools/server/server-queue.cpp" target="_blank" rel="noopener"><text class="d-s" x="375" y="347" text-anchor="middle">server-queue.cpp · server-task.cpp</text></a>
+      <g><circle cx="230" cy="322" r="10" fill="var(--p2)"/><text x="230" y="326" text-anchor="middle" fill="#fff" font-size="11">4</text></g>
+      <path class="d-arrow" d="M375,270 L375,288"/>
+
+      <rect class="d-box cpu-box" x="235" y="556" width="280" height="48"/>
+      <text class="d-n" x="375" y="578" text-anchor="middle">Detokenize → SSE 流式帧</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/tools/server/server-stream.cpp" target="_blank" rel="noopener"><text class="d-s" x="375" y="595" text-anchor="middle">server-stream.cpp</text></a>
+      <path class="d-arrow" d="M235,580 L190,580 L190,210"/>
+      <g><circle cx="190" cy="395" r="10" fill="var(--p5)"/><text x="190" y="399" text-anchor="middle" fill="#fff" font-size="11">10</text></g>
+
+      <!-- ===== llama_context ===== -->
+      <rect x="600" y="40" width="505" height="380" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="615" y="66">llama_context · 推理上下文（include/llama.h 的 C API 之下）</text>
+
+      <rect class="d-box cpu-box" x="625" y="84" width="220" height="60"/>
+      <text class="d-n" x="735" y="106" text-anchor="middle">组批（ubatch 切分）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-batch.cpp" target="_blank" rel="noopener"><text class="d-s" x="735" y="124" text-anchor="middle">src/llama-batch.cpp</text></a>
+      <g><circle cx="620" cy="114" r="10" fill="var(--p2)"/><text x="620" y="118" text-anchor="middle" fill="#fff" font-size="11">6</text></g>
+
+      <rect class="d-box cpu-box" x="865" y="84" width="220" height="60"/>
+      <text class="d-n" x="975" y="106" text-anchor="middle">KV cache 管理（llama-memory）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-kv-cache.cpp" target="_blank" rel="noopener"><text class="d-s" x="975" y="124" text-anchor="middle">llama-kv-cache.cpp · llama-memory.cpp</text></a>
+      <g><circle cx="860" cy="114" r="10" fill="var(--p2)"/><text x="860" y="118" text-anchor="middle" fill="#fff" font-size="11">5</text></g>
+      <path class="d-arrow" d="M975,144 L975,158"/>
+      <text class="d-s" x="983" y="157">块表就绪</text>
+
+      <rect class="d-box cpu-box" x="625" y="164" width="460" height="66"/>
+      <text class="d-n" x="855" y="186" text-anchor="middle">计算图构建 ggml_cgraph（可复用）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-graph.cpp" target="_blank" rel="noopener"><text class="d-s" x="855" y="203" text-anchor="middle">src/llama-graph.cpp · llama-context.cpp 调度 decode()</text></a>
+      <text class="d-s" x="855" y="220" text-anchor="middle">CUDA 后端可捕获并回放计算图</text>
+      <g><circle cx="620" cy="196" r="10" fill="var(--p3)"/><text x="620" y="200" text-anchor="middle" fill="#fff" font-size="11">7</text></g>
+
+      <!-- 后端执行 -->
+      <rect class="d-box cpu-box" x="625" y="246" width="222" height="60"/>
+      <text class="d-n" x="736" y="268" text-anchor="middle">CPU 后端执行</text>
+      <text class="d-s" x="736" y="285" text-anchor="middle">OpenMP 线程池 · AVX/NEON</text>
+      <text class="d-s" x="736" y="300" text-anchor="middle">未卸载层 + 全部逻辑</text>
+      <rect class="d-box gpu-box" x="863" y="246" width="222" height="60"/>
+      <text class="d-n" x="974" y="268" text-anchor="middle">GPU 后端执行（已卸载层）</text>
+      <text class="d-s" x="974" y="285" text-anchor="middle">CUDA / Metal / Vulkan / SYCL…</text>
+      <text class="d-s" x="974" y="300" text-anchor="middle">-ngl 决定多少层在这边</text>
+      <path class="d-arrow" d="M847,276 L863,276"/>
+      <path class="d-arrow" d="M736,306 L736,318"/>
+      <path class="d-arrow" d="M974,306 L974,318"/>
+
+      <!-- 采样链 -->
+      <rect class="d-box cpu-box" x="625" y="322" width="460" height="60"/>
+      <text class="d-n" x="855" y="344" text-anchor="middle">采样链 llama_sampler（每 token 依次过一遍）</text>
+      <text class="d-s" x="855" y="361" text-anchor="middle">惩罚 → DRY → top-k → top-p → min-p → 温度 → 抽样</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-sampler.cpp" target="_blank" rel="noopener"><text class="d-s" x="855" y="377" text-anchor="middle">src/llama-sampler.cpp · GBNF 约束见 llama-grammar.cpp</text></a>
+      <g><circle cx="620" cy="352" r="10" fill="var(--p4)"/><text x="620" y="356" text-anchor="middle" fill="#fff" font-size="11">8</text></g>
+
+      <!-- ===== 磁盘 / 权重 ===== -->
+      <rect class="d-box" x="600" y="440" width="505" height="76" fill="var(--bg2)"/>
+      <text class="d-n" x="615" y="462">磁盘：GGUF 文件（mmap 映射，启动期建立，在线期只读）</text>
+      <a href="https://github.com/ggml-org/llama.cpp/blob/f805c57/src/llama-model-loader.cpp" target="_blank" rel="noopener"><text class="d-s" x="615" y="480">src/llama-model-loader.cpp 读元数据与张量 · llama-model.cpp 建层</text></a>
+      <text class="d-s" x="615" y="500">量化权重（Q4_K_M 等）在 kernel 内即时还原，不占额外峰值内存</text>
+
+      <!-- 路径：加载（启动） -->
+      <path class="d-arrow" d="M600,470 L570,470 L570,300 L601,300" stroke-dasharray="4 3"/>
+      <text class="d-s" x="548" y="392" transform="rotate(-90 548 392)" text-anchor="middle">启动期加载</text>
+
+      <!-- 上下行连接 -->
+      <path class="d-arrow" d="M515,322 L600,322 L600,190 L625,190"/>
+      <text class="d-s" x="524" y="308">token 批</text>
+      <path class="d-arrow" d="M625,366 L560,366 L560,580 L515,580"/>
+      <text class="d-s" x="530" y="480" transform="rotate(-90 530 480)" text-anchor="middle">token 增量（每步）</text>
+      <g><circle cx="592" cy="366" r="10" fill="var(--p2)"/><text x="592" y="370" text-anchor="middle" fill="#fff" font-size="11">9</text></g>
+
+      <text class="d-s" x="640" y="429">EOS → slot 释放，空闲 slot 的 KV 存入 RAM 缓存</text>
+      <g><circle cx="620" cy="425" r="10" fill="var(--p5)"/><text x="620" y="429" text-anchor="middle" fill="#fff" font-size="11">11</text></g>
+    </svg>
+    <figcaption>一个请求的全景路径：① POST → ② 校验/模板 → ③ 分词 → ④ slot 分配与 prompt 缓存查找 →
+    ⑤ KV 前缀复用 → ⑥ 组批 → ⑦ 建图与前向（CPU+GPU 混合）→ ⑧ 采样链 → ⑨ token 回传 → ⑩ SSE 流出 →
+    ⑪ 完成后 slot 释放（KV 在 slot 空闲时存进全局 RAM 缓存）。编号圈骑在框线或箭头上表示这一步跨组件。
+    与 vLLM 最大的一眼差异：只有一个进程、没有调度器进程对——HTTP 线程与推理线程靠任务队列协作。</figcaption>
+  </figure>
+
+  <h3>CPU / GPU 分工总表</h3>
+  <table class="tb">
+    <tr><th>模块</th><th>执行位置</th><th>职责（与本时间线相关）</th></tr>
+    <tr><td>HTTP 线程（server-http/task）</td><td>CPU</td><td>路由、请求校验、任务入队、SSE（Server-Sent Events，服务器推送事件）回写</td></tr>
+    <tr><td>聊天模板（llama-chat）</td><td>CPU</td><td>messages 数组 → 模型格式的 prompt 串；模板来自 GGUF 元数据</td></tr>
+    <tr><td>Tokenizer / Detokenizer（llama-vocab）</td><td>CPU</td><td>文本 ↔ token id；BPE（Byte Pair Encoding，字节对编码）/SentencePiece 等全在 GGUF 里自带</td></tr>
+    <tr><td>Slot / 队列（server-queue）</td><td>CPU</td><td>并发 slot 分配、连续批组装、prompt 缓存命中判定</td></tr>
+    <tr><td>采样链（llama-sampler）</td><td>CPU</td><td>每 token 依次执行：惩罚 → DRY → top-k → top-p → 温度 → 抽样；GBNF 在此屏蔽 logits</td></tr>
+    <tr><td>图构建（llama-graph）</td><td>CPU</td><td>组织本批次的算子依赖，满足条件时复用计算图</td></tr>
+    <tr><td>CPU 后端算子</td><td>CPU</td><td>OpenMP 线程池执行未卸载层；量化 kernel 直接在 4-bit 数据上算</td></tr>
+    <tr><td>GPU 后端算子</td><td style="color:var(--gpu)"><b>GPU</b></td><td>执行 <code>-ngl</code> 卸载的那些层；KV cache 可整体跟层走或留 CPU</td></tr>
+    <tr><td>权重</td><td>显存，或内存 + 显存</td><td>mmap 映射 GGUF；卸载层的张量复制进显存缓冲，其余按页缓存在内存——全卸载时 36 层全在显存</td></tr>
+  </table>
+  <div class="note why">一句话版本：<b>llama.cpp 里 CPU 永远是主角</b>——一切逻辑（HTTP、分词、采样、建图）都在 CPU；
+  连层算子也可以全留在 CPU（<code>-ngl 0</code>）。GPU 只是被邀请来加速「被卸载的那些层」的算子执行器：
+  本页时间线是全卸载（36 层都在 GPU），但即使如此，CPU 仍在指挥并处理每一个 token。
+  这与 vLLM「GPU 是主角、CPU 只做配角」正好倒置，也解释了为什么 llama.cpp 能在无 GPU 的机器上运行。</div>
+
+  <h3>对照代码树：这些组件住在仓库哪里</h3>
+  <figure class="diag">
+<pre><code>llama.cpp/                      # 仓库根（目录与文件以 commit f805c57 实测为准）
+├── include/llama.h             # 唯一公共头：整库的 C API（所有工具只认它）
+├── src/                        # 引擎本体 libllama（纯 C++）
+│   ├── llama.cpp               #   公共 API 实现：加载 / 上下文 / 解码的生命周期入口
+│   ├── llama-model.cpp         #   按架构表搭网络、装权重（第 0 幕 0.1）
+│   ├── llama-model-loader.cpp  #   GGUF 读取：mmap 映射、分片、量化重排
+│   ├── llama-context.cpp       #   推理上下文与 step 驱动
+│   ├── llama-batch.cpp         #   batch 组装与拆分（连续批的底层）
+│   ├── llama-kv-cache*.cpp     #   KV cache 家族：统一接口 + ISWA / DSA / MSA 变体
+│   ├── llama-memory*.cpp       #   记忆抽象：KV / 循环态 / 混合模型
+│   ├── llama-sampler.cpp       #   采样链：惩罚→DRY→top-k→top-p→温度（第 4 幕）
+│   ├── llama-grammar.cpp       #   GBNF 约束解码
+│   ├── llama-graph.cpp         #   描述算子依赖，形成 ggml 计算图（第 3 幕）
+│   ├── llama-arch.cpp          #   架构注册表：GGUF arch → 层构造
+│   └── models/                 #   按模型架构的实现文件（Qwen3 等）
+├── common/                     # tools 共用的服务公共件（C++）
+│   ├── arg.cpp                 #   全部命令行参数定义（-ngl / -c / -parallel…）
+│   ├── chat.cpp jinja/         #   聊天模板渲染（Jinja 模板的 C++ 实现）
+│   ├── json-schema-to-grammar.cpp  # JSON Schema → GBNF（结构化输出）
+│   └── speculative.cpp         #   投机解码公共逻辑
+├── ggml/                       # 张量计算库（与引擎严格分层，可独立复用）
+│   └── src/
+│       ├── ggml.c ggml.cpp     #   计算图与调度核心
+│       ├── ggml-quants.c       #   全部量化格式的 CPU kernel（Q4_K 等）
+│       ├── ggml-backend.cpp    #   后端注册与显存分配器
+│       ├── ggml-cpu/           #   CPU 后端（-ngl 0 时的主角）
+│       │   ├── ggml-cpu.cpp ops.cpp quants.c
+│       │   └── arch/ llamafile/ amx/ …    # 按指令集的 GEMM 变体
+│       ├── ggml-cuda/          #   CUDA 后端（-ngl all 时执行卸载层）
+│       └── ggml-metal vulkan opencl sycl hip cann rpc …
+│                               #   其余后端目录：共 18 个
+├── tools/                      # 工具层：库的可执行封装
+│   ├── server/                 #   llama-server：HTTP 服务（时间线 ① 的起点）
+│   │   ├── main.cpp            #     进程入口
+│   │   ├── server-queue.cpp    #     任务队列与 slot 调度（连续批在这里组装）
+│   │   ├── server-chat.cpp     #     聊天模板与会话状态
+│   │   └── server-http.cpp server-stream.cpp
+│   │                           #     HTTP 路由 / SSE 流式
+│   ├── cli/                    #   命令行交互（原 main）
+│   └── llama-bench quantize perplexity mtmd tts rpc …
+│                               #   基准 / 量化 / 评测 / 多模态 / 远程推理
+├── gguf-py/ convert_hf_to_gguf.py
+│                               # Python 只做 HF→GGUF 格式转换，不在运行时
+└── examples/ tests/ grammars/  # 示例 / 测试 / GBNF 语法集
+</code></pre>
+    <figcaption>层级截至 4 层；src/models、ggml 各后端目录内部未展开。这棵树透露三件事：① <b>库与工具严格分层</b>——引擎是一把 libllama（<code>include/llama.h</code> 单头 C API），llama-server 只是 <code>tools/</code> 里众多封装之一，本页整条时间线都在 server → src → ggml 三层里转；② <code>ggml/src/</code> 下 18 个后端目录就是硬件清单：同一套计算图，换硬件＝换后端，不改引擎一行代码；③ KV cache 不是单一文件而是 <code>llama-kv-cache*</code> 一族变体加 <code>llama-memory</code> 抽象（循环态 / 混合模型共用同一套槽位管理）——缓存形态正在从「单一 KV」走向多态。</figcaption>
+  </figure>
+</section>
+
+<!-- ===================== 甘特图 1：启动 ===================== -->
+<div class="gantt-shell" id="gantt-start">
+  <div class="gantt-title">
+    <h3>时间线 ① 服务启动 — llama-server 载入模型到就绪</h3>
+    <span class="hint">横轴：秒（示意，Qwen3-8B-Q4_K_M · -ngl all · -c 8192 --parallel 4） · 点击色条查看详情</span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="start">▶ 播放</button>
+    <button data-reset="start">↺ 重置</button>
+  </div>
+  <div class="gantt-scroll" id="svg-start"></div>
+  <div class="evt-detail" id="detail-start"></div>
+</div>
+
+<!-- ===================== 甘特图 2：请求生命周期 ===================== -->
+<div class="gantt-shell" id="gantt-main">
+  <div class="gantt-title">
+    <h3>时间线 ② 请求生命周期 — 三个并发请求穿过 llama-server</h3>
+    <span class="hint">横轴：毫秒 · 参考配置 <b>Qwen3-8B-Q4_K_M（36 层）· -ngl all · 12GB 独显 · -c 8192 --parallel 4（每 slot 2048）</b>（pp≈4k t/s、tg≈100 t/s）· R1 800 token（回复 52）· R2 700 · R3 600 · 点击色条查看详情<br><b style="color:var(--p3)">换成纯 CPU（-ngl 0）时，橙色 prefill 段会变成 30 秒量级；各页时间轴独立缩放，绝对毫秒数不可跨页比较</b></span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="main">▶ 播放</button>
+    <button data-reset="main">↺ 重置</button>
+    <span style="font-size:12px;color:var(--ink3)">斜纹条 = 持续重复的过程（如逐 token 生成循环）</span>
+  </div>
+  <div class="gantt-scroll" id="svg-main"></div>
+  <div class="evt-detail" id="detail-main"></div>
+</div>
+
+<!-- ===================== 第 0 幕 ===================== -->
+<section class="ch" id="ch0">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p0);border-color:var(--p0)">ACT 0</span>
+    <h2 style="margin:0">启动：mmap、后端选择与层卸载</h2></div>
+  <p class="when">对应时间线 ① · <code>llama-server -m Qwen3-8B-Q4_K_M.gguf -ngl all -c 8192 --parallel 4 -fa on</code> 之后的十几秒</p>
+
+  <h3>0.1 一条命令行，全部参数</h3>
+  <p><code>app/llama.cpp</code> 是统一入口（多命令分发器：<code>llama-cli</code>、<code>llama-server</code>、<code>llama-quantize</code>……都是它的子命令或独立工具）。
+  服务模式的关键参数：<code>-m</code> 模型路径、<code>-c</code> 上下文长度（n_ctx，KV cache 的容量）、<code>-ngl</code> 卸载层数、
+  <code>-fa</code> Flash Attention 开关、<code>-t</code> CPU 线程数、<code>--parallel</code>（短名 <code>-np</code>）并发 slot 数、<code>-sm</code>（--split-mode）多卡切分策略。
+  参数解析与校验集中在 <code>common/arg.cpp</code> 一处。</p>
+
+  <h3>0.2 后端注册：发现这台机器有什么</h3>
+  <p>ggml 启动时枚举编译进来的全部后端（CPU 必有；CUDA/Metal/Vulkan……视构建选项），逐个探测设备、显存容量，
+  登记到注册表（<code>ggml/src/ggml-backend-reg.cpp</code>）。之后每个张量缓冲都会被指派到某个后端设备上——
+  「这个算子在哪台硬件上跑」就是此时定下的格局。</p>
+
+  <h3>0.3 GGUF 加载：mmap 元数据 → 张量分缓冲</h3>
+  <ul class="flow">
+    <li><code>llama-model-loader</code> 打开 GGUF：先读头部元数据（架构、层数、头数、词表、聊天模板），校验关键张量是否齐全。此阶段几乎零 I/O——mmap 只建映射不读数据。</li>
+    <li>按 <code>-ngl</code> 把层分组：底部 N 层的张量分配到 GPU 后端缓冲（整块复制进显存，量化格式原样搬运不还原）、其余层留在 mmap 的内存映射上（页缓存按需换页）。本页是全卸载，36 层全部进显存，时间线①里第 10–14 秒主要花在这 5GB 的拷贝上。</li>
+    <li><code>llama-vocab</code> 从 GGUF 读入词表与 tokenizer（BPE / SentencePiece / WPM 等分词器——WPM 即 WordPiece Model——各家的分词器数据都内嵌在模型文件里，无需外部依赖）。</li>
+    <li>输出缓冲（logits、embedding）与 <b>KV cache</b> 按 n_ctx 一次性分配：KV 跟随层的归属（卸载层的 KV 在显存），<code>-fa</code> 开启时用融合 Flash Attention 布局，还可单独指定 KV 的量化类型（<code>-ctk/-ctv q8_0</code> 再省一半）。</li>
+  </ul>
+
+  <h3>0.4 warmup：替第一页磁盘与第一支 shader 付账</h3>
+  <p>就绪前用假 token 空跑一遍完整前向：把 mmap 的页真正调入页缓存、让 GPU 后端编译并缓存 shader/Metal kernel、
+  触发 CPU 向量指令路径的首次执行。没有这一步，第一个真实请求会替所有人付出冷启动延迟。</p>
+  <div class="note why">启动时先看模型怎样映射到内存、哪些层放上了 GPU。到第 3 幕，再看 ggml 怎样组织算子，以及 CUDA 后端在什么条件下能复用已经捕获的执行序列。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>app/llama.cpp</code>（入口分发） · <code>common/arg.cpp</code>（参数） · <code>tools/server/server.cpp</code>（服务装配）</li>
+      <li><code>src/llama-model-loader.cpp</code>（GGUF 读取） · <code>src/llama-model.cpp</code>（建层与缓冲指派） · <code>src/llama-vocab.cpp</code>（词表）</li>
+      <li><code>ggml/include/ggml-backend.h</code> + <code>ggml/src/ggml-backend-reg.cpp</code>（后端注册） · <code>ggml/include/gguf.h</code>（GGUF API）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch0">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>mmap 让「加载模型」变快，它到底省掉了哪一步？
+        <details><summary>看答案</summary><p class="ans">省掉了「把整个文件读进内存」。mmap 只建立地址映射，权重真正被访问时才按页从磁盘调入页缓存。启动时间从「读 5 GB」变成「读几 MB 元数据」。</p></details></li>
+      <li>为什么「只卸载几层到 GPU」往往是最差的配置？
+        <details><summary>看答案</summary><p class="ans">每步前向都要在 CPU/GPU 交界处搬运张量并同步。卸载层少 → 省不下多少计算，却引入了<b>固定的跨界代价</b>。按 3.2 表的层耗时模型：36 层里只留 2 层在 CPU，prefill 就要多花 2×1.1 秒 ≈ 2.2 秒，是纯 GPU 那 200ms 的十倍以上。所以要么几乎全卸，要么干脆 0（纯 CPU、无跨界）。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 1 幕 ===================== -->
+<section class="ch" id="ch1">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p1);border-color:var(--p1)">ACT 1</span>
+    <h2 style="margin:0">接入：HTTP 线程收到请求之后</h2></div>
+  <p class="when">对应时间线 ② 的 0–12 ms 段（R1：POST 0–3、模板 3–9、分词 9–12）· 组件：server-http → server-task/chat → llama-vocab</p>
+
+  <ul class="flow">
+    <li><b>HTTP 到达</b>。llama-server 用轻量 HTTP 库在几个线程上收请求，<code>server-http.cpp</code> 路由到
+    <code>/v1/chat/completions</code>（OpenAI 兼容）、<code>/v1/messages</code>（Anthropic 兼容）、<code>/completion</code>（原生）、
+    <code>/v1/embeddings</code>、<code>/rerank</code> 等。还内置 SvelteKit WebUI，浏览器打开即聊天。</li>
+    <li><b>校验与模板</b>。<code>server-task.cpp</code> 校验参数；<code>server-chat.cpp</code> 用<b>模型自带的聊天模板</b>
+    （GGUF 元数据里就存着这份 Jinja 模板，<code>src/llama-chat.cpp</code> 负责解释执行）把 messages 拼成 prompt 串。
+    模板错了模型就胡言乱语——GGUF 内置模板是 llama.cpp 对「模板不匹配」这类常见事故的釜底抽薪。</li>
+    <li><b>分词</b>。<code>src/llama-vocab.cpp</code> 把 prompt 串切成 token id 序列，附带为每个 token 标记位置。
+    BOS（Beginning Of Sequence，序列起始符）/EOS（End Of Sequence，序列结束符）等特殊 token 的添加规则也由词表定义。</li>
+    <li><b>提交任务</b>。封装成 task 投入<b>任务队列</b>（<code>server-queue.cpp</code>），HTTP 线程随即挂起等待结果——
+    注意这里没有跨进程通信：生产者（HTTP 线程）与消费者（推理线程）在同一进程内用队列 + 条件变量协作，
+    比跨进程消息通道便宜一个数量级。</li>
+  </ul>
+
+  <div class="note warn">llama.cpp 没有 vLLM 式的「API 进程 / 引擎进程」分离——它只有一个进程。
+  好处有两条：不存在 GIL 这类限制（C++ 没有 GIL，线程可以真正并行），也省掉了全部跨进程序列化开销；
+  代价是一个请求的异常可能影响整个进程。Router 模式（一个入口管理多个子 server 进程）是官方给出的横向扩展答案。</div>
+  <div class="whatis"><span class="wt">什么是 GIL？</span>Python 有一条硬性规定：<b>同一个进程里，同一时刻只能有一个线程在执行 Python 代码</b>，哪怕有 32 个核也一样。C++ 没有这条限制，所以 llama.cpp 单进程就能让「HTTP 线程」和「推理线程」真正并行。<br>这一条差异，直接决定了两个引擎的进程架构完全不同：vLLM 为隔离与稳定性拆进程（vLLM v1 也支持 in-process 执行），llama.cpp 不需要。</div>
+
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>tools/server/server-http.cpp</code> · <code>server-task.cpp</code> · <code>server-chat.cpp</code> · <code>server-queue.cpp</code></li>
+      <li><code>src/llama-vocab.cpp</code>（分词） · <code>src/llama-chat.cpp</code>（模板执行）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch1">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>聊天模板存在 GGUF 文件里，解决了什么工程问题？
+        <details><summary>看答案</summary><p class="ans">模板与权重<b>同源同版本</b>：不会出现「模型换了、模板还是旧的」导致输出胡言乱语，也不需要用户另找模板文件。这是对「模板不匹配」这类高频事故的釜底抽薪。</p></details></li>
+      <li>llama-server 只有一个进程：相比 vLLM 的双进程，省掉了什么、失去了什么？
+        <details><summary>看答案</summary><p class="ans">省掉跨进程序列化与 IPC（Inter-Process Communication，进程间通信）；失去<b>进程级隔离</b>——一个请求的严重异常可能带走整个服务。官方的补法是 Router 模式：一个入口管理多个子 server 进程来横向扩展。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 2 幕 ===================== -->
+<section class="ch" id="ch2">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p2);border-color:var(--p2)">ACT 2</span>
+    <h2 style="margin:0">Slot 与批处理：并发请求如何共用一个上下文</h2></div>
+  <p class="when">对应时间线 ② 的 12–18 ms（R1 slot 与 KV 预留）、378–396 ms（R2 到达 → slot2）、396–575 ms（R2 prompt chunk 与 R1 decode 同批）· 组件：server-queue / slot / llama-memory</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">4 个并发、每个想用 8K 上下文，<code>-c</code> 该给多少？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · 8192 —— 每个 slot 8K</button>
+      <button type="button" class="gopt">B · 32768 —— 4 × 8K，总量切分</button>
+      <button type="button" class="gopt">C · 不用给，会按需自动增长</button>
+    </div>
+    <div class="gan"><b>B。</b><code>n_ctx</code> 是<b>总容量</b>，被 <code>--parallel</code> 切成 N 份；KV 在启动时按 <code>-c</code> 一次性分配，不能在线增长。这是「整块预留」思路的必然结果，也是它和 vLLM 分页池最直观的差别。本页时间线用的就是 -c 8192 --parallel 4，每 slot 2048。</div>
+  </div>
+
+
+  <h3>2.1 Slot：llama.cpp 的「并发单元」</h3>
+  <p><code>--parallel N</code> 把 n_ctx 切成 N 份，每份是一个 <b>slot</b>——独立的 KV 区间 + 独立的采样参数 + 独立的生成状态。
+  R1/R2/R3 各占一个 slot。slot 数越多，单请求可用上下文越短（总量固定）：想让 4 个 slot 各 8K，启动时就要 <code>-c 32768</code>；
+  本页时间线只给每个 slot 2048（<code>-c 8192</code>），装 R1 的 800 token 提示词加回复已经够用。
+  这是「整块预留」的思路，与 vLLM「全池分页、按需零借」形成对照——简单直接，但 slot 之间不互相借块。</p>
+  <div class="whatis"><span class="wt">什么是上下文（context）？</span>模型一次能「看见」的 token 总数上限——提示词加上已生成的回复，全部算在里面。它不是模型参数，而是启动时按 <code>-c</code> 一次性分配好的 KV 空间大小：超了默认直接报错（request exceeds the available context size）；只有显式开 <code>--context-shift</code> 才会丢弃最老段。<br>所以「上下文长度」和「显存占用」在 llama.cpp 里是同一个数：<b>要更长上下文，就要更多显存</b>。</div>
+
+
+  <h3>2.2 连续批：同一个 server-queue 的轮转</h3>
+  <p>推理线程每轮从队列取任务：把各 slot 当前要算的 token 拼成一个 batch
+  （<code>src/llama-batch.cpp</code> 再切成 <b>ubatch</b> 微批控制单次前向的宽度），一次前向推进所有 slot。
+  组批顺序值得记一笔：<b>先把正在生成的 slot 的 decode token 放进批</b>（server-context.cpp 的 handle_last_sampled_token），
+  <b>再用剩余容量填新请求的 prompt chunk</b>——所以 decode 不会被 prefill 抢占，只是那几步变慢。
+  完成 EOS 的 slot 退出、新请求随时入队补位：迭代级调度的思想与 vLLM 相同，
+  只是组批逻辑从专用调度器类移进了 server 的队列循环里。</p>
+  <div class="whatis"><span class="wt">什么是 ubatch？</span>一个物理批（batch）里，<b>一次前向最多塞多少 token</b>。为什么还要再切一刀？因为一次前向的显存/内存占用随 token 数增长——长提示词如果不切，一次就能把显存撑爆。切成若干 ubatch 依次前向，结果与一次算完等价，只是峰值占用小得多。</div>
+
+
+  <h3>2.3 prompt 缓存：llama.cpp 到底能复用哪些 KV</h3>
+  <p>先给结论：<b>本页的 R2 命不中 R1 的 KV</b>。llama.cpp 没有 vLLM 式的前缀树，它在三个场合做复用，每个都有前提：</p>
+  <div class="note why">
+    <b>① 同 slot 前缀比对</b>。请求落到某个 slot 时，server 拿它的 token 序列与 slot 里已有的内容逐 token 求公共前缀
+    （<code>server_tokens::get_common_prefix</code>，<code>tools/server/server-common.cpp:697</code>），公共部分直接沿用该 slot 的 KV，
+    只把差异段送进前向。缓存的是「这个 slot 自己算过的历史」，所以只对同一 slot 的后续请求有效。<br>
+    <b>② 空闲 slot 的全局 RAM prompt cache</b>。<code>--cache-idle-slots</code> 默认开（<code>common/common.h:628</code>）：
+    每当有新任务启动，server 把<b>当前空闲</b>的 slot 的整段 KV 序列状态复制进全局 RAM prompt 缓存
+    （<code>tools/server/server-context.cpp:2441</code>，容量上限 <code>--cache-ram</code> 默认 8GiB）；
+    新请求的前缀若与缓存里某段完全一致，就从缓存加载 KV、跳过那段 prefill（同文件 325 行的 prompt_load）。
+    这是<b>跨请求</b>复用的正路，前提是<b>那段前缀来自一个已经结束、slot 已空闲的请求</b>。<br>
+    <b>③ --cache-reuse 的 KV shift</b>。它仍发生在<b>同一个 slot 内</b>：新 prompt 与 slot 里旧内容有共同分块时，
+    用 KV shifting（<code>seq_rm</code>/<code>seq_add</code> 位移 KV 区间）复用这些块，<code>--cache-reuse N</code> 设的是允许复用的最小分块
+    （<code>common/arg.cpp:3580</code> 的帮助文本，服务端实现在 <code>server-context.cpp:3219</code> 附近）。
+    它不是跨 slot 共享，更不是 vLLM 的 radix 树。
+  </div>
+  <p>R2 是在 R1 还在 decode 时到达的：R1 正在处理、不满足「空闲 slot」条件，它的 KV 此刻不在共享缓存里；slot2 又是空的。
+  所以 R2 的第一件事就是<b>全量 prefill</b>。这也解释了甘特里 R2 的 TTFT（211ms）和 R1（236ms）几乎一样：
+  <b>并发让吞吐变高（两个请求的 decode 拼进同一批），但不会让第二个请求变快。</b></p>
+  <p>真正吃到 prompt 缓存的是<b>多轮对话</b>：第二轮请求带着上一轮的全部前缀，此时上一轮的 slot 已空闲、KV 已存进 RAM 缓存，
+  公共前缀直接加载，只算新加的那几百 token——TTFT 从 211ms 掉到几十毫秒。效果与 vLLM 的 radix 前缀缓存相似，
+  机制却朴素得多：<b>按完整前缀精确匹配，不做 token 级的块共享</b>。</p>
+
+  <h3>2.4 上下文装不下时</h3>
+  <p>KV 区间按 n_ctx 预留，装不下时<b>不会自动腾挪</b>。默认配置下（<code>ctx_shift = false</code>，<code>common/common.h:571</code>），
+  请求 prompt 超过 slot 可用长度就直接返回错误（<code>request ... exceeds the available context size</code>，
+  完整报错见 E.2），并提示调大 <code>-c</code>（<code>server-context.cpp:3209</code>）。<br>
+  想让它「丢最老的段、只记得最近的内容」，必须显式开 <code>--context-shift</code>（帮助文本标注 default: disabled）；
+  另一条路是调大 <code>-c</code> 重启（KV 大小在启动时已定型，不能在线增长）。
+  没有 vLLM 的抢占/换出重算——本地单机场景下「提前把 -c 设够」比运行时腾挪更实在。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>tools/server/server-queue.cpp</code> · <code>server-task.cpp</code>（slot 生命周期）</li>
+      <li><code>src/llama-batch.cpp</code>（ubatch） · <code>src/llama-memory.cpp</code> + <code>src/llama-kv-cache.cpp</code>（KV 抽象与实现）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch2">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>同时给 <code>--parallel 4</code> 与 <code>-c 8192</code>，单个请求能用多少上下文？
+        <details><summary>看答案</summary><p class="ans"><b>8192 ÷ 4 = 2048 token</b>。<code>n_ctx</code> 是总容量，被切成 N 份；slot 数越多，单请求可用上下文越短。想 4 并发各 8K，必须 <code>-c 32768</code>。</p></details></li>
+      <li>R1 还在 decode 时 R2 到达，R2 能命中 R1 的 KV 吗？
+        <details><summary>看答案</summary><p class="ans"><b>不能。</b>全局 RAM prompt 缓存只在请求结束、slot 空闲时保存（<code>server-context.cpp:2441</code>），R1 此刻在处理中，它的 KV 不在共享缓存里；slot2 又是空的。R2 只能全量 prefill。跨请求复用要等 R1 结束、前缀存进缓存之后——这也是为什么并发不会降低单个请求的 TTFT（Time To First Token，首 token 延迟）。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 3 幕 ===================== -->
+<section class="ch" id="ch3">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p3);border-color:var(--p3)">ACT 3</span>
+    <h2 style="margin:0">Prompt 处理：一次前向吃下整段提示词</h2></div>
+  <p class="when">对应时间线 ② 的 18–218 ms（R1）、396–571 ms（R2）、838–988 ms（R3）· 组件：llama-batch → llama-graph → ggml 后端</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">ggml 已经描述了算子之间的依赖，CUDA Graph 还能省下哪一步？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · 省掉读取模型权重的带宽</button>
+      <button type="button" class="gopt">B · 减少 CPU 重复提交一串 GPU 工作的开销</button>
+      <button type="button" class="gopt">C · 省掉每个新 token 的前向计算</button>
+    </div>
+    <div class="gan"><b>B。</b>ggml 图描述算子依赖。CUDA 后端可以录下可重复的工作，下次按图提交。GPU 仍要读取权重并执行计算。</div>
+  </div>
+
+
+  <p>R1 的 800 个 token 进入前向。每层依次执行：QKV（Query-Key-Value）投影（<b>mul_mat</b>，ggml 的矩阵乘算子）→
+  RoPE（Rotary Position Embedding）位置编码 → 写 KV cache（<code>-fa</code> 开启时用融合布局）→ Flash Attention 注意力 → 前馈网络。
+  这些「算子」由 <code>src/llama-graph.cpp</code> 排成一张 <code>ggml_cgraph</code> 计算图，
+  再交给后端按拓扑序执行——卸载的层在 GPU 后端的流上跑，其余在 CPU 线程池上跑，层与层之间同步。</p>
+  <div class="whatis"><span class="wt">什么是 Flash Attention？</span>一种重新组织注意力计算的 kernel 写法：不再把完整的注意力矩阵（长度 × 长度）算出来存进显存，而是分块计算、边算边丢。显存占用从 O(n²) 降到 O(n)，长上下文才不会爆显存——这是 2022 年之后所有引擎的标配。<code>-fa</code> 就是它的开关。</div>
+
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 250" style="width:100%;max-width:940px;height:auto;display:block" role="img" aria-label="混合执行示意图：一层中卸载层在 GPU 执行、未卸载层在 CPU 执行，权重分别来自显存缓冲与 mmap 页缓存">
+      <text class="d-t" x="30" y="30">一层前向的混合执行（-ngl 30 / 共 36 层，交界代价示意）</text>
+      <g font-size="11">
+        <rect x="30" y="46" width="180" height="30" rx="6" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
+        <text x="120" y="65" text-anchor="middle" fill="var(--gpu)">第 1–30 层 · GPU 后端</text>
+        <rect x="222" y="46" width="180" height="30" rx="6" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+        <text x="312" y="65" text-anchor="middle" fill="var(--ink2)">第 31–36 层 · CPU 后端</text>
+        <rect x="414" y="46" width="150" height="30" rx="6" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
+        <text x="489" y="65" text-anchor="middle" fill="var(--gpu)">KV（若随层卸载）</text>
+        <rect x="576" y="46" width="170" height="30" rx="6" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+        <text x="661" y="65" text-anchor="middle" fill="var(--ink2)">采样链 + 全部逻辑</text>
+      </g>
+      <text class="d-n" x="30" y="110">卸载层：权重在显存缓冲（启动时整块拷入）；未卸载层：权重经 mmap 页缓存按需调入内存。</text>
+      <text class="d-n" x="30" y="130">每步生成 = 全部 36 层过一遍 + 采样链。层间在 CPU/GPU 交界处有一次张量搬运——</text>
+      <text class="d-n" x="30" y="150">所以 -ngl 要么开大（交界少），要么干脆 0（纯 CPU，省搬运）；最差的配置是只卸载几层。</text>
+      <text class="d-n" x="30" y="186">prompt 处理（pp）：800 token 并行过网络，大矩阵乘吃满算力，GPU 上尤其快；</text>
+      <text class="d-n" x="30" y="206">生成（tg）：每 token 一次前向，访存受限——量化（Q4_K_M）减少搬运量，正是为此。</text>
+    </svg>
+    <figcaption>混合卸载的执行形态（示意图用部分卸载；本页时间线是全卸载，36 层都在 GPU）。<code>-ngl</code> 的本质是「显存放得下几层放几层」——交界处的层间搬运是主要代价，E.1 会实测这条曲线。</figcaption>
+  </figure>
+
+  <h3>3.1 与 vLLM 前向的三个不同</h3>
+  <ul class="flow">
+    <li><b>ggml 图描述计算</b>。CPU 根据模型和批次组织算子，记录张量之间的依赖。满足复用条件时，已有的图结构可以继续使用。</li>
+    <li><b>CUDA Graph 改变提交方式</b>。支持图捕获的 CUDA 构建可以录下执行序列，后续匹配的批次可直接回放。形状或执行路径变化时可能需要更新、重新捕获或逐算子提交。CPU 路径不涉及 CUDA Graph。参见 <a href="https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/ggml-cuda.cu">上游 CUDA 后端</a> 与 <a href="https://developer.nvidia.com/blog/optimizing-llama-cpp-ai-inference-with-cuda-graphs/">NVIDIA 的实现说明</a>。</li>
+    <li><b>量化影响内核选择</b>。部分后端能将低位权重的解包和矩阵乘法合在一起执行。
+    生成阶段受内存带宽限制时，减少权重读取量通常更有帮助。实际压缩比还受量化元数据和混合精度影响。</li>
+  </ul>
+
+  <h3>3.2 这些数字对应什么配置：一张真实量级表</h3>
+  <p>本页时间线 ② 的数值对应一个具体配置：<b>Qwen3-8B-Q4_K_M（36 层，权重约 5.0GB）· <code>-ngl all</code> · 消费级 12GB 独显 · <code>-c 8192 --parallel 4</code></b>。
+  12GB 的账很好算：5.0GB 权重 + 8192 token 的 KV（36 层 × 8 个 KV 头 × 128 维 × 2 份 × 2 字节 × 8192 ≈ 1.2GB）≈ 6.2GB，
+  加 CUDA 上下文与计算缓冲约 1–2GB，12GB 有富余。在这个配置下 800 token 的 prompt 处理约 <b>200ms（≈4k t/s）</b>，生成约 <b>100 t/s（10ms/token）</b>。
+  但「llama.cpp 有多快」没有唯一答案——<b>同一个模型，换一个 <code>-ngl</code> 就差一两个数量级</b>：</p>
+
+  <table class="tb">
+    <tr><th>配置</th><th>pp（800 tok）</th><th>tg（t/s）</th><th>TTFT</th><th>说明</th></tr>
+    <tr><td><b>纯 CPU</b>（8 核）</td><td>~15–25 t/s<br>→ <b>32–53 秒</b></td><td>5–12</td><td><b>数十秒</b></td>
+        <td><code>-ngl 0</code>、无独显：能用，但「读一段长提示词」就要等半分钟。这是为什么本地跑长文档问答必须靠前缀缓存。</td></tr>
+    <tr><td><b>部分卸载</b>（<code>-ngl 34</code>）</td><td>~300–330 t/s<br>→ <b>2.4–2.7 秒</b></td><td>55–65</td><td><b>~2.6 秒</b></td>
+        <td>8GB 卡示意：36 层中 2 层留 CPU。只留 2 层，prefill 就掉到全卸载的约 1/12——每层 CPU 前向的耗时约是 GPU 层的 200 倍。</td></tr>
+    <tr><td><b>全卸载</b>（<code>-ngl all</code>）</td><td>~4k t/s<br>→ <b>200ms</b></td><td>~100</td><td><b>0.24 秒</b></td>
+        <td>本页时间线就是这个配置（12GB 卡，36 层全在显存），prefill 不再有 CPU 层拖尾；消费级硬件的最优解，但仍只到数据中心 GPU 的 1/10 量级。</td></tr>
+    <tr><td><b>数据中心</b>（vLLM，对照）</td><td>10k+ t/s → <b>几十毫秒</b></td><td>—</td><td><b>&lt;0.1 秒</b></td>
+        <td>vLLM on H100 属于这一档。它快不只因为卡好，还因为分页 KV 与 CUDA Graph。</td></tr>
+  </table>
+
+  <p>表里的数怎么来的：全卸载的 4k t/s 与纯 CPU 的 15–25 t/s 都是量级估算（后者沿用本页原值）；两档相除，得到「每层」的 CPU/GPU 耗时比约 200:1。
+  按「层串行执行」的模型，34 层 GPU + 2 层 CPU ≈ 34 × 5.6ms + 2 × 1.1s ≈ 2.4 秒，与表中 2.4–2.7 秒一致（tg 同法反推：10ms/token 对 125ms/token）。
+  这组比例也解释了两段的瓶颈差异：<b>prefill 是算力受限</b>（CPU 的算力差两个数量级），<b>decode 是带宽受限</b>（差距只有一个数量级）。</p>
+
+  <div class="note warn">读这一页时请记住两件事：<b>① 在本页配置里，TTFT 的约 85% 花在 prefill（200/236ms）</b>——
+  但这是「TTFT 内部」的占比；decode 的总时长只由回复长度决定，本页 R1 的 decode（236→803，567ms）就比 prefill 的 200ms 长 2.8 倍。
+  别把它外推成「prefill 永远比 decode 长」。<b>② 换配置就是换量级</b>，纯 CPU 上这条橙色段会变成 30 秒以上。
+  <b>绝对毫秒数只在本页配置下成立，不要与另两页直接比大小。</b></div>
+
+  <p>把这个数拆开看，它由三段组成：<b>接入 + 分词 ~18ms、prompt 处理 ~200ms、采样与回流 ~18ms</b>。<b>约 85% 的时间花在读提示词上</b>——这就是为什么前缀缓存能大幅改善 TTFT，却对 decode 速度毫无帮助。也正是为什么「本地跑长文档问答」必须靠 prompt 缓存：不然每问一次都要重读一遍全文。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>src/llama-context.cpp</code>（decode/encode 入口） · <code>src/llama-graph.cpp</code>（建图） · <code>src/llama-batch.cpp</code>（ubatch）</li>
+      <li><code>ggml/include/ggml.h</code>（算子 API） · <code>ggml/include/ggml-backend.h</code>（执行调度） · 各后端目录 <code>ggml/src/ggml-cuda/</code> 等</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch3">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>ggml 计算图和 CUDA Graph 分别解决什么问题？
+        <details><summary>看答案</summary><p class="ans">前者描述算子和数据依赖，后者让 CUDA 后端能回放一组 GPU 工作。一次回放仍需执行这些算子。</p></details></li>
+      <li>生成阶段（tg）为什么对量化特别敏感？
+        <details><summary>看答案</summary><p class="ans">小批量生成时，每一步都要读取大量权重。量化能减少读数，但解包和计算也要花时间。可以用 E.3 比较实际收益。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 4 幕 ===================== -->
+<section class="ch" id="ch4">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">ACT 4</span>
+    <h2 style="margin:0">生成循环：采样链逐 token 过关</h2></div>
+  <p class="when">对应时间线 ② 的 236 ms 之后所有绿色斜纹（R1 236–803、R2 575–903、R3 992 起）· llama.cpp 最有个性的部分</p>
+
+  <h3>4.1 采样链：一串可组合的过滤器</h3>
+  <p>前向产出 logits（词表上每个候选 token 的分数）后，token 不是「选最大」这么简单。
+  llama.cpp 把采样设计成<b>责任链</b>（<code>src/llama-sampler.cpp</code>）：请求里每个采样参数实例化一个 sampler 节点，
+  logits 依次流过——</p>
+<pre><code>惩罚（repeat/freq/presence，压重复）→ DRY（别复读 N-gram）
+→ top-k（只留分数前 k）→ top-p（只留累计概率达 p 的核）
+→ min-p（砍掉相对峰值太小的尾巴）→ 温度（缩放分布陡峭度）
+→ dist（按最终分布抽签）   ← 链尾必然是它或 greedy</pre></code>
+  <p>每个 slot 持有自己的链实例（链内有状态，如最近 n 个 token 的记录），每生成一个 token 全链执行一遍——
+  纯 CPU、微秒级，相比一次前向可忽略，却给了用户逐项旋钮。GBNF 语法约束也挂在链上：
+  <code>src/llama-grammar.cpp</code> 依语法状态机直接把「下一个非法 token」的 logit 置 -∞，
+  强制模型只能产出合法 JSON/正则匹配的文本——这是工具调用与结构化输出的基石。</p>
+
+  <h3>4.2 每步一次前向 + 一次采样</h3>
+  <p>生成阶段每步：采出的 token 拼进 batch（每 slot 1 个）→ 前向 → logits 末位进采样链 → 新 token 追加、
+  交给 detokenizer。循环直到 EOS / stop 串 / max_tokens。批量越大，权重搬运摊得越薄——与 vLLM 相同的经济学，
+  只是 llama.cpp 的批上限通常按 slot 数（个位数到几十），而非 vLLM 的数百并发。连续批里，一个 slot 的 prefill chunk 可以和别的 slot 的 decode token 同批——权重搬运一次，两边都前进。</p>
+
+  <h3>4.3 提速变奏：投机解码</h3>
+  <p>与 vLLM 的 MTP（Multi-Token Prediction，多 token 预测）同思想、两种实现：<code>docs/speculative.md</code> 的草稿模型模式
+  （小模型连续猜 k 个、大模型一次前向验证），以及更轻的 <b>ngram 模式</b>（从上下文里找重复片段当草稿，
+  零成本——翻译/代码等强重复场景提速显著）。采样链在验证后照常接管，保证输出分布不被破坏。</p>
+
+  <div class="note tip">沿着一个 token 往回看。slot 保存请求状态，ggml 图描述前向计算，后端决定如何执行，采样链再从输出分布里选出下一个 token。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>src/llama-sampler.cpp</code>（全部采样器） · <code>src/llama-grammar.cpp</code>（GBNF 约束）</li>
+      <li><code>tools/server/server-task.cpp</code>（每 slot 采样参数） · <code>docs/speculative.md</code>（投机解码）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch4">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>采样链为什么设计成「责任链」，而不是一个大函数？
+        <details><summary>看答案</summary><p class="ans">每个采样参数对应一个<b>可插拔节点</b>，顺序与组合由用户参数决定（惩罚 → DRY → top-k → top-p → min-p → 温度 → 抽样）；加新策略不用改老代码，GBNF 语法约束也能作为一环挂上去。</p></details></li>
+      <li>GBNF 语法约束在哪一步生效？它改变了模型的概率分布吗？
+        <details><summary>看答案</summary><p class="ans">在采样前把「当前语法状态下的非法 token」的 logit 置 −∞。<b>模型本身的分布没变</b>，是采样时把非法项排除——所以输出一定是合法 JSON，但模型「想说什么」并没有被改写。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 5 幕 ===================== -->
+<section class="ch" id="ch5">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p5);border-color:var(--p5)">ACT 5</span>
+    <h2 style="margin:0">输出：增量解码、SSE 与 slot 归还</h2></div>
+  <p class="when">对应时间线 ② 的青色条（首帧 222–236 / 585–589 / 1002–1006 ms，收尾 806–918 ms）· 组件：server-stream / server-task</p>
+
+  <h3>5.1 增量解码</h3>
+  <p>新 token id 交给 detokenizer 转文字增量：只解新增、维护不完整 UTF-8 字节缓冲（汉字拆半的问题与 vLLM 同解），
+  stop 串在增量文本上滑动匹配。</p>
+
+  <h3>5.2 SSE 流回与收尾</h3>
+<pre><code>data: {"choices":[{"delta":{"content":"把"}}]}          ← 首帧（TTFT）
+…
+data: {"choices":[{"delta":{},"finish_reason":"stop"}],
+       "usage":{"prompt_tokens":800,"completion_tokens":52}}
+data: [DONE]</code></pre>
+  <p>格式与 vLLM 页那一帧一模一样——OpenAI 兼容层的意义就在这：客户端代码零改动，换的是背后整个引擎。
+  完成后 slot 释放、KV 也不立刻丢：<code>--cache-idle-slots</code>（默认开）会把空闲 slot 的 KV 序列状态存进全局 RAM prompt 缓存，
+  下一轮同前缀请求才能命中并跳过那段 prefill（第 2 幕 2.3 的三种机制）。进程常驻、模型常驻——再来的请求免掉全部启动成本。</p>
+
+  <h3>5.3 亲手验证这条时间线</h3>
+<pre><code># 启动并观察加载过程（能完整看到后端注册、mmap、层卸载、warmup）
+llama-server -m Qwen3-8B-Q4_K_M.gguf -ngl all -c 8192 --parallel 4 -fa on
+
+# 压测 pp / tg 两个指标（对应时间线②的橙/绿两段）
+llama-bench -m Qwen3-8B-Q4_K_M.gguf -ngl all -p 800 -n 128
+
+# 并发批量场景
+llama-batched-bench -m … -c 32768 -npp 800 -ntg 128 -npl 4</code></pre>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>tools/server/server-stream.cpp</code>（SSE） · <code>server-task.cpp</code>（完成处理与 slot 归还）</li>
+      <li><code>tools/llama-bench/</code> · <code>tools/batched-bench/</code>（性能验证）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch5">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>为什么说 llama.cpp 的 TTFT 比云 API 更贴「引擎本体」？
+        <details><summary>看答案</summary><p class="ans">本地回环没有公网 RTT（Round-Trip Time，往返时延）、没有网关排队、没有多租户争抢，客户端到引擎的网络开销接近 0——测到的几乎全是分词 + 前向 + 采样。云端测到的 TTFT 混了大量非引擎因素。</p></details></li>
+      <li>请求结束、slot 归还，但 KV 不擦除——这会带来什么代价？
+        <details><summary>看答案</summary><p class="ans">缓存与「可用上下文」在抢同一块预算：全局 RAM prompt 缓存默认上限 8GiB（<code>--cache-ram</code>），超了要淘汰；slot 这边要等新请求来覆盖。默认也没有 context shift 兜底，超长请求直接报错——所以 <code>-c</code> 与 <code>--cache-ram</code> 都要按场景配。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 对比 ===================== -->
+<!-- ===================== 构建者视角 ===================== -->
+<section class="ch" id="builder">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">BUILDER</span>
+    <h2 style="margin:0">构建者视角：想改它，该动哪一层</h2></div>
+  <p class="when">前面六幕回答「一个请求经过了谁」· 这一节回答「如果我要改它、或者自己造一个，从哪下手」· 约 6 分钟</p>
+
+  <p>读到这里，你已经能在脑子里跑一遍 llama.cpp。但「看懂」和「会改」之间还有一道坎：
+  前者靠流程，后者靠<b>接缝（seam）</b>——那些「换掉它，就能换一种能力」的抽象边界。</p>
+  <p>llama.cpp 的接缝与 vLLM 很不一样：它把几乎所有东西都压在 <b>ggml</b> 这一层下面，
+  所以「想改什么」几乎都能翻译成「在 ggml 里加一个什么」。</p>
+
+  <h3>B.1 七道接缝</h3>
+  <table class="tb">
+    <tr><th>想做的事</th><th>动哪里</th><th>为什么接缝在这里</th></tr>
+    <tr><td><b>支持一种新硬件</b></td>
+        <td>在 <code>ggml/src/</code> 新增一个后端目录<br>注册到 <code>ggml/src/ggml-backend-reg.cpp</code></td>
+        <td>ggml 把「张量怎么算」抽象成后端，llama 层完全不知道底下是 CPU、CUDA 还是 Metal。</td></tr>
+    <tr><td><b>接一个新模型架构</b></td>
+        <td><code>src/models/&lt;arch&gt;.cpp</code> 的 <code>build_arch_graph()</code><br>分发在 <code>src/llama-model.cpp</code> 的 <code>build_graph()</code></td>
+        <td>模型差异被压缩成两件事：<b>张量叫什么名字</b>、<b>怎么建图</b>。其余（量化、后端、KV）全部复用。</td></tr>
+    <tr><td><b>换采样策略</b></td>
+        <td><code>llama-sampler.cpp</code> 新增一个 sampler 节点，挂进链</td>
+        <td>采样是责任链，加节点不改老代码——GBNF 语法约束就是这么挂上去的。</td></tr>
+    <tr><td><b>换 KV 管理</b><br>SWA / 量化 KV / 新布局</td>
+        <td><code>llama-memory</code> / <code>llama-kv-cache</code> 的实现</td>
+        <td>KV 的布局与生命周期是可替换的一层，与「模型怎么建图」正交。</td></tr>
+    <tr><td><b>换调度策略</b></td>
+        <td><code>server-queue</code> 的轮转循环</td>
+        <td>slot 只是「一条 KV 区间 + 一个待办任务」，调度逻辑很薄，改起来不需要碰推理。</td></tr>
+    <tr><td><b>换分词器</b></td>
+        <td><code>llama-vocab</code> 的 pre-tokenizer 分支</td>
+        <td>分词与推理解耦——同一个引擎能跑 BPE / SentencePiece / WPM，靠的就是这条缝。</td></tr>
+    <tr><td><b>加一种量化格式</b></td>
+        <td><code>ggml/src/ggml-quants.c</code> 的 <code>type_traits</code> + 反量化 kernel</td>
+        <td>量化是「张量类型」，属于 ggml 而不是 llama。这是 llama.cpp 能不断跟进新量化格式的结构原因。</td></tr>
+  </table>
+
+  <div class="note why">把这张表和 vLLM 那张并排放，会发现一个有意思的分歧：
+  <b>vLLM 把「调度」和「KV 管理」做成很厚的独立层</b>（因为要撑住上千并发），
+  <b>llama.cpp 把它们做得很薄</b>（因为目标是一台机器、几个用户）。
+  接缝的位置，本质上是由<b>目标负载</b>决定的，不是由技术先进性决定的。</div>
+
+  <h3>B.2 最小可行引擎：六块拼图</h3>
+  <p>如果要自己写一个能跑通的 llama.cpp 级引擎，最少需要这六块。每块都给「最笨的实现」：</p>
+  <ul class="flow">
+    <li><b>① GGUF 读取</b> — 解析文件头 + 张量清单，拿到每个张量的名字、类型、偏移。<br>
+        <span style="color:var(--ink3)">最笨实现：按 spec 逐字段读，不 mmap，整文件读进内存也行。</span></li>
+    <li><b>② 建图</b> — 把一层 transformer 写成约 20 行 <code>ggml_mul_mat / ggml_rope / ggml_soft_max</code> 调用。<br>
+        <span style="color:var(--ink3)">最笨实现：只支持一种 arch，层数、维度全部硬编码。</span></li>
+    <li><b>③ KV cache</b> — 每个序列一段连续内存，按位置写入。<br>
+        <span style="color:var(--ink3)">最笨实现：<code>malloc(n_ctx × n_layer × n_kv_head × head_dim)</code>，K/V 两份再乘 2、元素大小按 <code>sizeof(dtype)</code> 折算（均按字节计）；不做分页、不做共享。</span></li>
+    <li><b>④ 采样</b> — logits → token。<br>
+        <span style="color:var(--ink3)">最笨实现：<code>argmax</code>；再加 top-k / top-p 也不过三十行。</span></li>
+    <li><b>⑤ 分词</b> — id ↔ 文本。<br>
+        <span style="color:var(--ink3)">最笨实现：先只支持 BPE，词表从 GGUF 里读。</span></li>
+    <li><b>⑥ 前端</b> — 命令行 REPL（Read-Eval-Print Loop，交互式命令行）或 HTTP。<br>
+        <span style="color:var(--ink3)">最笨实现：<code>while (fgets(line)) { ... }</code>，连 server 都不用写。</span></li>
+  </ul>
+  <p>注意第 ②③ 块是 llama.cpp 与 vLLM 分歧最大的地方：vLLM 的 KV 是「分页池 + 块表」，
+  llama.cpp 的 KV 是「每个 slot 一段连续区间」。<b>同样的功能，一个是操作系统思路，一个是嵌入式思路</b>——
+  这个对比比任何单页讲解都更能说明「设计由负载决定」。</p>
+
+  <h3>B.3 引擎主循环：六行伪代码</h3>
+<pre><code>while (还有 slot 有待办) {
+    llama_batch batch = build_batch(slots);        // ① 这一步哪些 token 进前向
+     ggml_cgraph * gf = build_graph(ctx, batch);    // ② 构建或复用算子图
+    ggml_backend_sched_graph_compute(sched, gf);   // ③ 按后端切分执行（CPU/GPU 交界在这里）
+    sample_chain(logits, &cur);                    // ④ 采样链 → 追加 token
+    if (eos) slot_finish(slot);                    // ⑤ 判 EOS、归还 slot、KV 留驻
+}
+</code></pre>
+  <p>与 vLLM 那八行对照着看，会发现<b>少了「分配块」和「组批预算」两行</b>——
+  因为 llama.cpp 把这两件事都前移到了启动期（KV 按 <code>-c</code> 一次性预留、批由 slot 数决定）。
+  <b>「在线路径上少做决策」是它能在消费级硬件上稳定的根本原因。</b></p>
+
+  <h3>B.4 读源码：从这三个函数进去</h3>
+  <ol>
+    <li><code>llama_context::decode()</code>（<code>src/llama-context.cpp</code>）—— 主循环，对应上面那六行。</li>
+    <li><code>build_arch_graph()</code>（<code>src/models/llama.cpp</code> 等各 arch 的实现）—— 「一层 transformer 长什么样」全在这里；分发入口是 <code>src/llama-model.cpp</code> 的 <code>build_graph()</code>。</li>
+    <li><code>ggml_backend_sched_graph_compute()</code>（<code>ggml/src/ggml-backend.cpp</code>）—— CPU/GPU 交界怎么切、怎么同步，交界代价的物理来源。</li>
+  </ol>
+  <div class="note">建议的读法：<b>先读一个最小 arch 的 <code>build_arch_graph</code></b>（比如 Llama 本身），
+  把它和论文里的 transformer 图逐节点对上；对上之后再看 <code>decode()</code>，会发现它只是在循环调用你刚读懂的那张图。</div>
+
+  <div class="selfcheck">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>ggml 的后端抽象换来了什么？代价是什么？
+        <details><summary>看答案</summary><p class="ans">换来的是：llama 层完全不知道底下是 CPU、CUDA 还是 Metal，同一份模型代码能在所有硬件上跑。代价是<b>每个后端都要自己实现算子</b>，而不同后端的算子覆盖度并不一致——这就是某些新特性在 CPU 后端上还不能用的原因。</p></details></li>
+      <li>为什么「加一种量化格式」被归到 ggml 而不是 llama？
+        <details><summary>看答案</summary><p class="ans">因为量化是<b>张量类型</b>，属于 ggml 的 <code>type_traits</code> 与反量化 kernel；llama 层只关心「这个张量叫什么、怎么参与建图」。把它放在 ggml，新格式才能对所有 arch 自动生效。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 动手实验 ===================== -->
+<section class="ch" id="lab">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">LAB</span>
+    <h2 style="margin:0">三个实验：把「读过的」变成「见过的」</h2></div>
+  <p class="when">准备同一来源、同一模型版本的 Qwen3-8B 两份 GGUF，量化分别为 Q4_K_M 和 Q8_0。以下命令用 Bash，脚本只依赖 Python 3.9+ 标准库。</p>
+  <p>把 <code>llama-bench</code>、<code>llama-server</code> 和模型放在当前目录，或按实际位置改路径。记录构建版本、后端和硬件。只有 CPU 时可跑 E.2 和 E.3。先用 <code>./llama-bench --help</code> 核对参数。</p>
+  <h3>E.1 把层从 CPU 搬到 GPU，哪一段先变快？</h3>
+  <p>需要带 GPU 支持的构建。先确认显存足够，再逐档增加卸载上限。最后一档用较大的上限覆盖输出层，以日志中的实际卸载层数为准。</p>
+<pre><code>for n in 0 8 16 24 30 34 36 99; do
+  ./llama-bench -m Qwen3-8B-Q4_K_M.gguf -ngl $n -p 512 -n 128 -r 5 || break
+done</code></pre>
+  <p>每档抄下 pp512 和 tg128 的平均 token/s 及波动范围。遇到显存不足就停止增加层数。对照 CPU 和 GPU 的计算时间、跨设备传输与输出层位置，找出提速最明显的一档。不同硬件的拐点可能相差很大。</p>
+  <h3>E.2 总上下文固定时，一个 slot 能接多长的请求？</h3>
+  <p>终端 A 先开 4 个 slot，等服务就绪后在终端 B 跑一次脚本。按 Ctrl+C 停掉 A，再开 1 个 slot，重复测量。固定 CPU 模式，避免显存限制影响对照。</p>
+<pre><code>./llama-server -m Qwen3-8B-Q4_K_M.gguf -c 8192 -ngl 0 --no-context-shift --port 8080 --parallel 4
+./llama-server -m Qwen3-8B-Q4_K_M.gguf -c 8192 -ngl 0 --no-context-shift --port 8080 --parallel 1</code></pre>
+<details class="lab-src"><summary>查看测量脚本 · slot_probe.py</summary><pre><code>import json
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+def post(path, data):
+    req = Request("http://127.0.0.1:8080/" + path, json.dumps(data).encode(),
+                  {"Content-Type": "application/json"})
+    with urlopen(req, timeout=300) as response:
+        return json.load(response)
+
+for target in (1000, 4000):
+    tokens = post("tokenize", {"content": " sky" * 5000, "add_special": False})["tokens"]
+    if len(tokens) &lt; target:
+        raise ValueError("Increase the source text length")
+    try:
+        result = post("completion", {"prompt": tokens[:target], "n_predict": 1})
+        print(target, "OK", "truncated", result.get("truncated"),
+              "evaluated", result.get("tokens_evaluated"))
+    except HTTPError as exc:
+        print(target, exc.code, exc.read().decode()[:400])</code></pre></details><button type="button" class="save-src" data-file="slot_probe.py">下载 slot_probe.py</button>
+<pre><code>python3 slot_probe.py</code></pre>
+  <p>脚本先调用 <code>/tokenize</code>，再把 1,000 和 4,000 个 token ID 分别送到 <code>/completion</code>，只生成一个 token。核对启动日志里的每序列上下文上限和返回的错误正文。</p>
+  <p>若日志显示每个 slot 分到 2,048 个位置，短请求应成功，长请求应超限。切换到 8,192 个位置后两者都应放得下。若结果不同，先查版本、上下文分配方式和是否发生截断。连接失败或模型没加载好都不能算作超限。参见 <a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md">服务接口说明</a>。</p>
+  <h3>E.3 同一台机器上，Q4 和 Q8 哪个阶段差得多？</h3>
+  <p>先停掉服务，确保系统内存能容纳较大的 Q8 模型。两次都用 CPU。同样可以在显存充足时把两条命令的卸载上限一起调高。</p>
+<pre><code>./llama-bench -m Qwen3-8B-Q8_0.gguf -ngl 0 -p 512 -n 128 -r 5
+./llama-bench -m Qwen3-8B-Q4_K_M.gguf -ngl 0 -p 512 -n 128 -r 5</code></pre>
+  <p>分别算出两项吞吐的 Q4 / Q8 比值，再对照误差范围。生成阶段常受内存带宽影响，权重占用更小，读取所需的时间也可能缩短。量化解包、指令集和矩阵内核也会影响结果，不能直接从位宽推出提速倍数。</p>
+  <div class="note why"><details><summary>排查题 · 并发从 1 调到 4，短请求正常，长请求为什么失败？</summary><p>先查每序列上下文上限，再核对套用对话模板后的 token 数和预留输出长度。若单条请求已超限，降低并发或增加总上下文，再用同一段输入复测。</p></details></div>
+  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+</section>
+
+<section class="ch" id="vs">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">VS</span>
+    <h2 style="margin:0">同一请求，llama.cpp 与 vLLM 的分歧点对照</h2></div>
+  <p class="when">两页时间线对着读时，值得停下来的每一个岔路口</p>
+  <table class="tb">
+    <tr><th>维度</th><th>llama.cpp</th><th>vLLM</th><th>为什么分歧</th></tr>
+    <tr><td>进程形态</td><td>单进程 C++，线程 + 队列协作</td><td>API 进程 + EngineCore 进程（ZeroMQ 消息通道）</td><td>无 GIL 的 C++ 不需要进程隔离；vLLM 为隔离与稳定性拆进程（v1 也支持 in-process）</td></tr>
+    <tr><td>权重驻留</td><td>mmap GGUF，页缓存按需换页，显存只放卸载层</td><td>整块载入 GPU，按 gpu_memory_utilization 预留</td><td>本地设备内存紧张且共享；服务器显存专用且要确定性</td></tr>
+    <tr><td>数值格式</td><td>量化是第一公民（Q4_K_M 等，kernel 直算）</td><td>FP16/BF16（Brain Floating Point，16 位浮点）为主，量化是可选项</td><td>消费级内存带宽是命门；数据中心算力是命门</td></tr>
+    <tr><td>KV 管理</td><td>按 slot 预留线性区间；超长默认报错，<code>--context-shift</code> 可选</td><td>PagedAttention 分页池 + radix 前缀缓存 + 抢占</td><td>十几个并发 vs 数百并发，碎片问题不在同一量级</td></tr>
+    <tr><td>图执行</td><td>ggml 组织算子，CUDA 后端可捕获回放</td><td>可结合 torch.compile 与 CUDA Graph</td><td>先区分计算图表示，再看后端怎样提交执行</td></tr>
+    <tr><td>调度粒度</td><td>server 队列轮转 slot（连续批）：先放 decode token，再填 prompt chunk；slot 数 = 并发上限</td><td>Scheduler 每步组批 + chunked prefill + 抢占</td><td>并发规模决定调度器复杂度</td></tr>
+    <tr><td>采样</td><td>采样链逐 token 在 CPU 执行，GBNF 语法约束</td><td>v1 采样器，结构化输出走独立后端</td><td>llama.cpp 把「可控生成」做成核心卖点（本地工具场景）</td></tr>
+    <tr><td>适用场景</td><td>个人电脑 / 边缘设备 / 嵌入 / 隐私敏感本地化</td><td>数据中心多租户高吞吐服务</td><td>——</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 术语表 ===================== -->
+<section class="ch" id="gloss">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">GLOSSARY</span>
+    <h2 style="margin:0">术语速查</h2></div>
+
+  <h3>基础词（与 vLLM 页共用，速记版）</h3>
+  <div class="gloss">
+    <div class="g"><b>Token / 自回归 / KV cache</b><span>模型只处理 token id；每步采一个拼回去；K/V 历史必须缓存否则平方级重算。完整展开见预备知识 P.0–P.1 与 vLLM 页。</span></div>
+    <div class="g"><b>Logits / 采样参数</b><span>logits=词表上每个候选 token 的分数；temperature/top-k/top-p/min-p 是修整这组分数再抽签的旋钮。</span></div>
+    <div class="g"><b>Prompt 处理 / 文本生成<span class="en">pp / tg</span></b><span>读提示词（并行、算力受限）与逐 token 生成（串行、带宽受限）。llama-bench 的 pp2048/tg32 即这两段的测速。</span></div>
+    <div class="g"><b>Flash Attention<span class="en">-fa</span></b><span>融合注意力 kernel：Q·Kᵀ→softmax→·V 一步完成、中间不落内存。llama.cpp 里是开关，开启还改变 KV 存储布局。</span></div>
+    <div class="g"><b>GBNF / 语法约束</b><span>GGML BNF 文法。依语法状态机屏蔽非法 token 的 logits，强制输出合法 JSON 等。--grammar 或 --json-schema 使用。</span></div>
+    <div class="g"><b>投机解码</b><span>草稿模型或 ngram 先猜 k 个 token，主模型一次前向验证，猜对白赚。llama.cpp 的 ngram 模式零额外模型成本。</span></div>
+  </div>
+
+  <h3>llama.cpp 术语</h3>
+  <div class="gloss">
+    <div class="g"><b>ggml</b><span>底座张量库：N 维张量、计算图（ggml_cgraph）、内存分配器、后端抽象与全部算子（mul_mat 即矩阵乘）。llama.cpp 的一切计算最终落在它上面。</span></div>
+    <div class="g"><b>GGUF<span class="en">模型格式</span></b><span>单文件 = 元数据（架构/词表/聊天模板）+ 全部张量。HuggingFace 模型经 conversion/ 脚本转换生成。</span></div>
+    <div class="g"><b>量化 / Q4_K_M</b><span>16-bit 权重压成 4-bit 整数（每块共享缩放因子）。Q4_K_M 是社区默认档：约 4.8–4.9 bits/权重（按 5.03GB 文件 / 8.19B 参数测算）、质量损失很小。IQ 系列更激进，MXFP4/NVFP4 是硬件 FP4。</span></div>
+    <div class="g"><b>imatrix<span class="en">重要性矩阵</span></b><span>用校准文本记录各权重通道的激活重要性，量化时重点保护——llama-imatrix 生成、llama-quantize 消费，可明显减小量化损失。</span></div>
+    <div class="g"><b>mmap</b><span>文件内存映射：权重不整体读入，按页按需调入。启动快、内存占用弹性、多进程共享只读页。</span></div>
+    <div class="g"><b>后端 / 设备<span class="en">backend</span></b><span>ggml 的硬件抽象层：CPU/CUDA/Metal/Vulkan/SYCL/ROCm…。启动时注册发现，张量缓冲按设备指派。</span></div>
+    <div class="g"><b>-ngl<span class="en">--n-gpu-layers</span></b><span>卸载到 GPU 的层数。all（或 -2、或大于层数的数如 99）=全部放显存；-1=auto（默认，按显存自动分）；0=纯 CPU；正数=底部 N 层。层在 CPU/GPU 交界处的搬运是其主要代价。</span></div>
+    <div class="g"><b>slot<span class="en">并发槽</span></b><span>llama-server 的并发单元：--parallel N 把 n_ctx 切成 N 份，各 slot 有独立 KV 区间与采样参数。</span></div>
+    <div class="g"><b>prompt 缓存 / --cache-reuse</b><span>三条路：同 slot 前缀比对（get_common_prefix）、空闲 slot 存入全局 RAM prompt 缓存（--cache-idle-slots 默认开，--cache-ram 默认 8GiB）、--cache-reuse 在同一 slot 内用 KV shifting 复用分块。都不是跨 slot 实时共享。</span></div>
+    <div class="g"><b>context shift</b><span>把最老 KV 段丢弃、窗口前移。默认关闭（common.h:571）：不加 --context-shift 时，超长请求直接报 exceed context size。</span></div>
+    <div class="g"><b>ubatch<span class="en">微批</span></b><span>n_ubatch：一次前向实际处理的 token 宽度上限；大 batch 先切成多个 ubatch 依次过，控制峰值内存。</span></div>
+    <div class="g"><b>采样链 / sampler chain</b><span>可组合的 logits 过滤器序列：惩罚→DRY→top-k→top-p→min-p→温度→dist。每 slot 独立实例、每 token 执行一遍。</span></div>
+    <div class="g"><b>llama-bench / perplexity</b><span>测速（pp/tg t/s）与测损（困惑度、KL 散度，KL 即 Kullback-Leibler）——量化好不好，ppl（Perplexity，困惑度）说了算。</span></div>
+    <div class="g"><b>Router 模式 / RPC</b><span>server 的多模型路由形态；RPC（Remote Procedure Call，远程过程调用）后端把计算卸载到局域网另一台机器的 ggml 设备——极简的分布式。</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="foot-cols">
+    <div>
+      <b>关于本页</b>
+      <p class="dim">组件与文件路径依据 ggml-org/llama.cpp@f805c57（2026-09-25）逐文件核对（另参考 codewiki.google 的仓库结构索引），
+      关键机制标注了源码位置；引擎数据流按 llama.cpp 的公开 API（include/llama.h）与 server 组件整理。
+      所有时间数值为<b>示意量级</b>（参考配置：Qwen3-8B-Q4_K_M、36 层、<code>-ngl all</code>、12GB 卡），请以 <code>llama-bench</code> 实测为准。姊妹篇：<a href="vllm-request-timeline.html">同一请求在 vLLM 中的生命</a> · <a href="sglang-request-timeline.html">同一请求在 SGLang 中的生命</a>。</p>
+    </div>
+    <div>
+      <b>阅读建议</b>
+      <p class="dim">零基础按 预备知识 → 全景图 → 时间线② → 六幕 顺读；有基础可直接看「对比 vLLM」一章再回头补细节。
+      每幕开头标了对应时间线区段，甘特图色条点击可展开详情并跳转正文。</p>
+    </div>
+  </div>
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+/* ================================================================
+   源码链接化（钉定 commit f805c57）
+================================================================ */
+(function(){
+  const BASE = 'https://github.com/ggml-org/llama.cpp', REF = 'f805c57';
+  const BLOB_EXT = /\.(cpp|h|hpp|c|cu|py|md|sh|txt|json|yaml|yml)$/;
+  const ROOTS = 'src|tools|ggml|include|app|common|conversion|docs|ci|benches|gguf-py|examples';
+  function urlOf(path){
+    return BASE + '/' + (BLOB_EXT.test(path) ? 'blob' : 'tree') + '/' + REF + '/' + path;
+  }
+  function anchorOf(path, label){
+    const a = document.createElement('a');
+    a.className = 'cl'; a.href = urlOf(path); a.target = '_blank'; a.rel = 'noopener';
+    a.title = '在 GitHub 查看（commit ' + REF + '）';
+    const c = document.createElement('code'); c.textContent = label || path;
+    a.appendChild(c);
+    return a;
+  }
+  function linkifyCode(root){
+    root.querySelectorAll('code').forEach(code => {
+      if (code.closest('a') || code.closest('pre')) return;
+      const raw = code.textContent.trim();
+      if (raw.includes('\n') || raw.includes(' ') || raw.includes('{')) return;
+      const t = raw.replace(/\*+$/, '').replace(/\/+$/, '');
+      if (!new RegExp('^(' + ROOTS + ')\\//').test(t) && !new RegExp('^(' + ROOTS + ')/').test(t)) return;
+      if (!/^[A-Za-z0-9_.\-/]+$/.test(t)) return;
+      code.replaceWith(anchorOf(t, raw));
+    });
+  }
+  window.__linkify = root => { linkifyCode(root); };
+  window.__linkify(document.querySelector('.wrap'));
+})();
+
+/* ================================================================
+   甘特图引擎（与 vLLM 页同款）
+================================================================ */
+(function(){
+  const CSS = getComputedStyle(document.documentElement);
+  const c = (name) => CSS.getPropertyValue(name).trim();
+  const PH = { p0:c('--p0'), p1:c('--p1'), p2:c('--p2'), p3:c('--p3'), p4:c('--p4'), p5:c('--p5') };
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+  const LABEL_W = 232, ROW_H = 56, TOP = 64, AXIS_H = 34;
+  const textW = s => { let w = 0; for (const ch of s) w += ch.codePointAt(0) > 0x2E80 ? 11 : 6.2; return w; };
+
+  function draw(id, cfg){
+    const host = document.getElementById('svg-'+id);
+    const W = LABEL_W + cfg.span * cfg.ppu + 70;
+    const H = TOP + cfg.lanes.length * ROW_H + AXIS_H;
+    const svg = el('svg', {width:W, height:H, viewBox:`0 0 ${W} ${H}`, role:'img'});
+    const X = t => LABEL_W + (t - cfg.t0) * cfg.ppu;
+
+    for (let t = cfg.t0; t <= cfg.t1 + 1e-9; t += cfg.step){
+      const x = X(t), major = Math.round((t - cfg.t0)/cfg.step) % 5 === 0;
+      svg.appendChild(el('line',{x1:x, x2:x, y1:TOP-8, y2:H-AXIS_H+4,
+        class: major?'g-grid-major':'g-grid'}));
+      if (major){ const tx = el('text',{x:x, y:H-AXIS_H+22, 'text-anchor':'middle', class:'g-axis'});
+        tx.textContent = cfg.fmt(t); svg.appendChild(tx); }
+    }
+    cfg.lanes.forEach((ln,i)=>{
+      const y = TOP + i*ROW_H;
+      if (i%2===0) svg.appendChild(el('rect',{x:8, y:y-ROW_H/2+3, width:W-16, height:ROW_H-6,
+        fill:'var(--bg2)', opacity:.5, rx:6}));
+      const name = el('text',{x:20, y:y-3, class:'g-lane-label'}); name.textContent = ln.name; svg.appendChild(name);
+      if (ln.sub){ const s = el('text',{x:20, y:y+13, class:'g-lane-sub'}); s.textContent = ln.sub; svg.appendChild(s); }
+    });
+
+    const defs = el('defs',{});
+    for (const p of ['p3','p4','p2']){
+      const pat = el('pattern',{id:`hatch-${id}-${p}`, width:8, height:8,
+        patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)'});
+      pat.appendChild(el('rect',{width:8, height:8, fill:PH[p], opacity:.28}));
+      pat.appendChild(el('line',{x1:0, x2:0, y1:0, y2:8, stroke:PH[p], 'stroke-width':3.4, opacity:.9}));
+      defs.appendChild(pat);
+    }
+    svg.appendChild(defs);
+
+    const laneEv = {};
+    cfg.events.forEach((ev, ix) => { (laneEv[ev.lane] = laneEv[ev.lane] || []).push({ev, ix}); });
+    const place = {};
+    for (const lane in laneEv){
+      const arr = laneEv[lane].sort((a,b)=>a.ev.s-b.ev.s);
+      let lastAbove = -1, lastBelow = -1;
+      arr.forEach((o, i) => {
+        const ev = o.ev, lw = ev.label ? textW(ev.label) : 0;
+        if (!lw){ place[o.ix] = {mode:'none'}; return; }
+        const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+        const next = arr[i+1];
+        const rightLimit = next ? X(next.ev.s) - 6 : W - 14;
+        if (w >= lw + 14){ place[o.ix] = {mode:'in'}; return; }
+        if (rightLimit - (x2 + 8) >= lw){ place[o.ix] = {mode:'right'}; return; }
+        let tx = Math.min(x1, rightLimit - lw);
+        if (tx < LABEL_W + 4) tx = Math.max(x1, LABEL_W + 4);
+        let px = Math.max(tx, lastAbove + 10, lastBelow + 10);
+        if (px + lw <= rightLimit){
+          const useAbove = px >= lastAbove + 10;
+          place[o.ix] = {mode: useAbove ? 'above' : 'below', x: px};
+          if (useAbove) lastAbove = px + lw; else lastBelow = px + lw;
+          return;
+        }
+        const avail = rightLimit - px;
+        if (avail >= 46){
+          let t = ev.label;
+          while (t.length > 2 && textW(t + '…') > avail) t = t.slice(0, -1);
+          place[o.ix] = {mode:'above', x: px, text: t + '…'};
+          lastAbove = px + textW(t + '…');
+        } else place[o.ix] = {mode:'none'};
+      });
+    }
+    const bars = [];
+    cfg.events.forEach((ev,ix)=>{
+      const li = cfg.lanes.findIndex(l=>l.id===ev.lane);
+      if (li<0) return;
+      const y = TOP + li*ROW_H;
+      const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+      const g = el('g',{class:'g-bar', tabindex:0, role:'button',
+        'aria-label': `${ev.label}，${cfg.fmt(ev.s)} 起`});
+      const fill = ev.hatch ? `url(#hatch-${id}-${ev.phase})` : PH[ev.phase];
+      const r = el('rect',{x:x1, y:y-12, width:w, height:24, rx:5, fill, class:'g-bar-fill',
+        stroke: PH[ev.phase], 'stroke-opacity': .55});
+      g.appendChild(r);
+      const p = place[ix] || {mode:'none'};
+      if (ev.label && p.mode !== 'none'){
+        const txt = p.text || ev.label;
+        let t;
+        if (p.mode === 'in'){
+          t = el('text',{x:x1+7, y:y+4, class:'g-bar-label'});
+          t.setAttribute('fill', ev.hatch ? 'var(--ink)' : '#fff');
+        } else if (p.mode === 'right'){
+          t = el('text',{x:x2+7, y:y+4, class:'g-bar-label'});
+        } else if (p.mode === 'above'){
+          t = el('text',{x:p.x, y:y-17, class:'g-bar-out'});
+        } else {
+          t = el('text',{x:p.x, y:y+24, class:'g-bar-out'});
+        }
+        t.textContent = txt; g.appendChild(t);
+      }
+      const ttl = el('title'); ttl.textContent = `${ev.label}（${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}）`;
+      g.appendChild(ttl);
+      g.addEventListener('click', ()=>select(id, ix));
+      g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();select(id,ix);} });
+      svg.appendChild(g); bars.push(g);
+    });
+
+    (cfg.markers||[]).forEach(mk=>{
+      const x = X(mk.t), g = el('g',{class:'g-marker'});
+      g.appendChild(el('line',{x1:x, x2:x, y1:TOP-24, y2:H-AXIS_H+4}));
+      const t = el('text',{x:x, y:TOP-32, 'text-anchor':'middle', class:'g-axis'});
+      t.textContent = mk.label; g.appendChild(t); svg.appendChild(g);
+    });
+
+    const sweep = el('line',{x1:X(cfg.t0), x2:X(cfg.t0), y1:TOP-8, y2:H-AXIS_H+4, class:'g-sweep', opacity:0});
+    svg.appendChild(sweep);
+    host.appendChild(svg);
+
+    REG[id] = {cfg, bars, sweep, X, raf:null};
+    document.querySelector(`[data-play="${id}"]`).addEventListener('click', ()=>play(id));
+    document.querySelector(`[data-reset="${id}"]`).addEventListener('click', ()=>reset(id));
+  }
+
+  const REG = {};
+
+  function select(id, ix){
+    const {cfg, bars} = REG[id];
+    bars.forEach((b,i)=>b.classList.toggle('selected', i===ix));
+    const ev = cfg.events[ix];
+    const d = document.getElementById('detail-'+id);
+    d.innerHTML = `
+      <div class="h"><span class="sw" style="background:${PH[ev.phase]}"></span>
+        ${ev.label}<span class="tm">${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}</span></div>
+      <p style="margin:6px 0 2px">${ev.note||''}</p>
+      ${ev.ch ? `<a href="#${ev.ch}">↓ 跳转到正文：${ev.chName||''}</a>` : ''}`;
+    d.classList.add('on');
+    if (window.__linkify) window.__linkify(d);
+  }
+
+  function play(id){
+    const st = REG[id]; if (!st) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cancelAnimationFrame(st.raf);
+    const {cfg, bars, sweep, X} = st;
+    const dur = cfg.duration || 16000;
+    const t0 = performance.now();
+    sweep.setAttribute('opacity', .65);
+    (function frame(now){
+      const p = Math.min((now - t0)/dur, 1);
+      const t = cfg.t0 + (cfg.t1 - cfg.t0) * p;
+      sweep.setAttribute('x1', X(t)); sweep.setAttribute('x2', X(t));
+      bars.forEach((b,i)=>{ const ev = cfg.events[i];
+        b.classList.toggle('lit', ev.s <= t); });
+      if (p < 1) st.raf = requestAnimationFrame(frame);
+      else sweep.setAttribute('opacity', 0);
+    })(t0);
+  }
+  function reset(id){
+    const st = REG[id]; if (!st) return;
+    cancelAnimationFrame(st.raf);
+    st.bars.forEach(b=>b.classList.remove('lit','selected'));
+    st.sweep.setAttribute('opacity', 0);
+    document.getElementById('detail-'+id).classList.remove('on');
+  }
+
+  /* ---------------- 时间线 ①：启动 ---------------- */
+  draw('start', {
+    t0:0, t1:20, span:20, ppu:66, step:1, duration:9000,
+    fmt: t => t+'s',
+    lanes:[
+      {id:'cli',  name:'CLI / 参数', sub:'arg.cpp · CPU'},
+      {id:'be',   name:'ggml 后端注册', sub:'设备探测 · CPU'},
+      {id:'io',   name:'GGUF 加载', sub:'mmap · 磁盘+页缓存'},
+      {id:'buf',  name:'张量分缓冲', sub:'-ngl 层卸载 · 内存+显存'},
+      {id:'kv',   name:'KV / 输出缓冲', sub:'按 n_ctx 预留'},
+      {id:'warm', name:'warmup + 监听', sub:'假 token 空跑'},
+    ],
+    events:[
+      {lane:'cli', s:0, e:0.4, phase:'p0', label:'参数解析与校验', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'arg.cpp 解析 -m / -ngl / -c / --parallel / -fa 等几十个参数。参数多，但集中一处定义、一处校验。'},
+      {lane:'be', s:0.4, e:0.8, phase:'p0', label:'后端注册与设备探测', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'ggml 枚举编译进来的后端，查设备名与显存容量登记到注册表。这台机器有哪些算力，此刻已成定局。'},
+      {lane:'io', s:0.8, e:2, phase:'p0', label:'GGUF 打开 + 元数据读取', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'mmap 打开 GGUF：只建地址映射、几乎不读数据，头部元数据几 MB 内读完。5GB 的模型到此只花了「打开一个文件」的时间。'},
+      {lane:'io', s:2, e:10, phase:'p0', label:'张量读取与校验（随缓冲分配按需读页）', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'按张量清单定位偏移。留 CPU 的张量直接引用 mmap 映射、不复制；要卸载的才真正读出并拷入显存。'},
+      {lane:'buf', s:10, e:14, phase:'p0', label:'层卸载：-ngl all（36 层）拷入显存', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'按 -ngl all 把 36 层整块拷入显存（约 5GB，3–4 秒是 PCIe 上的正常量级）；只有 -ngl 小于层数时才有层留在内存页缓存。'},
+      {lane:'kv', s:14, e:15, phase:'p0', label:'KV cache + logits 缓冲分配', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'按 -c 一次性分配 KV：4 slot × 2048（-c 8192 的总量按 --parallel 4 切分）在启动时定型。-ctk/-ctv 还能把 KV 本身也量化。'},
+      {lane:'warm', s:15, e:18, phase:'p0', label:'warmup：假 token 空跑一遍', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'假 token 跑一遍完整前向：把 mmap 的页调入缓存、编译并缓存 shader、触发 CPU 向量路径。没有这步，第一个请求要独自付冷启动账。'},
+      {lane:'warm', s:18, e:18.4, phase:'p0', label:'HTTP 监听就绪', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'绑定 8080，WebUI 与 OpenAI 兼容端点可用。进程常驻——本地服务「启动一次、用到关机」由此而来。'},
+    ],
+    markers:[{t:2, label:'mmap 完成'},{t:18, label:'就绪'}],
+  });
+
+  /* ---------------- 时间线 ②：请求生命周期 ---------------- */
+  /* 参考配置：Qwen3-8B-Q4_K_M（36 层）· -ngl all · 12GB 独显 · -c 8192 --parallel 4（每 slot 2048）
+     pp ≈ 4k t/s（4 tok/ms：800 tok → 200ms、700 → 175ms、600 → 150ms）
+     tg ≈ 100 t/s（10ms/token，批=1）；两个 slot 同批时 12ms 一步、出 2 个 token
+     接入头 18ms、采样回流尾 18ms → TTFT = 18 + prefill + 18（R1 236 / R2 211 / R3 186） */
+  draw('main', {
+    t0:0, t1:1220, span:1220, ppu:2.05, step:25, duration:20000,
+    fmt: t => t+'ms',
+    lanes:[
+      {id:'c1',  name:'客户端 · R1', sub:'800 tok 提示词 · 52 tok 回复 · CPU'},
+      {id:'c2',  name:'客户端 · R2', sub:'700 tok，同系统提示词 · CPU'},
+      {id:'c3',  name:'客户端 · R3', sub:'600 tok，全新提示词 · CPU'},
+      {id:'api', name:'llama-server · HTTP 线程', sub:'路由 / 校验 / 模板 · CPU'},
+      {id:'tok', name:'Tokenizer + Slot 管理', sub:'llama-vocab / server-queue · CPU'},
+      {id:'f1',  name:'llama_context · R1 前向', sub:'prefill 200ms + decode 567ms · GPU'},
+      {id:'f2',  name:'llama_context · R2 前向', sub:'prefill 175ms + decode 328ms · GPU'},
+      {id:'f3',  name:'llama_context · R3 前向', sub:'prefill 150ms + decode 至 1220ms · GPU'},
+      {id:'samp', name:'采样链', sub:'llama-sampler · CPU'},
+      {id:'out', name:'Detokenize → SSE', sub:'server-stream · CPU'},
+    ],
+    events:[
+      /* ---- R1：接入 → prefill → TTFT ---- */
+      {lane:'c1', s:0, e:3, phase:'p1', label:'POST /v1/chat/completions', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'聊天应用向本地 8080 发请求：messages + stream=true。只到 HTTP 线程，GPU 毫不知情。'},
+      {lane:'api', s:3, e:9, phase:'p1', label:'校验 + 聊天模板渲染', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'校验采样参数，用 GGUF 里自带的模板把 messages 拼成 prompt 串。模板随模型走，不存在「配错模板文件」这回事。'},
+      {lane:'tok', s:9, e:12, phase:'p1', label:'R1 tokenize（800 tok）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'切成约 800 个 token id。llama-vocab 支持 GGUF 自带的多种分词器，无外部依赖。'},
+      {lane:'tok', s:12, e:15, phase:'p2', label:'slot1 分配 + 前缀比对', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'任务派给空闲 slot1：KV 区间预留、参数就位，再逐 token 比对前缀。R1 是第一个请求，无命中。'},
+      {lane:'f1', s:15, e:18, phase:'p2', label:'KV 预留 + 组批', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'按 slot 份额预留 KV 区间；llama-batch 把 800 tok 切成 ubatch 供逐步前向。'},
+      {lane:'f1', s:18, e:218, phase:'p3', label:'R1 prompt 处理（800 tok，200ms）', ch:'ch3', chName:'第 3 幕 · Prompt',
+        note:'800 tok ÷ 4k t/s = 200ms。全卸载下 36 层都在显存里跑，没有 CPU 层在交界处拖尾。'},
+      {lane:'samp', s:218, e:222, phase:'p4', label:'采样链 → 首 token', ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'末位 logits 依次过惩罚 → DRY → top-k → top-p → min-p → 温度 → 抽样。纯 CPU、微秒级。'},
+      {lane:'out', s:222, e:232, phase:'p5', label:'增量解码 → 首 SSE 帧', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'detokenize 新 id → 文字增量（UTF-8 缓冲防半个汉字）→ 封 SSE 帧写回。'},
+      {lane:'c1', s:232, e:236, phase:'p5', label:'首帧到达（TTFT 236ms）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'TTFT = 接入分词 18 + prefill 200 + 采样回流 18 = 236ms。首帧落地时，R1 才刚开始 decode。'},
+      /* ---- R1 decode 与 R2 到达 ---- */
+      {lane:'f1', s:236, e:803, phase:'p4', label:'R1 decode ×51（10–12ms/token）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'三段拼起来：236–396 批=1（16 tok）；396–571 与 R2 的 prompt chunk 同批（每步仍出 1 个 R1 token，只是步长拉长）；571–803 与 R2 decode 同批（12ms 出 2 个 token，共 19 步）。合计 51 tok。'},
+      {lane:'c2', s:378, e:381, phase:'p1', label:'R2 POST（同系统提示词）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第二个用户到达，开头与 R1 一字不差——本地部署里的常态。'},
+      {lane:'api', s:381, e:387, phase:'p1', label:'R2 校验+模板', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'HTTP 线程独立处理 R2，不影响 R1 的 decode 节拍。'},
+      {lane:'tok', s:387, e:390, phase:'p1', label:'R2 tokenize（700 tok）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'切成约 700 个 token id。'},
+      {lane:'tok', s:390, e:393, phase:'p2', label:'slot2 分配 + 前缀比对（无命中）', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'R2 与 R1 前缀相同，但 R1 还在 decode、其 KV 不在共享缓存里，slot2 又是空的——比对无命中，只能全量 prefill。第 2 幕 2.3 讲三种真实复用机制。'},
+      {lane:'f2', s:393, e:396, phase:'p2', label:'KV 预留 + 组批', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'slot2 的 KV 区间预留；700 tok 切成 ubatch。'},
+      {lane:'f2', s:396, e:571, phase:'p3', label:'R2 prompt 处理（700 tok，175ms）', ch:'ch3', chName:'第 3 幕 · Prompt',
+        note:'无命中，全量 700 tok ÷ 4k t/s = 175ms。这段期间 R1 的 decode 没有停：每步先把 R1 的 decode token 放进批，再用剩余容量填 R2 的 prompt chunk。'},
+      {lane:'samp', s:571, e:575, phase:'p4', label:'R2 采样链 → 首 token', ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'同一套采样链在 CPU 上跑，微秒级；与 R1 的同名步骤互不影响。'},
+      {lane:'out', s:575, e:585, phase:'p5', label:'R2 增量解码 → 首 SSE 帧', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'detokenize → SSE 帧，与 R1 首帧走同一条路径。'},
+      {lane:'c2', s:585, e:589, phase:'p5', label:'首帧到达（TTFT 211ms）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'和 R1 的 236ms 几乎一样——并发不会让第二个请求变快，它提高的是吞吐（两个请求的 decode 拼批），不是单请求延迟。'},
+      {lane:'f2', s:575, e:903, phase:'p4', label:'R2 decode ×29（12ms 出 2 token）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'575–803 与 R1 同批（12ms 出 2 个 token）；R1 在 803 退出后 R2 独自 decode（10ms/token，10 个 token），约 903ms 采样出 EOS。'},
+      /* ---- R3 到达 ---- */
+      {lane:'c3', s:820, e:823, phase:'p1', label:'R3 POST（全新提示词）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第三个用户到达，开头与 R1/R2 毫无重叠，必须全量算。'},
+      {lane:'api', s:823, e:829, phase:'p1', label:'R3 校验+模板', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'HTTP 线程照常独立处理。'},
+      {lane:'tok', s:829, e:832, phase:'p1', label:'R3 tokenize（600 tok）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'切成约 600 个 token id。'},
+      {lane:'tok', s:832, e:835, phase:'p2', label:'slot3 分配（全量）', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'slot3 空闲，前缀比对无命中。'},
+      {lane:'f3', s:835, e:838, phase:'p2', label:'KV 预留 + 组批', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'600 tok 切成 ubatch。'},
+      {lane:'f3', s:838, e:988, phase:'p3', label:'R3 prompt 处理（600 tok，150ms）', ch:'ch3', chName:'第 3 幕 · Prompt',
+        note:'600 tok ÷ 4k t/s = 150ms。此时 R2 还在 decode（803–903 那段）：R3 的 prompt chunk 与 R2 的 decode token 拼进同一批，R2 变慢但没停——这就是连续批的代价与收益。'},
+      {lane:'samp', s:988, e:992, phase:'p4', label:'R3 采样链 → 首 token', ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'采样链每 token 跑一遍，与 prefill 的耗时不在一个量级。'},
+      {lane:'out', s:992, e:1002, phase:'p5', label:'R3 增量解码 → 首 SSE 帧', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'detokenize → SSE 帧。'},
+      {lane:'c3', s:1002, e:1006, phase:'p5', label:'首帧到达（TTFT 186ms）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'600 token 的提示词，TTFT 反而比 R1 短：TTFT 只随提示词长度增长，与并发无关。'},
+      {lane:'f3', s:992, e:1220, phase:'p4', label:'R3 decode（仍在生成…）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'时间线在这里开放结束——引擎循环 7×24 转下去，只是这次转在你自己的电脑上。'},
+      /* ---- 收尾 ---- */
+      {lane:'tok', s:803, e:806, phase:'p2', label:'R1 检出 EOS → 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'采样出 EOS（或命中 stop 串、达到上限），slot1 转 FINISHED，52 个 token 已全部产出。'},
+      {lane:'tok', s:806, e:812, phase:'p2', label:'slot1 归还 → 存入 RAM 缓存', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'slot1 空闲时，它的 KV 序列状态被复制进全局 RAM prompt 缓存（--cache-idle-slots 默认开）。之后同前缀的请求才能命中这 800 token。'},
+      {lane:'out', s:806, e:818, phase:'p5', label:'R1 终帧 + data:[DONE]', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'finish_reason=stop、usage、[DONE] 三件套，客户端代码零改动。'},
+      {lane:'c1', s:818, e:822, phase:'p5', label:'R1 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'端到端 822ms = TTFT 236 + 51 个 decode token 的时间（被 R2 的 prefill chunk 拖慢了一点）。'},
+      {lane:'tok', s:903, e:906, phase:'p2', label:'R2 检出 EOS → 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'R2 的 30 个 token 出完。'},
+      {lane:'tok', s:906, e:912, phase:'p2', label:'slot2 归还 → 存入 RAM 缓存', ch:'ch2', chName:'第 2 幕 · Slot',
+        note:'slot2 也空闲了，它的 KV 同样进入全局缓存。'},
+      {lane:'out', s:906, e:918, phase:'p5', label:'R2 终帧 + data:[DONE]', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'同样的收尾三件套。'},
+      {lane:'c2', s:918, e:922, phase:'p5', label:'R2 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'端到端 922ms = TTFT 211 + 29 个 decode token 的时间。'},
+      {lane:'c3', s:1200, e:1220, phase:'p5', label:'仍在流式接收…', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'客户端还在收 SSE 帧——第三个请求的回复还没结束。'},
+    ],
+    markers:[
+      {t:236, label:'TTFT R1'},
+      {t:589, label:'TTFT R2'},
+      {t:822, label:'R1 完成'},
+      {t:922, label:'R2 完成'},
+    ],
+  });
+})();
+</script>
+<script>
+/* ================================================================
+   学习层：阅读进度 · 先猜后看 · 幕末自测勾选（localStorage 持久化）
+================================================================ */
+(function(){
+  var PAGE = (location.pathname.split('/').pop() || 'page').replace(/\.html?$/i, '');
+  var KEY  = 'wb-learn:' + PAGE;
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
+  function save(o){ try { localStorage.setItem(KEY, JSON.stringify(o)); } catch(e){} }
+  var state = load();
+
+  /* 1) 顶部阅读进度条 */
+  var bar = document.createElement('div');
+  bar.className = 'lp-bar';
+  document.body.appendChild(bar);
+  function tick(){
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, h.scrollTop / max) : 0).toFixed(4) + ')';
+  }
+  addEventListener('scroll', tick, {passive:true});
+  addEventListener('resize', tick);
+  tick();
+
+  /* 2) 收集可勾选的幕（带自测块的） */
+  var secs = Array.prototype.filter.call(
+    document.querySelectorAll('section.ch[id]'),
+    function(s){ return !!s.querySelector('.sc-foot'); });
+
+  /* 3) 导航勾标 + 计数 */
+  var nav = document.querySelector('nav.phases');
+  var links = nav ? Array.prototype.slice.call(nav.querySelectorAll('a')) : [];
+  links.forEach(function(a){
+    var id = (a.getAttribute('href') || '').replace('#', '');
+    if (!a.getAttribute('data-sec')) a.setAttribute('data-sec', id);
+    var s = document.createElement('span');
+    s.className = 'nt'; s.textContent = '✓';
+    a.appendChild(s);
+  });
+  var counter = document.createElement('span');
+  counter.className = 'lp-count';
+  if (nav) nav.appendChild(counter);
+
+  function paint(){
+    var done = 0;
+    secs.forEach(function(sec){
+      var on = !!state[sec.id];
+      if (on) done++;
+      sec.classList.toggle('is-learned', on);
+      var b = sec.querySelector('.lp-mark');
+      if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    links.forEach(function(a){
+      a.classList.toggle('learned', !!state[a.getAttribute('data-sec')]);
+    });
+    counter.textContent = '已掌握 ' + done + '/' + secs.length + ' 节';
+  }
+
+  /* 4) 每幕末的「我懂了」按钮 */
+  secs.forEach(function(sec){
+    var foot = sec.querySelector('.sc-foot');
+    if (!foot) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lp-mark';
+    btn.innerHTML = '<span class="lp-tick">✓</span>这一幕我懂了';
+    btn.addEventListener('click', function(){
+      state[sec.id] = !state[sec.id];
+      save(state); paint();
+    });
+    foot.appendChild(btn);
+  });
+
+  /* 5) 先猜后看 */
+  Array.prototype.forEach.call(document.querySelectorAll('.guess'), function(g){
+    var opts = Array.prototype.slice.call(g.querySelectorAll('.gopt'));
+    var ans  = parseInt(g.getAttribute('data-ans'), 10);
+    opts.forEach(function(o, i){
+      o.addEventListener('click', function(){
+        if (g.classList.contains('done')) return;
+        opts.forEach(function(x, j){
+          if (j === ans) x.classList.add('ok');
+          else if (j === i) x.classList.add('no');
+        });
+        g.classList.add('done');
+      });
+    });
+  });
+
+  paint();
+})();
+</script>
+<script>
+/* ==== 第七轮统一补丁 ==== */
+(function(){
+  'use strict';
+  /* 甘特图：位置指示条 + 鼠标拖动平移 + 点击色条后把详情带进视野 */
+  Array.prototype.forEach.call(document.querySelectorAll('.gantt-scroll'), function(sc){
+    if (sc.getAttribute('data-pan') === '1') return;
+    sc.setAttribute('data-pan', '1');
+
+    var swipe = document.createElement('div');
+    swipe.className = 'gantt-swipe';
+    swipe.innerHTML = '<span class="hint-a">← 左右拖动 / 横向滚动，查看完整时间线 →</span>' +
+      '<span class="track"><i class="thumb"></i></span>';
+    sc.parentNode.insertBefore(swipe, sc.nextSibling);
+
+    var thumb = swipe.querySelector('.thumb');
+    var hint = swipe.querySelector('.hint-a');
+    function sync(){
+      var maxW = sc.scrollWidth - sc.clientWidth;
+      swipe.style.display = maxW > 8 ? 'flex' : 'none';
+      if (maxW <= 8) return;
+      var w = Math.max(14, sc.clientWidth * sc.clientWidth / sc.scrollWidth);
+      var left = (sc.scrollLeft / maxW) * (sc.clientWidth - w);
+      thumb.style.width = w + 'px';
+      thumb.style.left = left + 'px';
+      hint.textContent = sc.scrollLeft < 6
+        ? '← 左右拖动 / 横向滚动，查看完整时间线 →'
+        : (sc.scrollLeft >= maxW - 6 ? '← 已到最右端，拖回起点看并发段' : '← 继续向右拖动，后面还有事件');
+    }
+    sc.addEventListener('scroll', sync, {passive:true});
+    window.addEventListener('resize', sync);
+    sync();
+    setTimeout(sync, 400);
+    if (window.ResizeObserver) { try { new ResizeObserver(sync).observe(sc); } catch (e) {} }
+
+    var down = false, moved = false, sx = 0, sl = 0;
+    sc.addEventListener('pointerdown', function(e){
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      down = true; moved = false; sx = e.clientX; sl = sc.scrollLeft;
+      sc.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', function(e){
+      if (!down) return;
+      var dx = e.clientX - sx;
+      if (Math.abs(dx) > 4) moved = true;
+      if (moved) sc.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', function(){
+      if (down) { down = false; sc.classList.remove('dragging'); }
+    });
+    sc.addEventListener('click', function(e){
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+  });
+
+  /* 色条详情展开后滚进视野（面板在图下方，窄屏上不然要自己找） */
+  Array.prototype.forEach.call(document.querySelectorAll('.evt-detail'), function(d){
+    if (d.getAttribute('data-watch') === '1') return;
+    d.setAttribute('data-watch', '1');
+    new MutationObserver(function(){
+      if (d.classList.contains('on')) d.scrollIntoView({block:'nearest', behavior:'smooth'});
+    }).observe(d, {attributes:true, attributeFilter:['class']});
+  });
+
+  /* 外链统一新窗口打开，避免读者在源码站里弄丢教程 */
+  function fixLinks(root){
+    var list = (root || document).querySelectorAll('a[href^="http"]');
+    Array.prototype.forEach.call(list, function(a){
+      if (!a.target) a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    });
+  }
+  fixLinks(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      Array.prototype.forEach.call(m.addedNodes || [], function(n){
+        if (n.nodeType === 1) fixLinks(n);
+      });
+    });
+  }).observe(document.body, {childList:true, subtree:true});
+})();
+</script>
+
+<script>
+document.querySelectorAll('#lab .save-src').forEach(button => {
+  button.addEventListener('click', () => {
+    const text = button.previousElementSibling.querySelector('code').textContent;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text+'\n'], {type:'text/plain;charset=utf-8'}));
+    link.download = button.dataset.file;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+</body>
+</html>

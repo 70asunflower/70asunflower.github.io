@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SGLang 请求生命周期时间线 — 一个请求从 prompt 到回复（Python 默认链路 + 可选 Rust 加速）</title>
+<style>
+:root{
+  --bg:#fafaf9; --bg2:#f4f4f3; --card:#ffffff; --ink:#1c1917; --ink2:#57534e; --ink3:#6e6862;
+  --line:#e7e5e4; --line2:#d6d3d1;
+  --p0:#64748b; --p0b:#f1f5f9;
+  --p1:#2563eb; --p1b:#eff6ff;
+  --p2:#7c3aed; --p2b:#f5f3ff;
+  --p3:#ea580c; --p3b:#fff7ed;
+  --p4:#059669; --p4b:#ecfdf5;
+  --p5:#0891b2; --p5b:#ecfeff;
+  --code:#f5f5f4;
+  --cpu:#57534e; --cpub:#e8e7e4;
+  --gpu:#a16207; --gpub:#fef9c3;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,"Cascadia Code",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131313; --bg2:#191919; --card:#1e1e1e; --ink:#f5f5f4; --ink2:#c9c5c1; --ink3:#8e8880;
+    --line:#2e2c2a; --line2:#3f3c39;
+    --p0b:#24303b; --p1b:#12213f; --p2b:#221540; --p3b:#3a1e08; --p4b:#0a2e22; --p5b:#0a2830;
+    --code:#232323;
+    --cpu:#a8a29e; --cpub:#242424;
+    --gpu:#eab308; --gpub:#33290a;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15.5px;line-height:1.75}
+a{color:var(--p1);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.86em;background:var(--code);border:1px solid var(--line);
+  border-radius:4px;padding:1px 6px;white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto}
+pre code{background:none;border:none;padding:0;white-space:pre;font-size:12.8px;line-height:1.65}
+.wrap{max-width:1060px;margin:0 auto;padding:0 28px 120px}
+header.hero{padding:64px 0 8px}
+.hero .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
+h1{font-size:34px;line-height:1.3;margin:10px 0 14px;font-weight:700;letter-spacing:-.01em}
+.hero .sub{color:var(--ink2);font-size:16.5px;max-width:820px}
+.hero .meta{margin-top:14px;font-size:13px;color:var(--ink3);font-family:var(--mono)}
+nav.phases{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin:28px -28px 0;padding:10px 28px;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav.phases a{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);
+  display:inline-flex;align-items:center;gap:6px}
+nav.phases a:hover{border-color:var(--ink3);color:var(--ink);text-decoration:none}
+nav.phases a .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend{display:flex;gap:10px 22px;flex-wrap:wrap;margin:26px 0 6px;padding:14px 18px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13.5px;color:var(--ink2)}
+.legend .it{display:inline-flex;align-items:center;gap:8px}
+.legend .sw{width:14px;height:14px;border-radius:4px;display:inline-block;flex:none}
+.readpath{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;margin:24px 0 6px}
+.readpath .rp-t{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--ink3);margin-bottom:8px}
+.readpath .tl{font-size:15px;margin:0 0 12px}
+.readpath ol{margin:0;padding-left:22px;font-size:14px;color:var(--ink2)}
+.readpath ol li{margin:4px 0}
+.readpath b{color:var(--ink)}
+section.ch{margin-top:74px}
+.ch-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ch-num{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.1em;
+  padding:4px 12px;border-radius:999px;border:1.5px solid}
+h2{font-size:24px;margin:14px 0 6px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:17.5px;margin:34px 0 10px;font-weight:650}
+.when{font-size:13px;color:var(--ink3);font-family:var(--mono);margin-bottom:18px}
+p{margin:12px 0;color:var(--ink);overflow-wrap:break-word}
+p.dim{color:var(--ink2)}
+ul.flow{list-style:none;padding-left:0;counter-reset:step}
+ul.flow>li{position:relative;padding:10px 0 10px 52px;border-bottom:1px dashed var(--line);counter-increment:step}
+ul.flow>li::before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:12px;
+  font-family:var(--mono);font-size:12px;color:var(--ink3);border:1px solid var(--line2);
+  border-radius:6px;padding:2px 8px;background:var(--bg2)}
+.files{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--p1);
+  border-radius:8px;padding:12px 18px;margin:16px 0;font-size:13px}
+.files .t{font-weight:600;font-size:12px;color:var(--ink3);letter-spacing:.08em;margin-bottom:6px}
+.files ul{margin:0;padding-left:18px}
+.files li{margin:3px 0;color:var(--ink2)}
+.note{border-radius:10px;padding:14px 18px;margin:18px 0;font-size:14px;border:1px solid}
+.note b{font-weight:650}
+.note.tip{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 35%,transparent)}
+.note.warn{background:var(--p3b);border-color:color-mix(in srgb,var(--p3) 35%,transparent)}
+.note.why{background:var(--p2b);border-color:color-mix(in srgb,var(--p2) 30%,transparent)}
+.note.tip::before{content:"原理要点";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p4);margin-bottom:4px}
+.note.warn::before{content:"易混淆";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p3);margin-bottom:4px}
+.note.why::before{content:"为什么这样设计";display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;
+  color:var(--p2);margin-bottom:4px}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px;margin:16px 0}
+table.tb th{text-align:left;font-size:12px;letter-spacing:.06em;color:var(--ink3);
+  border-bottom:1.5px solid var(--line2);padding:8px 10px;font-weight:600}
+table.tb td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;color:var(--ink2)}
+table.tb td:first-child{color:var(--ink);white-space:nowrap}
+table.tb code{white-space:normal}
+.gantt-shell{border:1px solid var(--line);border-radius:14px;background:var(--card);
+  margin:18px 0;overflow:hidden}
+.gantt-title{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;
+  padding:16px 20px 4px}
+.gantt-title h3{margin:0;font-size:16px}
+.gantt-title .hint{font-size:12.5px;color:var(--ink3);font-family:var(--mono)}
+.gantt-ctl{display:flex;gap:8px;align-items:center;padding:10px 20px 12px}
+.gantt-ctl button{font:inherit;font-size:13px;padding:5px 16px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--line2);background:var(--bg2);color:var(--ink)}
+.gantt-ctl button:hover{border-color:var(--ink3)}
+.gantt-ctl button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gantt-scroll{overflow-x:auto;padding:0 0 8px}
+.gantt-scroll svg{display:block}
+.g-lane-label{font-size:12px;fill:var(--ink2);font-weight:600}
+.g-lane-sub{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-grid{stroke:var(--line);stroke-width:1}
+.g-grid-major{stroke:var(--line2);stroke-width:1}
+.g-axis{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-bar{cursor:pointer;rx:5}
+.g-bar.lit .g-bar-fill{opacity:1}
+.g-bar-fill{opacity:.92}
+.g-bar-label{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px;font-weight:500}
+.g-bar-out{font-size:10.5px;fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.g-marker line{stroke:var(--ink3);stroke-width:1;stroke-dasharray:4 4}
+.g-marker text{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.g-sweep{stroke:var(--ink);stroke-width:1.5;opacity:.65}
+.g-bar.selected .g-bar-fill{opacity:1}
+.g-bar.selected rect.g-bar-fill{stroke:var(--ink);stroke-width:2}
+.evt-detail{margin:0 20px 18px;border-top:1px dashed var(--line);padding-top:14px;font-size:14px;color:var(--ink2);
+  display:none}
+.evt-detail.on{display:block}
+.evt-detail .h{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);font-size:15px}
+.evt-detail .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.evt-detail .tm{font-family:var(--mono);font-size:12px;color:var(--ink3)}
+.evt-detail code{white-space:normal}
+figure.diag{margin:22px 0;border:1px solid var(--line);border-radius:14px;background:var(--card);
+  padding:18px 20px;overflow-x:auto}
+figure.diag figcaption{font-size:12.5px;color:var(--ink3);margin-top:10px;text-align:center}
+figure.diag svg text{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.d-t{font-size:12.5px;font-weight:650;fill:var(--ink)}
+.d-s{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.d-n{font-size:11px;fill:var(--ink2)}
+.d-box{fill:var(--bg2);stroke:var(--line2);stroke-width:1;rx:8}
+.d-arrow{stroke:var(--ink3);stroke-width:1.3;fill:none;marker-end:url(#arrp)}
+.cpu-box{fill:var(--cpub);stroke:var(--cpu);stroke-opacity:.5}
+.gpu-box{fill:var(--gpub);stroke:var(--gpu);stroke-opacity:.55}
+#panorama .d-arrow{stroke-width:1.8}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:18px 0}
+.gloss .g{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.gloss .g b{display:block;font-size:14px}
+.gloss .g b .en{font-family:var(--mono);font-size:11px;color:var(--ink3);font-weight:400;margin-left:6px}
+.gloss .g span{font-size:13px;color:var(--ink2);line-height:1.6;display:block;margin-top:4px}
+footer{margin-top:90px;border-top:1px solid var(--line);padding-top:24px;font-size:13px;color:var(--ink3)}
+.foot-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:760px){.foot-cols{grid-template-columns:1fr}h1{font-size:27px}}
+a.cl{color:inherit;text-decoration:none}
+a.cl code{color:var(--p1);border-bottom:1px dotted color-mix(in srgb,var(--p1) 55%,transparent)}
+a.cl:hover code{text-decoration:underline;text-underline-offset:3px}
+figure.diag svg a{text-decoration:none}
+figure.diag svg a text.d-s{fill:var(--p1)}
+figure.diag svg a:hover text.d-s{text-decoration:underline}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+/* @learn-layer */
+/* ===== 学习层 ===== */
+.lp-bar{position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);
+  transform-origin:0 50%;background:var(--p1);z-index:999;pointer-events:none}
+.guess{margin:20px 0;border:1px solid color-mix(in srgb,var(--p2) 32%,transparent);
+  background:var(--p2b);border-radius:12px;padding:14px 18px 16px}
+.guess .gq{font-size:14.5px;color:var(--ink);font-weight:600;line-height:1.6}
+.guess .gq::before{content:"先猜一猜 · 别急着往下读";display:block;font-size:11px;font-weight:700;
+  letter-spacing:.12em;color:var(--p2);margin-bottom:7px}
+.guess .gopts{display:flex;flex-direction:column;gap:7px;margin:12px 0 0}
+.guess .gopt{font:inherit;text-align:left;font-size:14px;line-height:1.55;padding:9px 13px;border-radius:8px;
+  cursor:pointer;border:1px solid var(--line2);background:var(--card);color:var(--ink);transition:.12s}
+.guess .gopt:hover{border-color:var(--p2)}
+.guess .gopt.ok{border-color:var(--p4);background:var(--p4b);font-weight:600}
+.guess .gopt.no{border-color:var(--p3);background:var(--p3b);opacity:.72}
+.guess.done .gopts{pointer-events:none}
+.guess .gan{display:none;margin-top:12px;padding-top:11px;font-size:13.8px;color:var(--ink2);
+  border-top:1px dashed color-mix(in srgb,var(--p2) 32%,transparent)}
+.guess.done .gan{display:block}
+.guess .gan b{color:var(--ink)}
+.selfcheck{margin:30px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 20px 14px}
+.selfcheck .sc-h{font-size:11.5px;font-weight:700;letter-spacing:.11em;color:var(--ink3);margin-bottom:10px}
+.selfcheck ol{margin:0;padding-left:20px}
+.selfcheck>ol>li{margin:11px 0;font-size:14.5px;color:var(--ink);line-height:1.65}
+.selfcheck details{margin-top:5px}
+.selfcheck summary{cursor:pointer;font-size:12.8px;color:var(--p1);list-style:none;user-select:none}
+.selfcheck summary::-webkit-details-marker{display:none}
+.selfcheck summary::before{content:"▸ "}
+.selfcheck details[open] summary::before{content:"▾ "}
+.selfcheck .ans{font-size:13.5px;color:var(--ink2);border-left:2px solid var(--line2);
+  padding:2px 0 2px 12px;margin:8px 0 0;line-height:1.7}
+.selfcheck .ans b{color:var(--ink)}
+.sc-foot{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.lp-mark{font:inherit;font-size:12.8px;padding:6px 14px;border-radius:8px;cursor:pointer;
+  border:1px dashed var(--line2);background:transparent;color:var(--ink3);transition:.15s}
+.lp-mark:hover{border-color:var(--p4);color:var(--p4)}
+.lp-mark .lp-tick{opacity:0;margin-right:5px;font-weight:700}
+section.ch.is-learned>.ch-head .ch-num{background:var(--p4b);
+  border-color:var(--p4)!important;color:var(--p4)!important}
+section.ch.is-learned>.ch-head .ch-num::after{content:" ✓";font-weight:700}
+section.ch.is-learned .lp-mark{border:1px solid var(--p4);color:var(--p4);background:var(--p4b)}
+section.ch.is-learned .lp-mark .lp-tick{opacity:1}
+nav.phases a .nt{display:none;color:var(--p4);font-weight:700;font-size:11px}
+nav.phases a.learned{border-color:var(--p4);color:var(--p4)}
+nav.phases a.learned .nt{display:inline}
+.lp-count{font-size:11.5px;font-family:var(--mono);color:var(--ink3);padding:5px 11px;border-radius:999px;
+  border:1px solid var(--line2);margin-left:auto;white-space:nowrap}
+.lp-next{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:34px 0 0;padding:14px 18px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13.5px;color:var(--ink2)}
+.lp-next b{color:var(--ink);font-size:12px;letter-spacing:.08em;font-weight:700}
+.lp-next a{font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.guess .gopt{transition:none}}
+/* 系列导航（指向课程首页） */
+.crumbs{display:flex;align-items:center;gap:8px;font-size:12.5px;font-family:var(--mono);
+  letter-spacing:.04em;padding:20px 0 0;color:var(--ink3)}
+.crumbs a{color:var(--ink3)}
+.crumbs a:hover{color:var(--p1)}
+.crumbs .sep{opacity:.5}
+.crumbs b{color:var(--ink2);font-weight:600}
+/* 术语解释块（首次出现的陌生概念就地解释） */
+.whatis{margin:14px 0 18px;padding:11px 16px 12px;border-left:3px solid var(--line2);
+  background:var(--bg2);border-radius:0 9px 9px 0;font-size:13.6px;line-height:1.8;color:var(--ink2)}
+.whatis .wt{font-weight:700;color:var(--ink);margin-right:8px}
+.whatis b{color:var(--ink)}
+/* ==== 第七轮统一补丁 ==== */
+a code{color:inherit}
+code{color:var(--ink2)}
+p.cap,.gantt-title .hint,.gantt-ctl span{color:var(--ink2)}
+.ch-num[style*="--p0"]{color:#475569!important}
+.ch-num[style*="--p1"]{color:#1d4ed8!important}
+.ch-num[style*="--p2"]{color:#6d28d9!important}
+.ch-num[style*="--p3"]{color:#b45309!important}
+.ch-num[style*="--p4"]{color:#047857!important}
+.ch-num[style*="--p5"]{color:#0e7490!important}
+b[style*="var(--p3)"]{color:#b45309!important}
+.gantt-scroll{cursor:grab;scrollbar-width:thin}
+.gantt-scroll.dragging{cursor:grabbing;user-select:none}
+.gantt-swipe{display:flex;align-items:center;gap:10px;padding:4px 20px 14px;font-size:12px;
+  color:var(--ink2);font-family:var(--mono)}
+.gantt-swipe .track{flex:1 1 auto;height:4px;border-radius:2px;background:var(--line);position:relative}
+.gantt-swipe .thumb{position:absolute;top:0;height:100%;border-radius:2px;background:var(--ink3);min-width:14px}
+.gantt-swipe .hint-a{white-space:nowrap}
+@media (prefers-color-scheme:dark){
+  a{color:#7ea9ff}
+  a:hover{color:#a7c4ff}
+  a.cl code{color:#7ea9ff!important;
+    border-bottom-color:color-mix(in srgb,#7ea9ff 55%,transparent)!important}
+  code{color:var(--ink)}
+  .ch-num[style*="--p0"]{color:#94a3b8!important}
+  .ch-num[style*="--p1"]{color:#93c5fd!important}
+  .ch-num[style*="--p2"]{color:#c4b5fd!important}
+  .ch-num[style*="--p3"]{color:#fdba74!important}
+  .ch-num[style*="--p4"]{color:#6ee7b7!important}
+  .ch-num[style*="--p5"]{color:#67e8f9!important}
+  b[style*="var(--p3)"]{color:#fdba74!important}
+  .selfcheck summary{color:#7ea9ff}
+  .gantt-swipe .thumb{background:var(--ink2)}
+}
+@media (max-width:640px){
+  nav.phases{margin:20px -18px 0;padding:10px 18px}
+  .gantt-ctl{flex-wrap:wrap}
+  .gantt-swipe{font-family:inherit;font-size:12px}
+  .gantt-swipe .hint-a{white-space:normal}
+  .gantt-swipe .track{display:none}
+  table{display:block;max-width:100%;overflow-x:auto}
+  table.tb td:first-child{white-space:normal}
+  code{white-space:normal;overflow-wrap:anywhere}
+  nav.phases{position:static}
+  nav.phases a{padding:7px 13px}
+  .wrap{padding:0 18px 90px}
+  figure.diag{padding:14px}
+}
+
+#lab .lab-src{margin-top:14px}
+#lab summary{cursor:pointer;color:var(--ink);font-weight:600}
+#lab .save-src{font:inherit;font-size:14px;padding:8px 15px;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--p1b);border:1px solid var(--line2);margin:8px 0}
+#lab .save-src:hover{border-color:var(--p1)}
+#lab :not(pre)>code{white-space:normal;overflow-wrap:anywhere}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===================== 头部 ===================== -->
+<div class="crumbs"><a href="index.html">← 推理引擎三部曲</a><span class="sep">/</span><b>SGLang</b></div>
+<header class="hero">
+  <div class="kicker">Serving Internals · Interactive Timeline · 3/3</div>
+  <h1>一个请求在 SGLang 中的完整生命<br>—— 默认 Python 全链路，两条可选的 Rust 加速路径</h1>
+  <p class="sub">SGLang 起家于「结构化生成语言」（让模型按语法规则输出），因 <b>RadixAttention</b> 前缀缓存一战成名，
+  如今是 vLLM 最直接的对手。本页是系列第三篇，与前两页同构：预备知识补 SGLang 特有基础（RadixAttention、Rust/Python 划界、
+  Router 集群层），全景图看一个请求怎么穿过<b>语言边界</b>（按可选的 Rust 前端路径绘制），双时间线建立时间坐标，六幕拆到文件级，
+  结尾有 vLLM / llama.cpp / SGLang 的<b>三方对比表</b>。</p>
+  <p class="meta">依据 codewiki.google 对 sgl-project/sglang（commit
+  <a href="https://github.com/sgl-project/sglang/commit/9784d5f" target="_blank" rel="noopener">9784d5f</a>，2026-09-18 快照）的仓库结构分析绘制 ·
+  时间数值为示意量级，非基准数据 · 文中文件名均可点击，链接至 GitHub 上<b>同一 commit</b> 的源码</p>
+</header>
+
+<div class="readpath">
+  <div class="rp-t">三十秒版本（TL;DR，Too Long; Didn't Read）</div>
+  <p class="tl">SGLang 的全部魔法可以压缩成四件事：</p>
+  <ol>
+    <li><b>RadixAttention</b>：把所有请求的 KV（Key-Value）前缀组织成一棵全局 radix 树，命中即复用；
+    开启 HiCache 后还能溢出到内存与磁盘（<a href="#p3-radix">P.3</a>）。</li>
+    <li><b>语言分层</b>：默认 Python 全链路；另有两条实验性的 Rust 加速路径（HTTP 前端与 radix 树核），
+    靠环境变量逐个开启，只搬纯 CPU 的活（<a href="#p4-layers">P.4</a>）。</li>
+    <li><b>调度工程全家桶</b>：overlap 调度、连续批、CUDA（Compute Unified Device Architecture，统一计算设备架构）Graph、
+    EAGLE 投机解码、PD（Prefill-Decode）分离——与 vLLM 同代同量级（第 2–4 幕）。</li>
+    <li><b>集群视角</b>：Model Gateway / Router 按缓存亲和性把请求发给「已经缓存了这段前缀」的副本；
+    权重热更新服务 RL（Reinforcement Learning，强化学习）训练闭环（第 5 幕后详述）。</li>
+  </ol>
+  <div class="rp-t" style="margin-top:14px">怎么读这一页</div>
+  <ol>
+    <li><b>零基础</b>：先读<a href="#prelude">预备知识</a>（约 5 分钟）→ 全景图 → 时间线 ② → 按幕顺读；卡住的词查<a href="#gloss">术语表</a>。</li>
+    <li><b>读过前两篇</b>：预备知识可跳读；每幕的「与 vLLM / llama.cpp 不同」注记是本页增量，最后的三方对比表是收官。</li>
+    <li><b>想对照源码</b>：每幕末尾有「代码位置」清单，所有文件名可点击，直达 GitHub 上同一 commit 的源码。</li>
+  </ol>
+</div>
+
+<nav class="phases" aria-label="阶段导航">
+  <a href="#prelude"><span class="dot" style="background:var(--ink3)"></span>预备知识</a>
+  <a href="#panorama"><span class="dot" style="background:var(--ink3)"></span>全景图</a>
+  <a href="#ch0"><span class="dot" style="background:var(--p0)"></span>第 0 幕 启动</a>
+  <a href="#ch1"><span class="dot" style="background:var(--p1)"></span>第 1 幕 接入</a>
+  <a href="#ch2"><span class="dot" style="background:var(--p2)"></span>第 2 幕 Radix 缓存</a>
+  <a href="#ch3"><span class="dot" style="background:var(--p3)"></span>第 3 幕 调度</a>
+  <a href="#ch4"><span class="dot" style="background:var(--p4)"></span>第 4 幕 生成循环</a>
+  <a href="#ch5"><span class="dot" style="background:var(--p5)"></span>第 5 幕 输出</a>
+  <a href="#builder"><span class="dot" style="background:var(--ink3)"></span>构建者视角</a>
+  <a href="#lab"><span class="dot" style="background:var(--p4)"></span>动手实验</a>
+  <a href="#vs">三方对比</a>
+  <a href="#gloss">术语表</a>
+</nav>
+
+<div class="legend" aria-label="颜色图例">
+  <span class="it"><span class="sw" style="background:var(--p0)"></span>启动（一次性）</span>
+  <span class="it"><span class="sw" style="background:var(--p1)"></span>接入：HTTP / 模板 / 分词（默认 Python，可选 Rust）</span>
+  <span class="it"><span class="sw" style="background:var(--p2)"></span>Radix 缓存与调度</span>
+  <span class="it"><span class="sw" style="background:var(--p3)"></span>Prefill（提示词前向）</span>
+  <span class="it"><span class="sw" style="background:var(--p4)"></span>Decode（逐 token 生成）</span>
+  <span class="it"><span class="sw" style="background:var(--p5)"></span>流式输出 / 收尾</span>
+</div>
+
+<!-- ===================== 预备知识 ===================== -->
+<section class="ch" id="prelude">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">PRELUDE</span>
+    <h2 style="margin:0">预备知识：SGLang 的三个特有概念</h2></div>
+  <p class="when">约 5 分钟 · P.0 与前两页共用，P.3–P.5 为 SGLang 特有（P.1–P.2 见 vLLM 页，此处不重复）</p>
+
+  <h3>P.0 通用底座（30 秒版）</h3>
+  <p>与前两页完全相同的最小原理：模型只处理 <b>token</b> id；生成是<b>自回归</b>循环（每步采一个 token 拼回去）；
+  注意力必须读到全部历史的 K/V，所以用 <b>KV cache</b> 换掉平方级重复计算——KV 显存的管理方式决定了引擎的性格。
+  完整展开见 vLLM 页预备知识 P.0–P.2，此处不再重复。</p>
+
+  <h3 id="p3-radix">P.3 RadixAttention：把所有前缀挂在一棵树上</h3>
+  <p>SGLang 的看家本领（出自 2023 年的 SGLang 论文，arXiv 2312.07104；RadixAttention 是论文提出的运行期优化，不是论文名）。
+  所有请求——进行中的和刚结束的——算好的 KV 前缀都登记进一棵<b>全局 radix 树（前缀树）</b>：树边是一段段 token 序列，
+  节点背后挂着对应的 KV 物理页，引用计数管理共享，LRU（Least Recently Used，最近最少使用）逐出冷前缀。
+  新请求 tokenize 后沿树走一遍，<b>最长匹配到哪，哪段 KV 就免算</b>；未命中的尾部才算，算完作为新节点写回树。
+  多轮对话、few-shot 长提示词、同一系统的并发请求，命中率动辄过半。
+  下图用三幕小例子演示这条流程（引用计数是什么，见图后的 whatis）：</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 940 470" width="940" height="470" role="img" aria-label="RadixAttention 三幕示意图：R1 全新前缀全部计算后挂进全局 radix 树；R2 沿树最长匹配，命中的系统提示词 KV 免算，只算新增尾部；R1 结束后其独有前缀引用计数归零标记可逐出，共享前缀仍被 R2 引用不回收">
+      <defs><marker id="arrp3" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+
+      <!-- 列分隔 -->
+      <line x1="330" y1="30" x2="330" y2="410" stroke="var(--line)" stroke-dasharray="4 4"/>
+      <line x1="650" y1="30" x2="650" y2="410" stroke="var(--line)" stroke-dasharray="4 4"/>
+
+      <!-- ========== 幕 1：R1 到达 ========== -->
+      <text class="d-t" x="20" y="36">幕 1 · R1 到达：全新前缀全算入树</text>
+      <g>
+        <circle cx="170" cy="78" r="6" fill="var(--ink3)"/>
+        <text class="d-s" x="182" y="82">root</text>
+        <line x1="170" y1="84" x2="170" y2="104" stroke="var(--ink3)" stroke-width="1.2" marker-end="url(#arrp3)"/>
+        <text class="d-s" x="178" y="98">10 tok</text>
+        <rect x="110" y="106" width="120" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+        <text x="170" y="123" text-anchor="middle" fill="var(--ink)" font-size="11">系统提示词</text>
+        <circle cx="230" cy="106" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="230" y="110" text-anchor="middle" fill="var(--p4)" font-size="10">1</text>
+        <line x1="170" y1="132" x2="128" y2="176" stroke="var(--ink3)" stroke-width="1.2" marker-end="url(#arrp3)"/>
+        <text class="d-s" x="130" y="152">2 tok</text>
+        <rect x="62" y="178" width="92" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+        <text x="108" y="195" text-anchor="middle" fill="var(--ink)" font-size="11">「你好」</text>
+        <circle cx="154" cy="178" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="154" y="182" text-anchor="middle" fill="var(--p4)" font-size="10">1</text>
+        <circle cx="232" cy="106" r="3" fill="transparent"/>
+        <!-- KV 物理页示意 -->
+        <rect x="244" y="106" width="44" height="18" rx="3" fill="var(--bg2)" stroke="var(--line2)"/>
+        <text class="d-s" x="266" y="119" text-anchor="middle">KV 页</text>
+        <line x1="230" y1="119" x2="244" y2="115" stroke="var(--line2)" stroke-dasharray="3 3"/>
+      </g>
+      <text class="d-n" x="20" y="248">R1 =「系统提示词 + 你好」全新：12 tok</text>
+      <text class="d-n" x="20" y="268">全部计算，算完的 KV 挂进全局树；</text>
+      <text class="d-n" x="20" y="288">节点右上角数字 = 引用计数</text>
+      <rect x="20" y="310" width="120" height="18" rx="9" fill="var(--p3b)" stroke="color-mix(in srgb,var(--p3) 40%,transparent)"/>
+      <text x="80" y="323" text-anchor="middle" fill="var(--ink)" font-size="11">本幕新算 12 tok</text>
+
+      <!-- ========== 幕 2：R2 到达 ========== -->
+      <text class="d-t" x="340" y="36">幕 2 · R2 到达：最长匹配，命中免算</text>
+      <g>
+        <circle cx="490" cy="78" r="6" fill="var(--ink3)"/>
+        <text class="d-s" x="502" y="82">root</text>
+        <line x1="490" y1="84" x2="490" y2="104" stroke="var(--p4)" stroke-width="2" marker-end="url(#arrp3)"/>
+        <text class="d-s" x="482" y="98" text-anchor="end">10 tok · 命中</text>
+        <rect x="430" y="106" width="120" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 55%,transparent)" stroke-width="1.6"/>
+        <text x="490" y="123" text-anchor="middle" fill="var(--ink)" font-size="11">系统提示词</text>
+        <text class="d-s" x="490" y="150" text-anchor="middle" fill="var(--p4)">✓ 命中 · KV 免算</text>
+        <circle cx="550" cy="106" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="550" y="110" text-anchor="middle" fill="var(--p4)" font-size="10">2</text>
+        <line x1="490" y1="132" x2="448" y2="176" stroke="var(--line2)" stroke-width="1" stroke-dasharray="3 3"/>
+        <rect x="402" y="178" width="92" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+        <text x="448" y="195" text-anchor="middle" fill="var(--ink)" font-size="11">「你好」</text>
+        <circle cx="494" cy="178" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="494" y="182" text-anchor="middle" fill="var(--p4)" font-size="10">1</text>
+        <line x1="490" y1="132" x2="542" y2="176" stroke="var(--p3)" stroke-width="1.6" marker-end="url(#arrp3)"/>
+        <text class="d-s" x="548" y="158">5 tok · 新算</text>
+        <rect x="500" y="178" width="112" height="26" rx="5" fill="var(--p3b)" stroke="color-mix(in srgb,var(--p3) 50%,transparent)"/>
+        <text x="556" y="195" text-anchor="middle" fill="var(--ink)" font-size="11">「写一首诗」</text>
+        <circle cx="612" cy="178" r="9" fill="var(--bg2)" stroke="var(--p3)"/>
+        <text x="612" y="182" text-anchor="middle" fill="var(--p3)" font-size="10">1</text>
+      </g>
+      <text class="d-n" x="340" y="248">R2 =「系统提示词 + 写一首诗」：tokenize 后</text>
+      <text class="d-n" x="340" y="268">沿树走一遍——前 10 tok 命中，KV 直接复用；</text>
+      <text class="d-n" x="340" y="288">尾部 5 tok 未命中，新算后作为新节点写回树</text>
+      <rect x="340" y="310" width="140" height="18" rx="9" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 40%,transparent)"/>
+      <text x="410" y="323" text-anchor="middle" fill="var(--ink)" font-size="11">本幕只需算 5 tok</text>
+
+      <!-- ========== 幕 3：R1 结束 ========== -->
+      <text class="d-t" x="660" y="36">幕 3 · R1 结束：引用计数决定去留</text>
+      <g>
+        <circle cx="810" cy="78" r="6" fill="var(--ink3)"/>
+        <text class="d-s" x="822" y="82">root</text>
+        <line x1="810" y1="84" x2="810" y2="104" stroke="var(--p4)" stroke-width="2" marker-end="url(#arrp3)"/>
+        <rect x="750" y="106" width="120" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+        <text x="810" y="123" text-anchor="middle" fill="var(--ink)" font-size="11">系统提示词</text>
+        <text class="d-s" x="810" y="146" text-anchor="middle" fill="var(--p4)">仍被 R2 引用 · 不动</text>
+        <circle cx="870" cy="106" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="870" y="110" text-anchor="middle" fill="var(--p4)" font-size="10">1</text>
+        <line x1="810" y1="132" x2="768" y2="176" stroke="var(--line2)" stroke-width="1" stroke-dasharray="3 3"/>
+        <rect x="722" y="178" width="92" height="26" rx="5" fill="var(--bg2)" stroke="var(--line2)" stroke-dasharray="4 3"/>
+        <text x="768" y="195" text-anchor="middle" fill="var(--ink3)" font-size="11">「你好」</text>
+        <text class="d-s" x="768" y="218" text-anchor="middle" fill="var(--ink3)">计数 1→0 · 可逐出</text>
+        <circle cx="814" cy="178" r="9" fill="var(--bg2)" stroke="var(--line2)"/>
+        <text x="814" y="182" text-anchor="middle" fill="var(--ink3)" font-size="10">0</text>
+        <line x1="810" y1="132" x2="862" y2="176" stroke="var(--ink3)" stroke-width="1.2" marker-end="url(#arrp3)"/>
+        <rect x="820" y="178" width="112" height="26" rx="5" fill="var(--p4b)" stroke="color-mix(in srgb,var(--p4) 50%,transparent)"/>
+        <text x="876" y="195" text-anchor="middle" fill="var(--ink)" font-size="11">「写一首诗」</text>
+        <circle cx="932" cy="178" r="9" fill="var(--bg2)" stroke="var(--p4)"/>
+        <text x="932" y="182" text-anchor="middle" fill="var(--p4)" font-size="10">1</text>
+      </g>
+      <text class="d-n" x="660" y="248">R1 结束：其独有前缀「你好」计数 1→0，</text>
+      <text class="d-n" x="660" y="268">标记可逐出——节点挂原地进 LRU 待命，</text>
+      <text class="d-n" x="660" y="288">显存吃紧才真正腾退；共享段不受影响</text>
+      <rect x="660" y="310" width="150" height="18" rx="9" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text x="735" y="323" text-anchor="middle" fill="var(--ink2)" font-size="11">逐出是标记，不是立刻删除</text>
+
+      <!-- 底部 takeaway -->
+      <line x1="20" y1="345" x2="920" y2="345" stroke="var(--line)"/>
+      <text class="d-n" x="20" y="372">树的边 = 一段 token 序列，节点背后挂着显存里的 KV 物理页。三种颜色：<tspan fill="var(--p4)" font-weight="650">绿＝KV 已在树中可复用</tspan>、</text>
+      <text class="d-n" x="20" y="392"><tspan fill="var(--p3)" font-weight="600">橙＝本幕新算并写回</tspan>、<tspan fill="var(--ink3)" font-weight="600">灰虚线＝引用计数归零待逐出</tspan>。多轮对话 / 同系统并发时，命中的往往是大头——</text>
+      <text class="d-n" x="20" y="412">这就是「命中率动辄过半」的来源。</text>
+    </svg>
+    <figcaption>为展示方便，节点内写的是前缀含义而非逐个 token；实际树的边以 token id 序列为键，粒度到 token 级——所以支持「部分命中」，这是它与 vLLM 块级哈希（整块命中）的结构差异。</figcaption>
+  </figure>
+
+  <div class="whatis"><span class="wt">什么是引用计数？</span>每块缓存记一个数：「现在有几个请求在用我」。有人用（计数 &gt; 0）就不能回收，归零才可以。这是共享内存的标准做法——它让「多个请求共享同一段前缀 KV」和「没人用了就释放」这两件事能同时成立。没有它，共享要么不安全（误删别人还在用的块），要么干脆不敢复用。</div>
+
+  <p>前缀缓存的目标三家同源，<b>结构不同</b>：vLLM 用块级哈希（固定块 + 链式 parent hash 查表，块粒度命中），
+  SGLang 用 token 级 radix 树（最长公共前缀匹配，天然支持部分命中）。</p>
+
+  <p>这棵树在工程上还有几个可配置的维度：</p>
+  <ul>
+    <li><b>树核实现</b>：默认 Python（<code>mem_cache/</code>）；<code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code> 切到 Rust 核（实验性，见 P.4）。</li>
+    <li><b>多级存储</b>：显存 → 主机内存 → 外部存储，冷前缀逐级下沉。</li>
+    <li><b>逐出策略</b>：命令行可配 LRU（默认）/ LFU / SLRU / priority / TLRU（Least Recently Used 最近最少使用 / Least Frequently Used 最少使用频率），另有 FIFO / MRU / FILO 的实验实现。</li>
+    <li><b>专用树组件</b>：滑动窗口注意力、Mamba 状态各有自己的树，不与普通 KV 混用。</li>
+    <li><b>缓存亲和路由</b>：与 Router 配合，把请求路由到已缓存其前缀的实例（第 5 幕后详述）。</li>
+  </ul>
+
+
+  <h3 id="p4-layers">P.4 Python 默认，Rust 可选：延迟敏感的活儿可以下沉</h3>
+  <p><b>默认部署是 Python 全链路</b>：HTTP 服务（<code>entrypoints/http_server.py</code>）、分词（<code>managers/tokenizer_manager.py</code>）、
+  前缀树核（<code>mem_cache/</code>，默认 python 后端）、调度与 GPU 执行（Scheduler / ModelRunner）——一条龙都在 Python 进程里。
+  在这个默认之上，SGLang 另留了两条<b>可选（实验性）加速路径</b>，都要靠环境变量显式打开：</p>
+  <ul>
+    <li><b>① Rust HTTP 前端</b>：<code>SGLANG_RUST_SERVER=1</code>（默认 False）时，HTTP 服务（axum/tokio）、聊天模板、
+    tokenizer/detokenizer 池改由 <code>rust/sglang-server</code> 承担；它以 PyO3 扩展的形式嵌在 Python 调度进程内，不是独立进程。</li>
+    <li><b>② Rust 树核</b>：<code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code>（默认 python）时，前缀树换到
+    <code>rust/sglang-radix-tree</code>，其余不动。</li>
+  </ul>
+  <p>两条路径的取舍标准一致：<b>只搬「纯 CPU 密集、对延迟敏感」的工作</b>，碰 GPU 和 PyTorch 生态的调度、批处理、前向、采样始终留在 Python。
+  两边的边界是一条<b>列式的 token id 缓冲</b>：token id 不走 msgpack、不逐请求建对象，一次批量拷贝进 <code>PyBytes</code>，
+  Python 侧再零拷贝视图成 tensor。这一刀切在哪、值不值得切，正是理解 SGLang 架构的主线（拷贝次数的精确账，见下方 whatis）。</p>
+  <div class="whatis"><span class="wt">什么是 PyO3？这条边界为什么只是「少一次拷贝」？</span><b>PyO3</b> 是让 Rust 代码能被 Python 直接 import 的桥梁——Rust 编译成一个 Python 扩展模块，调用时不起进程、不走网络。<b>列式边界</b>指把一批请求的 token id 按列排好、一次传过去：不进 msgpack、不逐请求建小对象，但 Rust 侧仍要 <code>memcpy</code> 一次进 <code>PyBytes</code>（<code>PyBytes::new_with</code> + <code>copy_ids_into</code>）；只有多模态特征缓冲是真正 no-copy 移交（<code>take ownership of the Rust vectors</code>）。<br>所以「Rust 快」落到 SGLang 上，省的是逐请求序列化与对象构造成本，外加一条窄得多的协议——不是「一次拷贝都没有」。</div>
+  <div class="whatis"><span class="wt">没学过 Rust：它的多线程和 Python 线程差在哪？</span>
+  Python 的 <code>threading</code> 有线程、但受 GIL 限制：4 个线程跑同一个计算任务，实际是轮流用核，总耗时和单线程差不多；要真并行只能开多进程，背上进程间通信的开销。
+  <br>Rust 没有这把锁。<code>std::thread</code> 创建的是真正的操作系统线程，与 CPU 核心 1:1，4 个线程就是 4 个核同时算；
+  编译器还强制线程安全——跨线程共享可变数据必须走 <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> 这类工具，能引发数据竞争的代码直接编译不过，这类 bug 从运行时问题变成了编译期错误。
+  它还有第二条路 <code>async/await</code>：任务等 I/O 时主动让出线程，少量线程即可承载海量并发连接（概念上像 Python 的 asyncio，但任务可调度到多线程真并行）。
+  <br>回到 SGLang：Rust 前端「从不触碰 Python 对象」，也就不需要 GIL——相当于在 Python 进程内开辟了一块 GIL 管辖不到的并行区域，HTTP 与分词再多也不挡 Python 调度器喂 GPU。</div>
+
+
+  <h3>P.5 结构化输出的血统</h3>
+  <p>SGLang 最初是一个「结构化生成语言」：用 <code>sgl.gen(...)</code> 这样的 DSL（Domain-Specific Language，领域特定语言）写生成程序（正则/JSON 约束、fork/join 并行采样、
+  选择器挑最优分支），运行时用前缀缓存让分支间共享计算。DSL 至今还在（<code>Frontend Language Examples</code>），
+  而约束解码已经工程化为 <b>xgrammar</b> 一类后端：像 llama.cpp 的 GBNF（GGML BNF，一种语法描述格式）一样在采样时屏蔽非法 token。
+  这段血统解释了 SGLang 为什么对「可控生成 + 前缀复用」特别执着。</p>
+  <div class="note why">三个引擎各占一个生态位：llama.cpp 把模型塞进你的笔记本（量化/mmap/混合卸载），
+  vLLM 把一个 GPU 的吞吐榨到极限（分页/连续批/CUDA Graph），SGLang 把<b>一组 GPU 的缓存与调度</b>当成整体来优化
+  （全局 radix 树、缓存亲和路由、RL 权重热更新）。读完三页，你看到的就不是三个工具，而是同一问题的三种解法。</div>
+</section>
+
+<!-- ===================== 全景图 ===================== -->
+<section class="ch" id="panorama">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">MAP</span>
+    <h2 style="margin:0">全景：一个请求穿过 Rust 与 Python 两个世界</h2></div>
+  <p class="when">①–⑫ 与时间线、正文六幕颜色对应（编号圈颜色 = 所在阶段，与色条同义） · 背景色：<b style="color:var(--cpu)">灰底=CPU</b> / <b style="color:var(--gpu)">黄底=GPU</b> · 竖直虚线 = Rust/Python 语言边界 · 本图按<b>可选的 Rust 前端路径</b>绘制，默认路径见图下说明 · 文件名可点击</p>
+
+  <figure class="diag">
+    <svg viewBox="0 0 1120 660" style="width:100%;max-width:1120px;height:auto;display:block" role="img" aria-label="SGLang 全景架构图（按可选的 Rust 前端路径绘制）：客户端、Rust sglang-server（HTTP、模板、tokenizer 池、radix 匹配、detokenize、SSE）、语言边界、Python Scheduler（组批/overlap）、ModelRunner（前向/采样 GPU）、KV 池。默认部署下 HTTP、分词与树核都在 Python，Rust 前端与 Rust 树核需环境变量开启；集群层的 Model Gateway 与 checkpoint_engine 在单实例之外">
+      <defs><marker id="arrp" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <path d="M0,0 L7,3 L0,6 z" fill="var(--ink3)"/></marker></defs>
+
+      <!-- 底色图例 -->
+      <g><rect x="18" y="4" width="36" height="16" rx="4" fill="var(--cpub)" stroke="var(--cpu)" stroke-opacity=".5"/>
+        <text x="36" y="16" text-anchor="middle" font-size="10.5" fill="var(--cpu)">CPU</text></g>
+      <g><rect x="60" y="4" width="36" height="16" rx="4" fill="var(--gpub)" stroke="var(--gpu)" stroke-opacity=".55"/>
+        <text x="78" y="16" text-anchor="middle" font-size="10.5" fill="var(--gpu)">GPU</text></g>
+      <text class="d-s" x="104" y="16">= 组件背景色（灰=CPU · 黄=GPU）；编号圈颜色 = 所在阶段，与色条同义</text>
+
+      <!-- ===== 客户端 ===== -->
+      <rect class="d-box cpu-box" x="18" y="94" width="120" height="100" rx="10"/>
+      <text class="d-t" x="78" y="122" text-anchor="middle">客户端</text>
+      <text class="d-n" x="78" y="146" text-anchor="middle">messages →</text>
+      <text class="d-n" x="78" y="166" text-anchor="middle">← SSE 流式回复</text>
+      <path class="d-arrow" d="M138,118 L187,118"/>
+      <g><circle cx="163" cy="118" r="10" fill="var(--p1)"/><text x="163" y="122" text-anchor="middle" fill="#fff" font-size="11">1</text></g>
+
+      <!-- ===== Rust 区：sglang-server ===== -->
+      <rect x="190" y="40" width="330" height="600" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="205" y="66">sglang-server（Rust · 可选前端）</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/rust/sglang-server" target="_blank" rel="noopener"><text class="d-s" x="205" y="83">rust/sglang-server</text></a>
+      <text class="d-s" x="318" y="83">可选：SGLANG_RUST_SERVER=1</text>
+
+      <rect class="d-box cpu-box" x="215" y="94" width="280" height="48"/>
+      <text class="d-n" x="355" y="116" text-anchor="middle">HTTP 服务 · 路由 + 校验</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/rust/sglang-server/src/api_server" target="_blank" rel="noopener"><text class="d-s" x="355" y="133" text-anchor="middle">src/api_server · OpenAI + /generate</text></a>
+      <path class="d-arrow" d="M355,142 L355,160"/>
+      <g><circle cx="355" cy="151" r="10" fill="var(--p1)"/><text x="355" y="155" text-anchor="middle" fill="#fff" font-size="11">2</text></g>
+
+      <rect class="d-box cpu-box" x="215" y="162" width="280" height="48"/>
+      <text class="d-n" x="355" y="184" text-anchor="middle">聊天模板 + 多模态预处理</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/rust/sglang-server/src/multi_modality" target="_blank" rel="noopener"><text class="d-s" x="355" y="201" text-anchor="middle">src/multi_modality · 共享内存传大图</text></a>
+      <path class="d-arrow" d="M355,212 L355,228"/>
+
+      <rect class="d-box cpu-box" x="215" y="232" width="280" height="48"/>
+      <text class="d-n" x="355" y="254" text-anchor="middle">Tokenizer 工作池</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/rust/sglang-server/src/tokenizer_manager" target="_blank" rel="noopener"><text class="d-s" x="355" y="271" text-anchor="middle">src/tokenizer_manager · 多 worker 并行分词</text></a>
+      <path class="d-arrow" d="M355,282 L355,298"/>
+      <g><circle cx="210" cy="256" r="10" fill="var(--p1)"/><text x="210" y="260" text-anchor="middle" fill="#fff" font-size="11">3</text></g>
+
+      <rect class="d-box cpu-box" x="215" y="302" width="280" height="60"/>
+      <text class="d-n" x="355" y="324" text-anchor="middle">Unified Radix Cache 前缀匹配</text>
+      <text class="d-s" x="355" y="341" text-anchor="middle">默认 Python 树核 · 可选 Rust 核 · 多级存储</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/rust/sglang-radix-tree" target="_blank" rel="noopener"><text class="d-s" x="355" y="357" text-anchor="middle">rust/sglang-radix-tree（可选核）</text></a>
+      <g><circle cx="210" cy="332" r="10" fill="var(--p2)"/><text x="210" y="336" text-anchor="middle" fill="#fff" font-size="11">4</text></g>
+      <path class="d-arrow" d="M495,332 L536,332 L536,124 L588,124"/>
+
+      <rect class="d-box cpu-box" x="215" y="556" width="280" height="48"/>
+      <text class="d-n" x="355" y="578" text-anchor="middle">Detokenizer 池 → SSE 流式帧</text>
+      <text class="d-s" x="355" y="595" text-anchor="middle">按 rid 分片路由，每 shard 一条 pinned 线程</text>
+      <path class="d-arrow" d="M215,580 L175,580 L175,200"/>
+      <g><circle cx="175" cy="390" r="10" fill="var(--p5)"/><text x="175" y="394" text-anchor="middle" fill="#fff" font-size="11">11</text></g>
+
+      <!-- ===== 语言边界 ===== -->
+      <line x1="545" y1="48" x2="545" y2="632" stroke="var(--ink3)" stroke-width="1.2" stroke-dasharray="6 4"/>
+      <text class="d-s" x="545" y="40" text-anchor="middle">语言边界：input_ids 列式过界（一次批量拷贝，不走 msgpack）</text>
+
+      <!-- ===== Python 区 ===== -->
+      <rect x="580" y="40" width="525" height="600" rx="12" fill="var(--bg2)" stroke="var(--line2)"/>
+      <text class="d-t" x="595" y="66">Python 调度与执行（python/sglang/srt）· 默认路径</text>
+
+      <rect class="d-box cpu-box" x="605" y="94" width="230" height="60"/>
+      <text class="d-n" x="720" y="116" text-anchor="middle">Scheduler 调度器</text>
+      <text class="d-s" x="720" y="133" text-anchor="middle">ScheduleBatch 组批 · overlap</text>
+      <a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/managers/scheduler.py" target="_blank" rel="noopener"><text class="d-s" x="720" y="149" text-anchor="middle">managers/scheduler.py</text></a>
+      <g><circle cx="600" cy="124" r="10" fill="var(--p2)"/><text x="600" y="128" text-anchor="middle" fill="#fff" font-size="11">5</text></g>
+
+      <rect class="d-box cpu-box" x="865" y="94" width="220" height="60"/>
+      <text class="d-n" x="975" y="116" text-anchor="middle">KV 池 + RadixCache(Python 侧)</text>
+      <text class="d-s" x="975" y="133" text-anchor="middle">分配/换入换出 · 树核可换 Rust</text>
+      <a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/mem_cache/unified_radix_cache.py" target="_blank" rel="noopener"><text class="d-s" x="975" y="149" text-anchor="middle">mem_cache/unified_radix_cache.py</text></a>
+      <g><circle cx="860" cy="124" r="10" fill="var(--p2)"/><text x="860" y="128" text-anchor="middle" fill="#fff" font-size="11">6</text></g>
+
+      <path class="d-arrow" d="M835,124 L861,124"/>
+
+      <rect class="d-box cpu-box" x="605" y="176" width="230" height="56"/>
+      <text class="d-n" x="720" y="198" text-anchor="middle">ModelRunner · prepare</text>
+      <text class="d-s" x="720" y="215" text-anchor="middle">ForwardBatch 拼批 · 发射 kernel</text>
+      <a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/model_executor/model_runner.py" target="_blank" rel="noopener"><text class="d-s" x="720" y="228" text-anchor="middle">model_executor/model_runner.py</text></a>
+
+      <rect class="d-box gpu-box" x="865" y="176" width="220" height="120"/>
+      <text class="d-n" x="975" y="198" text-anchor="middle">GPU 执行</text>
+      <text class="d-s" x="975" y="215" text-anchor="middle">attention backend（FA3/FlashInfer…）</text>
+      <text class="d-s" x="975" y="231" text-anchor="middle">CUDA Graph 回放 · 采样(torch 算子)</text>
+      <a href="https://github.com/sgl-project/sglang/tree/9784d5f/python/sglang/srt/layers/attention" target="_blank" rel="noopener"><text class="d-s" x="975" y="247" text-anchor="middle">layers/attention · sampling</text></a>
+      <text class="d-s" x="975" y="278" text-anchor="middle">EAGLE 投机解码 · xgrammar 约束</text>
+      <path class="d-arrow" d="M835,204 L861,204"/>
+      <g><circle cx="848" cy="204" r="10" fill="var(--p3)"/><text x="848" y="208" text-anchor="middle" fill="#fff" font-size="11">7</text></g>
+      <g><circle cx="861" cy="234" r="10" fill="var(--p4)"/><text x="861" y="238" text-anchor="middle" fill="#fff" font-size="11">8</text></g>
+
+      <rect class="d-box cpu-box" x="605" y="246" width="230" height="54"/>
+      <text class="d-n" x="720" y="265" text-anchor="middle">Overlap 下一批准备</text>
+      <text class="d-s" x="720" y="281" text-anchor="middle">GPU 算第 N 步 · CPU 备第 N+1 步</text>
+      <a href="https://github.com/sgl-project/sglang/blob/9784d5f/python/sglang/srt/managers/overlap_utils.py" target="_blank" rel="noopener"><text class="d-s" x="720" y="296" text-anchor="middle">managers/overlap_utils.py</text></a>
+      <g><circle cx="600" cy="270" r="10" fill="var(--p4)"/><text x="600" y="274" text-anchor="middle" fill="#fff" font-size="11">9</text></g>
+
+      <!-- token 回传 -->
+      <path class="d-arrow" d="M975,296 L975,312 L545,312 L545,580 L495,580"/>
+      <g><circle cx="545" cy="440" r="10" fill="var(--p5)"/><text x="545" y="444" text-anchor="middle" fill="#fff" font-size="11">10</text></g>
+
+      <text class="d-s" x="614" y="336">EOS → 完成处理；KV 前缀经引用计数</text>
+      <text class="d-s" x="614" y="352">登记回全局 radix 树，供后续请求复用</text>
+      <g><circle cx="595" cy="345" r="10" fill="var(--p5)"/><text x="595" y="349" text-anchor="middle" fill="#fff" font-size="11">12</text></g>
+
+      <!-- GPU 硬件 -->
+      <rect class="d-box gpu-box" x="605" y="500" width="480" height="100"/>
+      <text class="d-n" x="620" y="522">GPU 显存布局（mem_fraction_static 启动期划定）</text>
+      <circle cx="626" cy="546" r="4" fill="var(--p3)"/><text class="d-s" x="636" y="550">模型权重</text>
+      <circle cx="736" cy="546" r="4" fill="var(--p2)"/><text class="d-s" x="746" y="550">KV 池（radix 树管理）</text>
+      <circle cx="906" cy="546" r="4" fill="var(--p4)"/><text class="d-s" x="916" y="550">CUDA Graph 缓冲</text>
+      <text class="d-s" x="620" y="578">余量留给激活；HiCache 可把冷 KV 溢出到主机内存/磁盘</text>
+
+      <!-- 加载路径 -->
+      <path class="d-arrow" d="M605,545 L565,545 L565,140 L601,140" stroke-dasharray="4 3"/>
+      <text class="d-s" x="552" y="330" transform="rotate(-90 552 330)" text-anchor="middle">启动期加载</text>
+      <g><circle cx="565" cy="140" r="9" fill="var(--p0)"/><text x="565" y="144" text-anchor="middle" fill="#fff" font-size="11">0</text></g>
+
+    </svg>
+    <figcaption>一个请求的全景路径（按可选的 Rust 前端路径绘制）：① POST → ② 校验 → ③ 模板+分词 →
+    ④ radix 前缀匹配 → ⑤ Scheduler 组批 → ⑥ KV 分配/复用 → ⑦ 前向（extend/decode）→ ⑧ 采样（GPU）→ ⑨ overlap 备下一批 →
+    ⑩ token 回传 → ⑪ detok + SSE → ⑫ KV 前缀入树（进行中即可被后续请求命中，EOS 后只是引用计数减一）。
+    竖虚线是语言边界：默认部署左侧这些工作全部在 Python（<code>entrypoints/http_server.py</code> + <code>managers/tokenizer_manager.py</code> + <code>mem_cache/</code>），
+    开启 Rust 路径后左侧换成 Rust；两边唯一的通行证是列式的 token id 缓冲（一次批量拷贝）。
+    集群层（Model Gateway / checkpoint_engine）在单实例之外，见 5.2 / 5.3。</figcaption>
+  </figure>
+
+  <h3>CPU / GPU 分工总表</h3>
+  <table class="tb">
+    <tr><th>模块</th><th>语言</th><th>执行位置</th><th>职责</th></tr>
+    <tr><td>HTTP / API（api_server）</td><td>Rust（可选）</td><td>CPU</td><td>axum+tokio 异步服务，OpenAI 兼容 + 原生 /generate，SSE（Server-Sent Events，服务器推送事件）</td></tr>
+    <tr><td>聊天模板 / 多模态</td><td>Rust（可选）</td><td>CPU</td><td>模板渲染；大媒体走共享内存零拷贝</td></tr>
+    <tr><td>Tokenizer / Detokenizer 池</td><td>Rust（可选）</td><td>CPU</td><td>多 worker 并行分词；detok 按 rid 分片到固定 shard，同一请求只进一个 shard（保序）</td></tr>
+    <tr><td>Unified Radix Cache 树操作</td><td>Python / Rust</td><td>CPU</td><td>前缀匹配/插入/逐出；默认 Python 核，Rust 核由环境变量开启（见 P.4，实验性）</td></tr>
+    <tr><td>Scheduler / ScheduleBatch</td><td>Python</td><td>CPU</td><td>连续批组批、overlap 流水、策略（cache_aware 等）</td></tr>
+    <tr><td>ModelRunner · prepare</td><td>Python</td><td>CPU</td><td>ForwardBatch 构造、发射 kernel / CUDA Graph 回放</td></tr>
+    <tr><td>前向 + 采样算子</td><td>Python 调用</td><td style="color:var(--gpu)"><b>GPU</b></td><td>attention backend、GEMM、torch 采样算子（xgrammar 掩码在此生效）</td></tr>
+    <tr><td>KV 池</td><td>—</td><td style="color:var(--gpu)"><b>GPU 显存</b></td><td>启动期按 <code>--mem-fraction-static</code> 划定（内部字段 <code>mem_fraction_static</code>），radix 树按引用计数管理</td></tr>
+  </table>
+  <div class="note why">SGLang 的语言切分逻辑：<b>「碰 GPU 的留 Python（PyTorch 生态不可替代），纯 CPU 且延迟敏感的可下沉 Rust」</b>。
+  默认部署并不下沉，全链路仍在 Python；两条 Rust 路径要靠环境变量显式打开，属于实验性加速。对比：vLLM 全 Python，靠进程拆分绕开 GIL（Global Interpreter Lock，全局解释器锁）；
+  llama.cpp 全 C++，没有这个问题——SGLang 的混合是「既要 PyTorch 的模型生态，又要 Rust 的服务性能」的折中，代价是维护两套构建体系与一条必须极简的边界协议。</div>
+  <div class="whatis"><span class="wt">什么是 GIL？</span>Python 有一条硬性规定：<b>同一个进程里，同一时刻只能有一个线程在执行 Python 代码</b>，哪怕有 32 个核也一样。vLLM 全 Python，所以必须把引擎拆到另一个进程，才能让 GPU 调度与网络 I/O 真正并行；llama.cpp 全 C++，没有这条限制，单进程就够。<br>SGLang 走的是第三条路：默认仍全 Python，但提供可选的 Rust 替换，把纯 CPU 的部分挪出去，只让碰 PyTorch 的部分留在 Python——留下的那部分仍受 GIL 约束，但已经不多了。<br>顺带把两家的隔离手段对齐：vLLM 用<b>进程隔离</b>——API 与 EngineCore 两个进程各持一个 GIL，经 ZMQ 异步通信；SGLang 默认是更轻量的分离——HTTP 与分词管理器同进程、调度器独立子进程；而 P.4 的 Rust 前端是<b>语言隔离</b>：Rust 线程根本不持有 GIL，在同一个进程里也挡不住 Python 调度器。</div>
+
+  <h3>对照代码树：这些组件住在仓库哪里</h3>
+  <figure class="diag">
+<pre><code>sglang/                         # 仓库根（目录与文件以 commit 9784d5f 实测为准）
+├── python/sglang/              # pip 包本体
+│   ├── launch_server.py        #   python -m sglang.launch_server：时间线 ① 的起点
+│   ├── bench_serving.py 等     #   基准脚本
+│   └── srt/                    # SGLang Runtime：引擎全部核心逻辑
+│       ├── server_args.py      #   数百个启动参数的定义与校验（对标 vLLM 的 EngineArgs）
+│       ├── entrypoints/        #   门面与接入层（第 1 幕）
+│       │   ├── http_server.py  #     FastAPI 服务与路由
+│       │   ├── grpc_server.py  #     gRPC 门面
+│       │   ├── engine.py       #     离线推理入口（LLM 类）
+│       │   └── openai/ anthropic/ ollama/
+│       │                       #     各协议适配子包
+│       ├── managers/           #   进程族管理层（第 1–2 幕）
+│       │   ├── scheduler.py    #     引擎步循环：组批、优先级、抢占
+│       │   ├── tokenizer_manager.py
+│       │                       #     API 进程侧：分词与请求收发
+│       │   ├── detokenizer_manager.py
+│       │                       #     增量解码回文本
+│       │   └── tp_worker.py schedule_batch.py schedule_policy.py …
+│       ├── mem_cache/          #   KV 缓存与 radix 树（第 2 幕，SGLang 的招牌）
+│       │   ├── radix_cache.py unified_radix_cache.py
+│       │   ├── radix_cache_cpp.py rust_tree_core/
+│       │   │                   #     C++/Rust 树核（环境变量开启，见 P.4）
+│       │   └── memory_pool.py hicache_storage.py …
+│       │                       #     KV 物理池与分层存储（host / 盘）
+│       ├── model_executor/     #   前向执行（第 3–4 幕）
+│       │   ├── model_runner.py #     ModelRunner：ForwardBatch → 发射 kernel / 图回放
+│       │   ├── runner/         #     eager_runner / decode_cuda_graph_runner /
+│       │   │                   #     prefill_cuda_graph_runner（按模式选执行器）
+│       │   └── forward_batch_info.py cuda_graph_config.py
+│       └── layers/ models/ speculative/ disaggregation/ lora/ constrained/ …
+│                               #   自研层 / 模型实现 / 投机解码 / PD 分离 / 约束解码
+├── rust/                       # Rust workspace（实验性替换件，见 P.4）
+│   ├── sglang-radix-tree/      #   radix 树 Rust 核（mem_cache 的树核开关）
+│   └── sglang-server/ sglang-grpc/ sglang-mm/
+│                               #   其余 Rust crate：服务 / gRPC / 多模态
+├── experimental/sgl-router/    # 路由网关（原顶层 sgl-router/ 已并入实验区）
+├── sgl-model-gateway/          # 模型网关
+└── test/ examples/ docs/ benchmark/
+</code></pre>
+    <figcaption>层级截至 4 层；srt/ 下其余支撑目录（distributed / compilation / disaggregation / lora …）未展开。这棵树透露三件事：① <b>语言分层在目录上一目了然</b>——<code>python/sglang/srt/</code> 是全部碰 GPU 的主链路，<code>rust/</code> 四个 crate 只做纯 CPU 替换件（radix 树 / 服务 / gRPC），靠环境变量逐个开启；② <b>radix 树家族是目录膨胀的主角</b>——radix_cache.py 为默认，unified / cpp / rust 变体与 hicache 分层存储并排，前缀缓存作为 SGLang 的招牌在这单独成目录；③ <b>CUDA Graph 按 prefill / decode 拆 runner</b>（<code>model_executor/runner/</code> 三件套），与 vLLM 的 <code>cuda_graph.py</code> 单文件形态是两种工程取舍。</figcaption>
+  </figure>
+
+  <div class="whatis"><span class="wt">离线推理与在线推理：同一引擎的两种用法</span>
+  代码树里的 <code>engine.py</code>（LLM 类）是<b>离线推理</b>入口：不起 HTTP 服务，直接在 Python 里调用引擎——
+  把一批 prompt 一次性传给 <code>llm.generate(prompts)</code>，同步等全部结果回来。
+  <b>在线服务</b>（<code>launch_server</code> 的 HTTP 形态）则是常驻进程按需逐个处理请求，多一层网络与序列化开销。
+  两者共用同一套底层引擎，单次推理的性能基准一致。选哪种看用途：数据生成、跑评测基准、RL 训练的 rollout 生成用离线；
+  聊天机器人、对外 API 用在线。</div>
+
+</section>
+
+<!-- ===================== 甘特图 1：启动 ===================== -->
+<div class="gantt-shell" id="gantt-start">
+  <div class="gantt-title">
+    <h3>时间线 ① 服务启动 — 双语言装配到就绪</h3>
+    <span class="hint">横轴：秒（示意，8B 模型单机） · 点击色条查看详情</span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="start">播放</button>
+    <button data-reset="start">重置</button>
+  </div>
+  <div class="gantt-scroll" id="svg-start"></div>
+  <div class="evt-detail" id="detail-start"></div>
+</div>
+
+<!-- ===================== 甘特图 2：请求生命周期 ===================== -->
+<div class="gantt-shell" id="gantt-main">
+  <div class="gantt-title">
+    <h3>时间线 ② 请求生命周期 — 三个并发请求穿过语言边界</h3>
+    <span class="hint">横轴：毫秒（示意） · R1 约 800 token 提示词，R2 约 700（共享 600 + 差异 100）、R3 约 600 · 点击色条查看详情<br><b style="color:var(--p3)">注意：各页时间轴独立缩放，绝对毫秒数不可跨页比较</b></span>
+  </div>
+  <div class="gantt-ctl">
+    <button class="primary" data-play="main">播放</button>
+    <button data-reset="main">重置</button>
+    <span style="font-size:12px;color:var(--ink3)">斜纹条 = 持续重复的过程</span>
+  </div>
+  <div class="gantt-scroll" id="svg-main"></div>
+  <div class="evt-detail" id="detail-main"></div>
+</div>
+
+<!-- ===================== 第 0 幕 ===================== -->
+<section class="ch" id="ch0">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p0);border-color:var(--p0)">ACT 0</span>
+    <h2 style="margin:0">启动：两种语言各就各位</h2></div>
+  <p class="when">对应时间线 ① · <code>python -m sglang.launch_server --model … --tp 8</code> 之后的几十秒</p>
+
+  <ul class="flow">
+    <li><b>双语言装配</b>：<code>python/sglang/srt/entrypoints/http_server.py</code> 是默认入口，拉起进程树：Python HTTP 服务 + 分词管理器先行就绪，
+    Python 侧按 TP 数 fork 出调度器/worker 组（每 TP rank 一个调度进程，共享一组 GPU）。若设了 <code>SGLANG_RUST_SERVER=1</code>，
+    HTTP、模板与分词改由嵌入的 Rust <code>sglang-server</code> 承担，进程树与调度侧不变。</li>
+    <li><b>权重加载</b>：ModelRunner 按模型配置从 HuggingFace 权重构建模型，量化格式 FP8（8-bit Floating Point）/AWQ/GPTQ 直接加载，TP 张量按层切分到各卡。</li>
+    <li><b>显存划界</b>：<code>--mem-fraction-static</code>（内部字段名 <code>mem_fraction_static</code>，默认不写死：启动时按
+    「GPU 显存减预留显存，再除以 GPU 显存」自动算，探测不到显存时取 0.88）一次性划定「静态区」：模型权重 + KV 池 + CUDA Graph 缓冲全部在此定型；
+    剩余小部分留给运行时激活。KV 池的页随后全部注册进 radix 树的管辖。</li>
+    <li><b>CUDA Graph 捕获</b>：与 vLLM 同思路，按一批典型 batch 尺寸录制 decode 前向（含采样），生成循环每步一次回放。</li>
+    <li><b>radix 树初始化</b>：Unified Radix Tree 起树——默认用 Python 树核（<code>mem_cache/</code>），
+    设 <code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code> 时才换成 Rust 核（<code>rust/sglang-radix-tree</code>，实验性，经 PyO3 绑定）。
+    HiCache 开启时再挂上主机内存/外部存储层级。</li>
+    <li><b>warmup + 监听</b>：假请求空跑（预编译 kernel、预热页缓存）后 HTTP 端口开放（默认 30000）。</li>
+  </ul>
+  <div class="whatis"><span class="wt">「每 TP rank 一个调度进程」是什么意思？</span>
+  拆成三个词：<b>TP</b>（Tensor Parallelism，张量并行）——模型大到一张卡放不下，把权重矩阵切成 N 份、每张卡算其中一份（<code>--tp 4</code> 即切 4 份）；
+  <b>rank</b>——分布式计算里每个参与进程的唯一编号，rank 0 是主节点；<b>调度进程</b>——第 2 幕的 Scheduler 运行在独立进程里。
+  合起来：TP 模式下每张卡各配一个调度器进程，只管本卡的 KV 与计算资源。
+  <br>为什么不一个调度器管全部卡？TP 的每层计算需要所有卡同步协作：各卡算完自己那份，要经 NCCL 集合通信汇总，才能算下一层。
+  所以各卡的调度器必须做出<b>完全一致</b>的决策（同一批请求、同样的批组成）。SGLang 的做法：外部请求先到 rank 0，由它广播给全组；
+  各 rank 输入相同、规则相同，独立执行调度逻辑也得到相同决策；计算经 NCCL 同步，最后只有 rank 0 把输出交给 Detokenizer。</div>
+  <div class="whatis"><span class="wt">什么是 HiCache？</span>SGLang 的分层 KV 缓存：热 KV 在显存，温 KV 下沉到主机内存，冷 KV 再下沉到磁盘。命中显存最快；命中内存要搬一次（慢一个数量级）；命中磁盘更慢——但总比重新算一遍便宜。<br>它把「缓存容量」从「显存多大」变成「你能接受多慢」，这是单实例之外的另一种扩容思路。</div>
+
+  <div class="note why">三种引擎的启动期各自在预付不同的账：vLLM 预付「编译与图捕获」、llama.cpp 预付「页缓存与 shader」、
+  SGLang 预付「显存划界与双语言装配」——<b>显存划界</b>是上面第 3 步：用 <code>mem_fraction_static</code> 一次性划死
+  权重 + KV 池 + CUDA Graph 的显存边界，页数从此固定；<b>双语言装配</b>是第 1 步：把 Python 主链路
+  （HTTP / 分词 / 调度）与可选的 Rust 替换件（服务前端 / radix 树核，见 P.4）各就各位。共同点：都信奉<b>在线路径零惊喜</b>。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>python/sglang/srt/entrypoints/http_server.py</code>（默认入口） · <code>managers/tokenizer_manager.py</code>（默认分词）</li>
+      <li><code>rust/sglang-server/src/lib.rs</code>（可选 Rust 前端：Server 类，PyO3 暴露给 Python；<code>SGLANG_RUST_SERVER=1</code>）</li>
+      <li><code>python/sglang/srt/model_executor/model_runner.py</code>（加载与显存划界） · <code>model_executor/cuda_graph_config.py</code></li>
+      <li><code>python/sglang/srt/mem_cache/</code>（默认树核） · <code>rust/sglang-radix-tree/src/unified_tree_core.rs</code>（可选 Rust 树核）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch0">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li><code>mem_fraction_static</code> 划定的是什么？为什么必须在启动时定死？
+        <details><summary>看答案</summary><p class="ans">划定给「权重 + KV 池 + CUDA Graph 缓冲」的静态显存；默认不写死，启动时按「GPU 显存减预留显存，再除以 GPU 显存」自动算（探测不到时 0.88），剩下留给运行时激活。定死是为了让 KV 池的<b>页数固定、radix 树容量可预期</b>——在线路径不再申请显存，也就没有 OOM（Out Of Memory，显存耗尽）惊喜。</p></details></li>
+      <li>开启 Rust 加速路径后，双语言装配多付了什么成本？
+        <details><summary>看答案</summary><p class="ans">两套构建体系、一条必须极窄的边界协议（列式 token id 缓冲：一次批量拷贝，不进 msgpack），以及跨语言调试的复杂度。换来的是「PyTorch 的模型生态 + Rust 的服务性能」两样都要。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 1 幕 ===================== -->
+<section class="ch" id="ch1">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p1);border-color:var(--p1)">ACT 1</span>
+    <h2 style="margin:0">接入：从 HTTP 到 token id（默认 Python，可选 Rust）</h2></div>
+  <p class="when">对应时间线 ② 的 0–11 ms（R1：POST 到达 → 校验/模板 → 分词）· 组件默认在 Python：entrypoints/http_server.py → managers/tokenizer_manager.py</p>
+
+  <p>本节按<b>可选的 Rust 前端路径</b>逐段展开（这条路径把接入层从 Python 换成 Rust，最能看清语言边界）；默认部署只需把同样四步理解成「全在 Python 进程内」，
+  对应文件见本节末的两行对照。</p>
+  <ul class="flow">
+    <li><b>HTTP 到达</b>。异步 Web 服务承接 <code>/v1/chat/completions</code>（OpenAI 兼容）或原生
+    <code>/generate</code>（支持 SSE 与 unary 两种响应），校验与鉴权在此完成。默认在 Python 的 <code>entrypoints/http_server.py</code>；
+    开启 <code>SGLANG_RUST_SERVER=1</code> 后在 Rust 的 <code>sglang-server</code>（axum/tokio）。</li>
+    <li><b>模板与多模态</b>。聊天模板渲染、推理/工具调用参数解析；图片/视频等大载荷经<b>共享内存</b>传递，
+    不在 HTTP 缓冲里来回复制（多模态大缓冲是这条路径上真正的零拷贝）。</li>
+    <li><b>分词</b>。<b>tokenizer 工作池</b>（多个 worker 并行）把文本切成 token id，校验上下文长度限制；
+    请求获得全局唯一 <code>Rid</code> 用于全链路追踪。</li>
+    <li><b>跨界</b>。input_ids 以<b>列式缓冲</b>递给 Python 调度器：一次批量拷贝进 <code>PyBytes</code>，不走 msgpack、不逐请求建对象，
+    Python 侧零拷贝视图成 tensor。协议越窄，混合架构的代价越小——但这一步不是「零拷贝」。</li>
+  </ul>
+  <div class="note warn">与 vLLM 对比：vLLM 的 API 层是 Python FastAPI + 独立引擎进程（ZeroMQ 通道）；
+  SGLang 默认是 Python HTTP + 同进程/同机调度，开启 Rust 前端后变成 Rust HTTP + 嵌入 Python 调度进程。
+  要解决的问题相同（HTTP 不能挡住 GPU），一个用进程隔离，一个默认不隔离、可选用语言隔离。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li>默认：<code>python/sglang/srt/entrypoints/http_server.py</code>（HTTP/兼容层） · <code>python/sglang/srt/managers/tokenizer_manager.py</code>（分词）</li>
+      <li>可选 Rust：<code>rust/sglang-server/src/api_server/openai</code>（兼容层） · <code>src/tokenizer_manager</code>（分词池） · <code>src/message</code>（边界消息结构）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch1">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>为什么可以把 HTTP / tokenizer / 前缀树下沉到 Rust，而调度必须留在 Python？
+        <details><summary>看答案</summary><p class="ans">切分线不是语言偏好，而是<b>「碰不碰 GPU 生态」</b>：调度要碰 PyTorch 与 GPU，离不开 Python；HTTP、分词、树操作是纯 CPU、延迟敏感、不碰张量，下沉到 Rust 才划算（默认部署并不下沉，这是可选加速路径）。</p></details></li>
+      <li>Rust 与 Python 之间的边界传的是什么？为什么说它只「省一次序列化」而不是零拷贝？
+        <details><summary>看答案</summary><p class="ans">token id 按列排好、一次批量拷贝进 <code>PyBytes</code>（Rust 侧 <code>copy_ids_into</code>），Python 侧零拷贝视图成 tensor；控制头仍走 msgpack。<b>不做逐请求序列化</b>是它省的地方，但那次拷贝省不掉；只有多模态特征缓冲是真正 no-copy。协议越窄，混合架构的代价越小。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 2 幕 ===================== -->
+<section class="ch" id="ch2">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p2);border-color:var(--p2)">ACT 2</span>
+    <h2 style="margin:0">Radix 缓存：全局前缀树的命中与复用</h2></div>
+  <p class="when">对应时间线 ② 的 11–15 ms（R1 miss）与 134–140 ms（R2 命中）· 组件：mem_cache/（默认 Python 树核）· 可选 rust/sglang-radix-tree</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">一个新请求进来，怎么判断它的提示词有多少可以免算？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · 和上一个请求逐字符做 diff</button>
+      <button type="button" class="gopt">B · 在全局前缀树上做最长前缀匹配</button>
+      <button type="button" class="gopt">C · 对整段提示词取哈希，查是否完全一致</button>
+    </div>
+    <div class="gan"><b>B。</b>C 只能命中「完全相同」的提示词——多轮对话里前缀一样、结尾不同就彻底失效，而这恰恰是最常见的场景。树能吃到「部分相同」的长尾收益，这才是命中率高的原因；也解释了 SGLang 为什么选 radix 树而不是整段哈希（vLLM 的块哈希吃的是固定块粒度的命中）。</div>
+  </div>
+
+
+  <h3>2.1 一棵树管所有前缀</h3>
+  <p>请求 tokenize 后立刻在<b>全局 radix 树</b>上做最长前缀匹配。树的每个节点是一段 token 序列 + 指向 KV 物理页的引用；
+  多个请求共享同一前缀时引用计数加一，谁也不能逐出它。R1 首个请求：miss，全量处理。
+  R2 到达：与 R1 共享系统提示词——<b>命中 600 个 token 的 KV，直接挂上块表免算</b>，只剩 100 个 token 的差异段要 extend。
+  注意命中发生时 R1 还没结束：进行中的请求在 prefill 完成时就已把前缀插入树并加锁保活（见 2.3）。</p>
+
+  <h3>2.2 树核默认在 Python，也可换到 Rust；编排始终在 Python</h3>
+  <p>默认的树核就在 Python（<code>mem_cache/</code>）。设 <code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code> 后，
+  树的增删查、逐出优先级计算这些<b>计算密集的树操作换到 Rust</b>（<code>UnifiedTreeCore</code>：节点池 NodeArena 分配、
+  UnifiedLRUList 双向链表追热、Full、SWA、Mamba 三种组件适配不同注意力形态，SWA 即 Sliding Window Attention 滑动窗口注意力，Mamba 则是状态空间模型这类非 Transformer 架构）——
+  官方文档把这条路径标注为 experimental。无论树核在哪，<b>缓存策略的编排都在 Python</b>
+  （<code>mem_cache/unified_radix_cache.py</code> 等：何时匹配、何时驱逐、与调度器联动）。
+  HiCache 开启后，冷前缀可逐级下沉到主机内存甚至外部存储，命中后再唤回——显存变成了一级缓存而非全部。</p>
+
+  <h3>2.3 逐出与保活：为什么 R1 还没结束，R2 就能命中</h3>
+  <p>显存吃紧时按 LRU（可配 LFU / SLRU / priority / TLRU，另有 FIFO / MRU / FILO 的实验实现）从树上摘叶子：
+  引用计数为零的前缀块立即释放回池；有请求正在用的（计数&gt;0）动不了。关键在「什么时候入树」：
+  进行中的请求在前向完成（或分块提交）后，就由 <code>cache_unfinished_req</code> 把已算好的 KV 前缀插入树并加锁保活，
+  所以 R1 在约 70 ms 起就有 600 token 前缀可被 R2 命中；请求以 EOS 结束时，<code>cache_finished_req</code> 只做引用计数减一与页归还，
+  可复用的前缀<b>继续留树</b>——这正是 SGLang 命中率高的原因：「过去算过的一切」都是未来请求的候选缓存，直到被更热的挤掉。</p>
+
+  <div class="note why">前缀缓存三家都有，目标是同一个（算过的 KV 不再算），<b>结构不同</b>：vLLM 用块级哈希（固定块 + 链式 parent hash 查表，块粒度命中）、
+  SGLang 用 token 级 radix 树（最长公共前缀，支持部分命中）、llama.cpp 用 slot 内 prompt 缓存 + <code>--cache-reuse</code>。
+  差异还在<b>多大局域</b>：llama.cpp 在 slot 内（单进程视野）、vLLM 在单实例内、SGLang 在单实例内但配合 Router 能做<b>跨实例亲和</b>——
+  把请求发给「已经缓存了这段前缀」的那台副本（第 5 幕）。缓存的最大化从来不只是数据结构问题，是调度问题。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li>默认（Python）：<code>python/sglang/srt/mem_cache/unified_radix_cache.py</code> · <code>python/sglang/srt/mem_cache/radix_cache.py</code> · <code>python/sglang/srt/mem_cache/hiradix_cache.py</code>（分层） · <code>python/sglang/srt/mem_cache/allocator/</code>（页分配）</li>
+      <li>可选（Rust，实验性）：<code>rust/sglang-radix-tree/src/unified_tree_core.rs</code> · <code>rust/sglang-radix-tree/src/node.rs</code> · <code>rust/sglang-radix-tree/src/unified_lru_list.rs</code> · <code>rust/sglang-radix-tree/src/components/full.rs</code> 等三个注意力组件</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch2">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>radix 树里的「引用计数」解决的是什么问题？没有它会怎样？
+        <details><summary>看答案</summary><p class="ans">多个请求共享同一段前缀的 KV 页时，<b>只要还有请求引用（计数 &gt; 0）就不能逐出</b>；计数归零才能被 LRU 回收。没有它，共享就不安全——要么误释放别人的块，要么永远不敢复用。</p></details></li>
+      <li>为什么「已完成请求」和「进行中请求」的前缀都留在树上？
+        <details><summary>看答案</summary><p class="ans">进行中的请求在 prefill 完成时就由 <code>cache_unfinished_req</code> 入树保活，所以 R1 还没结束时 R2 就能命中；结束后 <code>cache_finished_req</code> 只减引用计数、前缀继续留树。过去的请求就是未来请求最可能的缓存：多轮对话、共用系统提示词的并发请求都会命中。留树把「算过」变成「资产」，命中率因此远高于「用完即清」。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 3 幕 ===================== -->
+<section class="ch" id="ch3">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p3);border-color:var(--p3)">ACT 3</span>
+    <h2 style="margin:0">调度与批处理：ScheduleBatch 的艺术</h2></div>
+  <p class="when">对应时间线 ② 的 17–66 ms（R1 组批 + extend 前向）与 140–158 ms（R2 差异段）· 组件：scheduler.py / schedule_batch.py</p>
+  <div class="guess" data-ans="1">
+    <div class="gq">为什么 SGLang 可以把 HTTP 和分词做成可选的 Rust 版，却把调度留在 Python？</div>
+    <div class="gopts">
+      <button type="button" class="gopt">A · Rust 写 HTTP 更省内存，是个语言偏好问题</button>
+      <button type="button" class="gopt">B · 因为调度要碰 PyTorch / GPU，而 HTTP、分词是纯 CPU 且延迟敏感</button>
+      <button type="button" class="gopt">C · 因为 Python 做不了异步 I/O</button>
+    </div>
+    <div class="gan"><b>B。</b>切分线是「碰不碰 GPU 生态」，不是语言优劣；默认部署并不下沉，Rust 只是可选加速。这条线也解释了为什么前向 kernel 永远留在 Python 侧调用——哪怕它慢，也换不来替代品。</div>
+  </div>
+
+
+  <h3>3.1 两种批：extend 与 decode</h3>
+  <p>SGLang 把 prefill 叫 <b>extend</b>（在已有前缀上「延伸」KV——命中的部分本来就在缓存里，所以天然是增量的）。
+  调度器每轮从队列取请求：能 extend 的（含 R2 这种只处理差异段的）拼一个 prefill 批；
+  已在生成的请求各带 1 token 组成 decode 批。两批轮流执行（混合策略可配），约束是 KV 余量与批预算。</p>
+
+  <h3>3.2 ScheduleBatch / ForwardBatch：不可变纪律</h3>
+  <p>调度层的 <code>ScheduleBatch</code> 与执行层的 <code>ForwardBatch</code> 是全引擎最核心的两个数据结构，
+  仓库里甚至有专门的规则文件约束它们：<b>ScheduleBatch 字段不可原地修改</b>（改动必须造新值再赋回，
+  保证 copy 快照与派生统计量的一致性），ForwardBatch 的构造函数不得偷改输入。
+  看似学究，实则是在多轮 overlap 流水下保命——CPU 备第 N+1 批时，第 N 批的数据必须纹丝不动。</p>
+
+  <h3>3.3 Overlap：CPU/GPU 双流水</h3>
+  <p>默认开启的 overlap 调度把「采样结果回传、下一批组装」与「GPU 执行」叠在一起：GPU 算第 N 步时，
+  CPU 已经备好第 N+1 步的 ForwardBatch；GPU 一完成立刻无缝接上。vLLM 的 overlap 与此同构——
+  连续批调度器成熟之后，各家都在消灭同一个敌人：CPU 准备间隙。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>python/sglang/srt/managers/scheduler.py</code> · <code>python/sglang/srt/managers/schedule_policy.py</code>（缓存感知、FCFS 等策略） · <code>python/sglang/srt/managers/schedule_batch.py</code> · <code>python/sglang/srt/managers/overlap_utils.py</code></li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch3">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>SGLang 把 prefill 叫 <code>extend</code>，这个命名透露了什么机制？
+        <details><summary>看答案</summary><p class="ans">透露了「前缀已经在缓存里」这个前提——prefill 不是从头算，而是<b>在已有 KV 前缀上延伸</b>，只处理差异段。命名本身就是设计意图。</p></details></li>
+      <li>overlap 调度在消灭哪个间隙？
+        <details><summary>看答案</summary><p class="ans">消灭 <b>CPU 侧的「准备下一批」间隙</b>：采样结果回传、组批、构造 ForwardBatch 全是 CPU 工作，串行做就会让 GPU 空等。overlap 让 GPU 算第 N 步时，CPU 已备好第 N+1 步。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 4 幕 ===================== -->
+<section class="ch" id="ch4">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">ACT 4</span>
+    <h2 style="margin:0">生成循环：backend、CUDA Graph 与 EAGLE</h2></div>
+  <p class="when">对应时间线 ② 的 88 ms 之后所有绿色斜纹（decode 循环）</p>
+
+  <ul class="flow">
+    <li><b>attention backend 可插拔</b>。FlashInfer、FA3（FlashAttention 3）、Triton、FlashMLA……按模型与硬件选型（<code>layers/attention/</code>），
+    同一套调度/缓存接口下换 kernel——这是 SGLang 跟进新硬件/新注意力极快的结构原因。</li>
+    <li><b>CUDA Graph 回放</b>。支持回放的 decode 批次可以复用已捕获的图，减少 Python 侧逐个提交内核的开销。</li>
+    <li><b>采样在 GPU 上</b>。与 vLLM 相同（torch 算子批量采样），与 llama.cpp 相反（CPU 采样链）。
+    xgrammar 约束解码在采样时施加 token 掩码，结构化输出（SGLang 的血统技能）开箱即用。</li>
+    <li><b>EAGLE 投机解码</b>。草稿头一次猜多 token、主模型并行验证——SGLang 对 EAGLE 系列的工程化是其性能口碑的重要来源；
+    ngram 等轻量草稿也有。验证批同样走 CUDA Graph。</li>
+  </ul>
+  <div class="whatis"><span class="wt">什么是 EAGLE？</span>一种投机解码方法：不用独立的小模型当草稿，而是在主模型的隐状态上挂一个极小的「预测头」来猜后续 token。因为草稿和主模型共享同一套特征，猜得比独立小模型准，接受率更高。<br>（投机解码本身：先猜 k 个 token，再让主模型一次前向并行验证——猜对的采纳、猜错的截断重来，输出分布不变。）</div>
+
+  <div class="whatis"><span class="wt">什么是 MLA？</span>Multi-head Latent Attention，DeepSeek 系列提出的注意力变体：把 K/V 压缩成一个低维隐向量再缓存，KV cache 能小一个数量级。代价是注意力 kernel 要专门写——所以它必须作为一个独立的 attention backend 存在，改参数是改不出来的。</div>
+
+  <div class="note tip">三家引擎都能在合适的 CUDA 环境中使用图回放。llama.cpp 由 ggml 后端决定怎样提交 GPU 工作。SGLang 还要看 overlap 能否把 CPU 准备下一批的时间藏在当前批的 GPU 计算里。</div>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>python/sglang/srt/layers/attention/</code>（可插拔 backend） · <code>python/sglang/srt/model_executor/</code>（CUDA Graph 相关）</li>
+      <li><code>python/sglang/srt/speculative/</code>（EAGLE 等） · 约束解码：xgrammar 集成</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch4">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>attention backend 做成可插拔，对「跟进新模型 / 新硬件」意味着什么？
+        <details><summary>看答案</summary><p class="ans">换 kernel 不用动调度、缓存、模型代码——新硬件或新注意力形态（MLA、滑动窗口）只需新增一个 backend 实现。这是 SGLang 追新快的<b>结构性原因</b>，不是人力问题。</p></details></li>
+      <li>EAGLE 这类投机解码为什么不会改变输出分布？
+        <details><summary>看答案</summary><p class="ans">草稿只负责「猜」；主模型对猜出的多个 token 做一次并行前向，得到各自的真实分布，再按接受准则验证 / 拒绝。最终采样仍服从主模型分布——<b>猜对是白赚，猜错被拒</b>，分布不变。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 第 5 幕 ===================== -->
+<section class="ch" id="ch5">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p5);border-color:var(--p5)">ACT 5</span>
+    <h2 style="margin:0">输出与集群：SSE、Router 与热更新</h2></div>
+  <p class="when">对应时间线 ② 的青色条 + 引擎之上的一层</p>
+
+  <h3>5.1 回程与收尾</h3>
+  <p>每步采出的 token id 穿回前端层：detokenizer 按 rid 分片路由到固定 shard（每 shard 一条 pinned 线程），
+  同一请求的 chunk 只进一个 shard，因此天然保序、跨请求并行；攒齐 UTF-8 字节后封 SSE 帧
+  （格式与 OpenAI 兼容，客户端零改动）。EOS 后请求结束、其 KV 页按引用计数减一；
+  真正可复用的前缀在 <code>cache_unfinished_req</code> 阶段就已经入树（约 70 ms），EOS 时只是计数减一——
+  完成的请求不是垃圾，是下个请求的缓存。</p>
+
+  <div class="note why">首帧到达时的 TTFT ≈ 84ms，按四段拆：<b>接入与分词 11ms（POST 到达 → 校验/模板/分词）、radix 匹配 4ms、组批与 extend 51ms（其中前向 46ms）、采样回传与首帧传播 18ms</b>，11+4+51+18=84。<b>extend 占了一半以上</b>——这正好是 radix 命中能砍掉的那一段，所以缓存对 TTFT 的改善是按「命中长度」比例来的，不是固定的。</div>
+
+  <h3>5.2 Model Gateway / Router：缓存感知的负载均衡</h3>
+  <p>单实例之上，SGLang 自带集群入口：仓库根的 <code>sgl-model-gateway/</code>（Rust 实现，默认的集群网关）。
+  多副本部署时按策略分发请求——其中最有趣的是 <b>cache-aware routing</b>：统计各副本已缓存的前缀，
+  把新请求发给「这段提示词已经算过」的副本，把 radix 命中率从单实例扩展到机群。
+  实验目录 <code>experimental/sgl-router/</code> 另有一份路由器代码，<code>sgl-kv-indexer</code> 就在其中，提供 KV 级的亲和索引。
+  worker 发现、健康检查、准入控制齐备。</p>
+
+  <h3>5.3 checkpoint_engine：给 RL 训练闭环供弹药</h3>
+  <p>SGLang 是强化学习后训练（RLHF、GRPO——Group Relative Policy Optimization，一种无需价值网络的强化学习算法）框架偏爱的推理引擎，原因之一就是
+  <code>checkpoint_engine</code>：训练侧出新权重后，ParameterServer 经 IPC（Inter-Process Communication，进程间通信）/ZMQ 把权重<b>热推送</b>到推理实例
+  （broadcast 或 p2p），不重启服务、不丢缓存。推理与训练在同一个集群里循环：与训练集群同栈的一体化热更新是 SGLang 的默认路径。</p>
+
+  <div class="files">
+    <div class="t">本幕主要代码位置</div>
+    <ul>
+      <li><code>rust/sglang-server/src/tokenizer_manager</code>（detok 池） · <code>sgl-model-gateway/</code>（默认集群网关） · <code>experimental/sgl-router/</code>（实验目录，sgl-kv-indexer 在此）</li>
+      <li><code>python/sglang/srt/checkpoint_engine/</code>（权重热更新） · <code>tools/sglang-simulator/</code>（无卡模拟压测）</li>
+    </ul>
+  </div>
+
+  <div class="selfcheck" data-act="ch5">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>cache-aware routing 把前缀缓存的收益从哪扩大到哪？
+        <details><summary>看答案</summary><p class="ans">从「单实例内的 radix 树」扩大到<b>整个机群</b>：网关统计各副本已缓存的前缀，把请求发给「这段提示词已经算过」的那台机器。缓存的上限从来不只是数据结构问题，而是调度问题。</p></details></li>
+      <li><code>checkpoint_engine</code> 服务的是什么场景？普通在线推理为什么用不到？
+        <details><summary>看答案</summary><p class="ans">RL 训练闭环：训练侧出新权重后<b>热推送</b>到推理实例，不重启、不丢缓存。普通在线服务权重长期不变，没有「几分钟换一次权重」的需求，所以这项能力只在训练-推理同集群时才兑现。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 构建者视角 ===================== -->
+<section class="ch" id="builder">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">BUILDER</span>
+    <h2 style="margin:0">构建者视角：想改它，该动哪一层</h2></div>
+  <p class="when">前面六幕回答「一个请求经过了谁」· 这一节回答「如果我要改它、或者自己造一个，从哪下手」· 约 6 分钟</p>
+
+  <p>读到这里，你已经能在脑子里跑一遍 SGLang。但「看懂」和「会改」之间还有一道坎：
+  前者靠流程，后者靠<b>接缝（seam）</b>——那些「换掉它，就能换一种能力」的抽象边界。</p>
+  <p>SGLang 的接缝分布很特别：默认全在 Python；一旦打开可选的两条 Rust 加速路径，接缝就分成两半——<b>一半在 Python 里（碰 GPU 的），一半在 Rust 里（纯 CPU 的）</b>。
+  这条语言边界本身就是它最大的一道接缝。</p>
+
+  <h3>B.1 七道接缝</h3>
+  <table class="tb">
+    <tr><th>想做的事</th><th>动哪里</th><th>为什么接缝在这里</th></tr>
+    <tr><td><b>支持一种新硬件</b></td>
+        <td><code>layers/attention/</code> 新增一个 backend 实现</td>
+        <td>注意力是唯一与硬件强绑定的部分；换 kernel 不用动调度、缓存、模型。</td></tr>
+    <tr><td><b>接一个新模型架构</b></td>
+        <td>模型定义 + 权重加载器</td>
+        <td>只描述「层怎么搭」，不碰调度与缓存——所以 SGLang 追新模型的速度一直是它的招牌。</td></tr>
+    <tr><td><b>换采样 / 加约束</b></td>
+        <td>采样器 + <code>xgrammar</code> 掩码</td>
+        <td>约束是「采样时的掩码」，不是模型能力。所以 JSON / 正则约束能对所有模型生效。</td></tr>
+    <tr><td><b>换缓存策略</b><br>分层 / 下沉 / 跨实例</td>
+        <td>radix tree trait + <code>mem_cache/</code> 编排层</td>
+        <td>树只回答「这段前缀我有没有」，<b>存在哪由编排层决定</b>。拆开后 HiCache 这类分层存储才能接进来而不动树。</td></tr>
+    <tr><td><b>换调度策略</b></td>
+        <td><code>schedule_policy.py</code></td>
+        <td>调度只看 token 预算与页余量，与模型和 kernel 都无关。</td></tr>
+    <tr><td><b>换前端协议</b><br>新 API / 网关 / 路由策略</td>
+        <td>默认改 Python 侧 <code>python/sglang/srt/entrypoints/http_server.py</code> + <code>python/sglang/srt/managers/tokenizer_manager.py</code>；<br>开了 Rust 前端再改 <code>rust/sglang-server/src/api_server/</code></td>
+        <td>协议层与引擎之间只传列式的 token id 缓冲（一次批量拷贝）——协议怎么变，引擎都不用知道。</td></tr>
+    <tr><td><b>加投机解码</b></td>
+        <td>草稿模型 + 接受准则</td>
+        <td>草稿是独立模型，主模型一行不改；改变的是「一次前向验证多个 token」的调度。</td></tr>
+  </table>
+
+  <div class="note why">SGLang 与另外两家的最大结构差异在这里：<b>它把「前缀匹配」和「存在哪」拆成了两层</b>。
+  vLLM 的块哈希前缀缓存与块池是绑在一起的；SGLang 把树拆开之后，才有了 HiCache（下沉到内存/磁盘）
+  和跨实例亲和路由（下沉到网关）。<b>拆一层抽象，往往就长出一整个新能力</b>——这是看引擎源码最值钱的收获。</div>
+
+  <h3>B.2 最小可行引擎：六块拼图</h3>
+  <p>如果要自己写一个能跑通的 SGLang 级引擎，最少需要这六块：</p>
+  <ul class="flow">
+    <li><b>① 前缀树</b> — 把 token 序列挂成 radix 树，支持最长前缀匹配。<br>
+        <span style="color:var(--ink3)">最笨实现：每个节点存一段 token + 一个子节点 dict；命中就返回共享的块列表。</span></li>
+    <li><b>② 页池 + 引用计数</b> — 固定大小的 KV 页，被引用时不能回收。<br>
+        <span style="color:var(--ink3)">最笨实现：<code>ref_count</code> 数组 + 一个空闲页栈；归零就入栈。</span></li>
+    <li><b>③ 调度策略</b> — 每步挑哪些请求、给多少 token 预算。<br>
+        <span style="color:var(--ink3)">最笨实现：FCFS（First-Come First-Served，先到先服务）+ 无抢占，先不做 overlap。</span></li>
+    <li><b>④ 一个 attention backend</b> — 把「按页表读 KV」这件事写对一个。<br>
+        <span style="color:var(--ink3)">最笨实现：只支持一种 kernel，其他模型先不管。</span></li>
+    <li><b>⑤ 采样 + 约束</b> — 温度 / top-p / 语法掩码。<br>
+        <span style="color:var(--ink3)">最笨实现：先只做 greedy，掩码留到第 ⑤ 块之后再加。</span></li>
+    <li><b>⑥ 前端</b> — HTTP + SSE。<br>
+        <span style="color:var(--ink3)">最笨实现：Python 直接写，不需要一开始就上 Rust——性能是后话。</span></li>
+  </ul>
+  <p>① 和 ② 不是 SGLang 独有：vLLM 有分页块池 + 哈希前缀缓存，llama.cpp 有 slot + prompt 缓存。
+  SGLang 的差异是把 ① 做成<b>默认开启的全局树</b>（vLLM 的哈希缓存按块命中），并把 ① 与 ② <b>解耦</b>（见 B.1 的「换缓存策略」一行）。
+  把这两块做对，你就有了一台「能复用前缀」的引擎；剩下的都是工程打磨。</p>
+
+  <h3>B.3 引擎主循环：六行伪代码</h3>
+<pre><code>while True:
+    batch = scheduler.get_next_batch_to_run()   # ① 这一步是 extend（新提示词）还是 decode
+    batch = radix_cache.match_prefix(batch)     # ② 能复用多少前缀，只需算差异段
+    out   = model_runner.forward(batch)         # ③ overlap：GPU 算第 N 步时，CPU 已备好 N+1
+    ids   = sampler(out)                        # ④ 采样 + 语法掩码
+    scheduler.update(batch, ids)                # ⑤ 新前缀入树、引用计数归零的页回收
+</code></pre>
+  <p>与 vLLM 那八行对照，第 ② 行两家其实同构：都是「先查前缀命中、再补分配差异段的新页」。
+  差别在数据结构与默认形态：vLLM 用块哈希查表（固定块粒度），SGLang 用 radix 树（最长前缀、支持部分命中），
+  且树是全局默认开启的。这也解释了为什么它的 prefill 叫 <code>extend</code>：在缓存上延伸，而不是从头算。</p>
+
+  <h3>B.4 读源码：从这三个函数进去</h3>
+  <ol>
+    <li><code>Scheduler.get_next_batch_to_run()</code>（<code>python/sglang/srt/managers/scheduler.py</code>）—— 主循环，对应上面那六行。</li>
+    <li><code>RadixCache.match_prefix()</code> / <code>insert()</code>（<code>python/sglang/srt/mem_cache/</code>）—— 前缀复用与引用计数的全部逻辑，读完就懂「为什么 SGLang 的命中率高」。</li>
+    <li><code>ModelRunner.forward()</code>（<code>python/sglang/srt/model_executor/</code>）—— 把 ScheduleBatch 变成 ForwardBatch，再交给某个 attention backend。</li>
+  </ol>
+  <div class="note">建议的读法：<b>先只读 <code>match_prefix</code></b>。它是整个 SGLang 的立身之本，
+  读懂之后再回头看调度与 overlap，会发现其余部分都在为「让这段匹配尽可能多地命中」服务。</div>
+
+  <div class="selfcheck">
+    <div class="sc-h">自测 · 先自己答一遍，再展开对照</div>
+    <ol>
+      <li>为什么 SGLang 把「前缀匹配」和「存在哪」拆成两层？
+        <details><summary>看答案</summary><p class="ans">radix tree 只回答「这段前缀我有没有」，<code>mem_cache</code> 编排层决定「命中后从显存 / 内存 / 磁盘哪里取」。拆开之后 HiCache 这类分层存储、跨实例亲和路由才能接进来而不动树——<b>拆一层抽象，往往就长出一整个新能力</b>。</p></details></li>
+      <li>投机解码为什么不算在「模型接缝」里？
+        <details><summary>看答案</summary><p class="ans">因为草稿模型是独立模型，<b>主模型一行不改</b>；真正改变的是调度（一次前向验证多个 token）与接受准则。它属于调度层的接缝，不属于模型层。</p></details></li>
+    </ol>
+    <div class="sc-foot"></div>
+  </div>
+</section>
+
+<!-- ===================== 动手实验 ===================== -->
+<section class="ch" id="lab">
+  <div class="ch-head"><span class="ch-num" style="color:var(--p4);border-color:var(--p4)">LAB</span>
+    <h2 style="margin:0">三个实验：把「读过的」变成「见过的」</h2></div>
+  <p class="when">准备好 SGLang 和 Qwen/Qwen3-8B。以下命令用 Bash，测量脚本只依赖 Python 3.9+ 标准库。</p>
+  <p>用支持该引擎的 NVIDIA GPU，预留模型权重和 KV 缓存所需的显存。先记录显卡、驱动、引擎版本和模型版本。<b>终端 A</b> 每次只运行一条启动命令，等模型就绪，再在<b>终端 B</b> 运行对应测量命令。测完按 Ctrl+C 停掉 A，换下一组。两组用同一张卡，避开其他负载。</p>
+  <h3>E.1 固定长前缀，比较首次和重复请求</h3>
+  <p>终端 A 依次测试默认配置和关闭 Radix 缓存的配置。两次都连到同一个本地端口。</p>
+<pre><code>python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000
+python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --disable-radix-cache</code></pre>
+<details class="lab-src"><summary>查看测量脚本 · stream_probe.py</summary><pre><code>import json
+import sys
+import time
+from statistics import median
+from urllib.request import Request, urlopen
+
+port = int(sys.argv[1])
+mode = sys.argv[2]
+assert mode in ("cache", "decode")
+url = f"http://127.0.0.1:{port}/v1/completions"
+
+def measure(prompt, limit):
+    body = dict(model="Qwen/Qwen3-8B", prompt=prompt, stream=True,
+                max_tokens=limit, temperature=0, ignore_eos=True,
+                stream_options={"include_usage": True})
+    req = Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    start = time.perf_counter()
+    stamps = []
+    usage = {}
+    complete = False
+    with urlopen(req, timeout=180) as response:
+        for line in response:
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                complete = True
+                break
+            event = json.loads(data)
+            if event.get("error"):
+                raise RuntimeError(event["error"])
+            usage = event.get("usage") or usage
+            choices = event.get("choices")
+            if choices and choices[0].get("text"):
+                stamps.append(time.perf_counter())
+    if not complete or not stamps:
+        raise RuntimeError("Missing text or incomplete stream")
+    n = usage.get("completion_tokens", 0)
+    ttft = 1000 * (stamps[0] - start)
+    print("prompt / output tokens", usage.get("prompt_tokens"), n,
+          "TTFT ms", round(ttft, 2), "text events", len(stamps))
+    if mode == "decode":
+        if n &lt; 2 or len(stamps) &lt; 2:
+            raise RuntimeError("Need stream usage and multiple text events")
+        return 1000 * (stamps[-1] - stamps[0]) / (n - 1)
+    return ttft
+
+measure("Warm up: 1, 2,", 8)
+for trial in range(3):
+    if mode == "cache":
+        prefix = f"Trial {trial}:" + " sky" * 2000
+        vals = [measure(prefix + f"\nQuestion {i}:", 8) for i in range(3)]
+        print("first / repeated median (ms)", round(vals[0], 2), round(median(vals[1:]), 2))
+    else:
+        vals = [measure(f"Sample {trial}-{i}: Count from 1 to 200: 1,", 128)
+                for i in range(5)]
+        print("median ms per output token after first", round(median(vals), 2))</code></pre></details><button type="button" class="save-src" data-file="stream_probe.py">下载 stream_probe.py</button>
+<p>在终端 B 进入脚本所在目录，每次重启服务后都执行一次。</p>
+<pre><code>python3 stream_probe.py 30000 cache</code></pre>
+<p>脚本先用无关短句预热。随后跑三轮，每轮用不同的开头，接上 2,000 个重复单词，仅改变末尾的问题编号。实际长度看返回的 prompt token 数。每轮比较首次请求和后两次的中位数，再看关闭缓存后这段差距还剩多少。</p>
+<p>从发出请求到第一段非空文本到达，得到客户端可见的首输出延迟，近似 TTFT。脚本跳过空事件。网络缓冲、分词和排队都会影响结果。若两组接近，先核对共享前缀的长度、缓存命中情况和并发负载。</p>
+  <h3>E.2 关闭 overlap 后，生成节奏怎么变？</h3>
+  <p>从默认配置重新启动。终端 A 分别运行下面两条命令，终端 B 复用 E.1 的脚本。</p>
+<pre><code>python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000
+python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000 --disable-overlap-schedule</code></pre>
+<pre><code>python3 stream_probe.py 30000 decode</code></pre>
+  <p>每轮串行发 5 个请求，每次最多生成 128 个 token。用首末文本到达时间之差除以（实际输出 token 数 − 1），比较三轮的中位数。这个量近似每个后续 token 的平均耗时。一次事件可能合并多个 token，不能从它推算单步 ITL 的尾延迟。</p>
+  <p>如果关闭流水后耗时变长，可以再用 GPU 时间线确认两轮计算间有没有等待。两组相近时，检查后端是否已关闭 overlap，或 CPU 备批时间是否很短。</p>
+  <h3>E.3 要求恰好三个字符串，模型会交出什么？</h3>
+  <p>终端 A 恢复默认启动。终端 B 运行下面的脚本。它向 <code>/generate</code> 发送同一条英文提示，两组各预热一次，再各采样 10 次。若服务提示不支持该约束，先检查当前版本的语法后端和 <a href="https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/structured_outputs.mdx">JSON Schema 支持范围</a>。</p>
+<pre><code>python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B --port 30000</code></pre>
+<details class="lab-src"><summary>查看测量脚本 · schema_probe.py</summary><pre><code>import json
+import time
+from urllib.request import Request, urlopen
+from statistics import median
+
+schema = {"type": "array", "minItems": 3, "maxItems": 3,
+          "items": {"type": "string"}}
+def sample(constrained):
+    params = {"temperature": 0.7, "max_new_tokens": 128}
+    if constrained:
+        params["json_schema"] = json.dumps(schema)
+    data = {"text": "List three colors as a JSON array of strings. Output JSON only.\n",
+            "sampling_params": params}
+    req = Request("http://127.0.0.1:30000/generate", json.dumps(data).encode(),
+                  {"Content-Type": "application/json"})
+    start = time.perf_counter()
+    with urlopen(req, timeout=120) as response:
+        result = json.load(response)
+    elapsed = 1000 * (time.perf_counter() - start)
+    reason = result["meta_info"]["finish_reason"]
+    reason = reason.get("type") if isinstance(reason, dict) else reason
+    try:
+        x = json.loads(result["text"])
+        valid = isinstance(x, list) and len(x) == 3 and all(isinstance(i, str) for i in x)
+    except json.JSONDecodeError:
+        valid = False
+    return valid, reason == "length", elapsed
+
+for flag in (False, True):
+    sample(flag)
+    rows = [sample(flag) for _ in range(10)]
+    print("constrained", flag, "valid / 10", sum(r[0] for r in rows),
+          "length stops", sum(r[1] for r in rows),
+          "median ms", round(median(r[2] for r in rows), 1))</code></pre></details><button type="button" class="save-src" data-file="schema_probe.py">下载 schema_probe.py</button>
+<pre><code>python3 schema_probe.py</code></pre>
+  <p>比较通过校验的条数、达到长度上限的次数和端到端耗时中位数。<code>minItems</code> 和 <code>maxItems</code> 同设为 3，约束数组长度。三个字符串未必是三种不同的颜色，语义还要另查。生成中途截断时，即使启用了约束，也要检查 JSON 能否解析。输出长度不同也会影响总耗时。</p>
+  <div class="note why"><details><summary>排查题 · 反复发送同一份资料，首输出仍然慢，先看哪里？</summary><p>对比分词后的开头，检查时间戳或随机编号是否插在资料前面。随后确认请求是否落在同一实例、前缀是否已被驱逐。若命中率高，继续看排队时间。</p></details></div>
+  <p><a href="index.html#sim">回到首页，换一组并发和前缀参数试试 →</a></p>
+</section>
+
+<section class="ch" id="vs">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">VS</span>
+    <h2 style="margin:0">收官：vLLM · llama.cpp · SGLang 三方对照</h2></div>
+  <p class="when">三页时间线读完后，这张表是整个系列的摘要</p>
+  <table class="tb">
+    <tr><th>维度</th><th>vLLM</th><th>llama.cpp</th><th>SGLang</th></tr>
+    <tr><td>语言形态</td><td>全 Python，双进程（API/引擎）</td><td>全 C++ 单进程</td><td>默认 Python 全链路；可选 Rust 前端与 Rust 树核（两个 env 开关）</td></tr>
+    <tr><td>前缀缓存</td><td>块哈希（固定块 + 链式 parent hash，单实例）</td><td>slot 内 prompt 缓存</td><td>全局 radix 树（默认 Python 核，可选 Rust 核）+ HiCache 分层 + 跨实例亲和路由</td></tr>
+    <tr><td>KV 管理</td><td>PagedAttention 分页池 + 抢占</td><td>slot 预留线性区间 + context shift</td><td>页池 + radix 引用计数（理念近 vLLM）</td></tr>
+    <tr><td>数值格式</td><td>FP16（16-bit Floating Point）/BF16（BFloat16，Brain Floating Point，16 位浮点）为主</td><td>量化是一等公民（Q4_K_M…）</td><td>FP8 见长（DeepSeek/H 系优化），量化可选</td></tr>
+    <tr><td>图执行</td><td>分段编译 + CUDA Graph</td><td>ggml 计算图，CUDA 后端可捕获回放</td><td>CUDA Graph + 可插拔 attention backend</td></tr>
+    <tr><td>采样位置</td><td>GPU（torch 算子）</td><td>CPU（采样链）</td><td>GPU（torch 算子）+ xgrammar 约束</td></tr>
+    <tr><td>集群层</td><td>DP supervisor / PD 分离</td><td>无（单机定位）</td><td>Model Gateway 缓存亲和路由 + checkpoint_engine 热更新 + 模拟器</td></tr>
+    <tr><td>身世与生态位</td><td>PagedAttention 论文 → 通用高吞吐服务</td><td>个人电脑本地推理</td><td>结构化生成语言 + RadixAttention（SGLang 论文，arXiv 2312.07104）→ 智能体/RL 闭环/新模型快速跟进</td></tr>
+  </table>
+  <div class="note why">怎么选（2026 年语境的粗粒度版）：<b>自己电脑上跑</b>→llama.cpp；<b>标准 API 服务、生态最大、社区最广</b>→vLLM；
+  <b>智能体长提示词高缓存收益、DeepSeek/新架构追新、RL 训练闭环</b>→SGLang。三者的取舍在互相靠拢
+  （vLLM 在补前缀缓存与图执行，SGLang 在补调度与生态）——读源码时不妨把「同一问题为什么有三种解法」当作一条暗线。</div>
+</section>
+
+<!-- ===================== 术语表 ===================== -->
+<section class="ch" id="gloss">
+  <div class="ch-head"><span class="ch-num" style="color:var(--ink3);border-color:var(--ink3)">GLOSSARY</span>
+    <h2 style="margin:0">术语速查</h2></div>
+
+  <h3>基础词（前两页已展开，速记版）</h3>
+  <div class="gloss">
+    <div class="g"><b>Token / 自回归 / KV cache</b><span>见 vLLM 页预备知识 P.0–P.2：模型只读 token id；每步采一个拼回去；K/V 必须缓存否则平方级重算。</span></div>
+    <div class="g"><b>Prefill（SGLang 叫 extend）/ Decode</b><span>读提示词（并行、算力受限）与逐 token 生成（串行、带宽受限）。SGLang 的 extend 强调「在缓存前缀上延伸」。</span></div>
+    <div class="g"><b>连续批 / CUDA Graph / 投机解码</b><span>每步重组批、回放一组 GPU 工作、并行验证草稿 token。三家都支持这些机制，启用条件取决于构建、后端和模型。</span></div>
+    <div class="g"><b>TTFT / ITL</b><span>首 token 延迟与相邻 token 间隔。前缀缓存主要压缩 TTFT（命中即免算提示词）。</span></div>
+  </div>
+
+  <h3>SGLang 术语</h3>
+  <div class="gloss">
+    <div class="g"><b>RadixAttention</b><span>SGLang 论文（arXiv 2312.07104，2023）提出的核心机制：全局 radix 树管理所有请求的 KV 前缀，命中复用、引用计数共享、LRU 逐出。论文名是《SGLang: Efficient Execution of Structured Language Model Programs》。</span></div>
+    <div class="g"><b>sglang-server<span class="en">可选 Rust 前端</span></b><span>rust/ 下的 HTTP 服务（axum/tokio）：路由校验、聊天模板、多模态共享内存、tokenizer/detokenizer 池、SSE。默认关闭，<code>SGLANG_RUST_SERVER=1</code> 才启用；经 PyO3 嵌在 Python 调度进程里。</span></div>
+    <div class="g"><b>Unified Radix Cache</b><span>前缀树核心：树核默认是 Python 实现；<code>SGLANG_UNIFIED_RADIX_TREE_CORE_BACKEND=rust</code> 可切到 Rust 核（UnifiedTreeCore + NodeArena 节点池 + UnifiedLRUList 逐出链，Full/SWA/Mamba 组件适配不同注意力，官方称 experimental）；缓存策略的编排始终在 Python 侧。</span></div>
+    <div class="g"><b>HiCache<span class="en">分层缓存</span></b><span>显存 → 主机内存 → 外部存储的多级 KV 缓存：冷前缀逐级下沉，命中唤回。显存从「KV 的全部」变成「KV 的一级缓存」。</span></div>
+    <div class="g"><b>ScheduleBatch / ForwardBatch</b><span>调度层与执行层的核心批数据结构。仓库规则要求前者字段不可变（改动造新值），后者构造纯净——overlap 流水下的一致性保障。</span></div>
+    <div class="g"><b>extend</b><span>SGLang 对 prefill 的称呼：在已有 KV 前缀上延伸。命中缓存后 extend 只处理差异段，天然增量。</span></div>
+    <div class="g"><b>overlap 调度</b><span>CPU 备第 N+1 批与 GPU 执行第 N 步重叠的双流水；SGLang 默认开启（managers/overlap_utils.py）。</span></div>
+    <div class="g"><b>attention backend</b><span>可插拔的注意力 kernel 层（FlashInfer/FA3/Triton/FlashMLA…），按模型与硬件选型——SGLang 快速跟进新架构的结构基础。</span></div>
+    <div class="g"><b>EAGLE</b><span>投机解码的一种：训练一个轻量草稿头，一次猜多 token、主模型并行验证。SGLang 对其工程化支持是其性能口碑来源。</span></div>
+    <div class="g"><b>xgrammar</b><span>约束解码后端：依 JSON Schema/文法在采样时屏蔽非法 token。SGLang 结构化输出血统的现代形态。</span></div>
+    <div class="g"><b>sgl 前端语言</b><span>SGLang 起家的 DSL：sgl.gen 约束生成、fork/join 并行分支、selector 择优。运行时靠前缀缓存让分支共享计算。</span></div>
+    <div class="g"><b>Model Gateway / sgl-router</b><span>集群入口（Rust）：默认网关在仓库根 <code>sgl-model-gateway/</code>；缓存感知路由（发给已缓存该前缀的副本）、worker 发现、健康检查、准入控制。实验目录 <code>experimental/sgl-router/</code> 另有路由器实现，sgl-kv-indexer 提供 KV 级亲和索引。</span></div>
+    <div class="g"><b>checkpoint_engine</b><span>RL 训练闭环的权重热更新：ParameterServer 把新权重经 IPC 推送到推理实例，不重启不丢缓存。</span></div>
+    <div class="g"><b>sglang-simulator</b><span>无 GPU 的推理模拟器：建模拓扑与耗时，用于容量规划与策略验证。</span></div>
+    <div class="g"><b>mem_fraction_static</b><span>启动时划给「权重+KV 池+CUDA Graph」的显存比例。默认不写死：按「GPU 显存减预留显存，再除以 GPU 显存」自动算，探测不到显存时取 0.88；命令行参数名 <code>--mem-fraction-static</code>。</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="foot-cols">
+    <div>
+      <b>关于本页</b>
+      <p class="dim">组件与文件路径依据 codewiki.google 对 sgl-project/sglang@9784d5f（2026-09-18）的仓库结构分析，
+      关键文件名已逐一在 GitHub 该 commit 下核对；引擎数据流按公开架构资料与仓库结构整理。
+      所有时间数值为<b>示意量级</b>，请以 benchmark/ 目录的压测工具实测为准。
+      姊妹篇：<a href="vllm-request-timeline.html">vLLM</a> · <a href="llamacpp-request-timeline.html">llama.cpp</a>。</p>
+    </div>
+    <div>
+      <b>阅读建议</b>
+      <p class="dim">零基础按 预备知识 → 全景图 → 时间线② → 六幕 顺读；读过前两篇的可直接看三方对比表再回头补 SGLang 特有细节。
+      甘特图色条点击可展开详情并跳转正文。</p>
+    </div>
+  </div>
+</footer>
+
+</div><!-- /wrap -->
+
+<script>
+/* ================================================================
+   源码链接化（钉定 commit 9784d5f）
+================================================================ */
+(function(){
+  const BASE = 'https://github.com/sgl-project/sglang', REF = '9784d5f';
+  const BLOB_EXT = /\.(py|rs|cpp|h|c|cu|md|sh|toml|yaml|yml|json|txt)$/;
+  const ROOTS = 'python|rust|sgl-model-gateway|experimental|docs|benchmark|examples|test|scripts|tools|proto';
+  /* 短名 -> 完整路径：正文里为可读性只写短名，链接指向同一 commit 的真实文件 */
+  const SHORT = {
+    'model_executor/cuda_graph_config.py':'python/sglang/srt/model_executor/cuda_graph_config.py',
+    'mem_cache':'python/sglang/srt/mem_cache',
+    'mem_cache/unified_radix_cache.py':'python/sglang/srt/mem_cache/unified_radix_cache.py',
+    'layers/attention':'python/sglang/srt/layers/attention',
+    'speculative':'python/sglang/srt/speculative',
+    'managers/tokenizer_manager.py':'python/sglang/srt/managers/tokenizer_manager.py',
+    'components/full.rs':'rust/sglang-radix-tree/src/components/full.rs',
+    'entrypoints/http_server.py':'python/sglang/srt/entrypoints/http_server.py',
+    'schedule_policy.py':'python/sglang/srt/managers/schedule_policy.py',
+    'src/message':'rust/sglang-server/src/message',
+    'src/tokenizer_manager':'rust/sglang-server/src/tokenizer_manager'
+  };
+  function urlOf(path){
+    return BASE + '/' + (BLOB_EXT.test(path) ? 'blob' : 'tree') + '/' + REF + '/' + path;
+  }
+  function anchorOf(path, label){
+    const a = document.createElement('a');
+    a.className = 'cl'; a.href = urlOf(path); a.target = '_blank'; a.rel = 'noopener';
+    a.title = '在 GitHub 查看（commit ' + REF + '）';
+    const c = document.createElement('code'); c.textContent = label || path;
+    a.appendChild(c);
+    return a;
+  }
+  function linkifyCode(root){
+    root.querySelectorAll('code').forEach(code => {
+      if (code.closest('a') || code.closest('pre')) return;
+      const raw = code.textContent.trim();
+      if (raw.includes('\n') || raw.includes(' ') || raw.includes('{')) return;
+      const t0 = raw.replace(/\*+$/, '').replace(/\/+$/, '');
+      const t = SHORT[t0] || t0;
+      if (!new RegExp('^(' + ROOTS + ')(/|$)').test(t)) return;
+      if (!/^[A-Za-z0-9_.\-/]+$/.test(t)) return;
+      code.replaceWith(anchorOf(t, raw));
+    });
+  }
+  window.__linkify = root => { linkifyCode(root); };
+  window.__linkify(document.querySelector('.wrap'));
+})();
+
+/* ================================================================
+   甘特图引擎（同前两页）
+================================================================ */
+(function(){
+  const CSS = getComputedStyle(document.documentElement);
+  const c = (name) => CSS.getPropertyValue(name).trim();
+  const PH = { p0:c('--p0'), p1:c('--p1'), p2:c('--p2'), p3:c('--p3'), p4:c('--p4'), p5:c('--p5') };
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+  const LABEL_W = 236, ROW_H = 56, TOP = 64, AXIS_H = 34;
+  const textW = s => { let w = 0; for (const ch of s) w += ch.codePointAt(0) > 0x2E80 ? 11 : 6.2; return w; };
+
+  function draw(id, cfg){
+    const host = document.getElementById('svg-'+id);
+    const W = LABEL_W + cfg.span * cfg.ppu + 70;
+    const H = TOP + cfg.lanes.length * ROW_H + AXIS_H;
+    const svg = el('svg', {width:W, height:H, viewBox:`0 0 ${W} ${H}`, role:'img',
+      'aria-label': cfg.aria || '请求生命周期甘特图'});
+    const X = t => LABEL_W + (t - cfg.t0) * cfg.ppu;
+
+    for (let t = cfg.t0; t <= cfg.t1 + 1e-9; t += cfg.step){
+      const x = X(t), major = Math.round((t - cfg.t0)/cfg.step) % 5 === 0;
+      svg.appendChild(el('line',{x1:x, x2:x, y1:TOP-8, y2:H-AXIS_H+4,
+        class: major?'g-grid-major':'g-grid'}));
+      if (major){ const tx = el('text',{x:x, y:H-AXIS_H+22, 'text-anchor':'middle', class:'g-axis'});
+        tx.textContent = cfg.fmt(t); svg.appendChild(tx); }
+    }
+    cfg.lanes.forEach((ln,i)=>{
+      const y = TOP + i*ROW_H;
+      if (i%2===0) svg.appendChild(el('rect',{x:8, y:y-ROW_H/2+3, width:W-16, height:ROW_H-6,
+        fill:'var(--bg2)', opacity:.5, rx:6}));
+      const name = el('text',{x:20, y:y-3, class:'g-lane-label'}); name.textContent = ln.name; svg.appendChild(name);
+      if (ln.sub){ const s = el('text',{x:20, y:y+13, class:'g-lane-sub'}); s.textContent = ln.sub; svg.appendChild(s); }
+    });
+
+    const defs = el('defs',{});
+    for (const p of ['p3','p4','p2']){
+      const pat = el('pattern',{id:`hatch-${id}-${p}`, width:8, height:8,
+        patternUnits:'userSpaceOnUse', patternTransform:'rotate(45)'});
+      pat.appendChild(el('rect',{width:8, height:8, fill:PH[p], opacity:.28}));
+      pat.appendChild(el('line',{x1:0, x2:0, y1:0, y2:8, stroke:PH[p], 'stroke-width':3.4, opacity:.9}));
+      defs.appendChild(pat);
+    }
+    svg.appendChild(defs);
+
+    const laneEv = {};
+    cfg.events.forEach((ev, ix) => { (laneEv[ev.lane] = laneEv[ev.lane] || []).push({ev, ix}); });
+    const place = {};
+    for (const lane in laneEv){
+      const arr = laneEv[lane].sort((a,b)=>a.ev.s-b.ev.s);
+      let lastAbove = -1, lastBelow = -1;
+      arr.forEach((o, i) => {
+        const ev = o.ev, lw = ev.label ? textW(ev.label) : 0;
+        if (!lw){ place[o.ix] = {mode:'none'}; return; }
+        const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+        const next = arr[i+1];
+        const rightLimit = next ? X(next.ev.s) - 6 : W - 14;
+        if (w >= lw + 14){ place[o.ix] = {mode:'in'}; return; }
+        if (rightLimit - (x2 + 8) >= lw){ place[o.ix] = {mode:'right'}; return; }
+        let tx = Math.min(x1, rightLimit - lw);
+        if (tx < LABEL_W + 4) tx = Math.max(x1, LABEL_W + 4);
+        let px = Math.max(tx, lastAbove + 10, lastBelow + 10);
+        if (px + lw <= rightLimit){
+          const useAbove = px >= lastAbove + 10;
+          place[o.ix] = {mode: useAbove ? 'above' : 'below', x: px};
+          if (useAbove) lastAbove = px + lw; else lastBelow = px + lw;
+          return;
+        }
+        const avail = rightLimit - px;
+        if (avail >= 46){
+          let t = ev.label;
+          while (t.length > 2 && textW(t + '…') > avail) t = t.slice(0, -1);
+          place[o.ix] = {mode:'above', x: px, text: t + '…'};
+          lastAbove = px + textW(t + '…');
+        } else if (px + lw <= W - 14){
+          /* 邻接事件把右侧挤没了：标签浮到色条上方，靠 lastAbove 防重叠 */
+          place[o.ix] = {mode:'above', x: px};
+          lastAbove = px + lw;
+        } else place[o.ix] = {mode:'none'};
+      });
+    }
+    const bars = [];
+    cfg.events.forEach((ev,ix)=>{
+      const li = cfg.lanes.findIndex(l=>l.id===ev.lane);
+      if (li<0) return;
+      const y = TOP + li*ROW_H;
+      const x1 = X(ev.s), x2 = X(ev.e), w = Math.max(x2-x1, 5);
+      const g = el('g',{class:'g-bar', tabindex:0, role:'button',
+        'aria-label': `${ev.label}，${cfg.fmt(ev.s)} 起`});
+      const fill = ev.hatch ? `url(#hatch-${id}-${ev.phase})` : PH[ev.phase];
+      const r = el('rect',{x:x1, y:y-12, width:w, height:24, rx:5, fill, class:'g-bar-fill',
+        stroke: PH[ev.phase], 'stroke-opacity': .55});
+      g.appendChild(r);
+      const p = place[ix] || {mode:'none'};
+      if (ev.label && p.mode !== 'none'){
+        const txt = p.text || ev.label;
+        let t;
+        if (p.mode === 'in'){
+          t = el('text',{x:x1+7, y:y+4, class:'g-bar-label'});
+          t.setAttribute('fill', ev.hatch ? 'var(--ink)' : '#fff');
+        } else if (p.mode === 'right'){
+          t = el('text',{x:x2+7, y:y+4, class:'g-bar-label'});
+        } else if (p.mode === 'above'){
+          t = el('text',{x:p.x, y:y-17, class:'g-bar-out'});
+        } else {
+          t = el('text',{x:p.x, y:y+24, class:'g-bar-out'});
+        }
+        t.textContent = txt; g.appendChild(t);
+      }
+      const ttl = el('title'); ttl.textContent = `${ev.label}（${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}）`;
+      g.appendChild(ttl);
+      g.addEventListener('click', ()=>select(id, ix));
+      g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();select(id,ix);} });
+      svg.appendChild(g); bars.push(g);
+    });
+
+    (cfg.markers||[]).forEach(mk=>{
+      const x = X(mk.t), g = el('g',{class:'g-marker'});
+      g.appendChild(el('line',{x1:x, x2:x, y1:TOP-24, y2:H-AXIS_H+4}));
+      const t = el('text',{x:x, y:TOP-32, 'text-anchor':'middle', class:'g-axis'});
+      t.textContent = mk.label; g.appendChild(t); svg.appendChild(g);
+    });
+
+    const sweep = el('line',{x1:X(cfg.t0), x2:X(cfg.t0), y1:TOP-8, y2:H-AXIS_H+4, class:'g-sweep', opacity:0});
+    svg.appendChild(sweep);
+    host.appendChild(svg);
+
+    REG[id] = {cfg, bars, sweep, X, raf:null};
+    document.querySelector(`[data-play="${id}"]`).addEventListener('click', ()=>play(id));
+    document.querySelector(`[data-reset="${id}"]`).addEventListener('click', ()=>reset(id));
+  }
+
+  const REG = {};
+
+  function select(id, ix){
+    const {cfg, bars} = REG[id];
+    bars.forEach((b,i)=>b.classList.toggle('selected', i===ix));
+    const ev = cfg.events[ix];
+    const d = document.getElementById('detail-'+id);
+    d.innerHTML = `
+      <div class="h"><span class="sw" style="background:${PH[ev.phase]}"></span>
+        ${ev.label}<span class="tm">${cfg.fmt(ev.s)} → ${cfg.fmt(ev.e)}</span></div>
+      <p style="margin:6px 0 2px">${ev.note||''}</p>
+      ${ev.ch ? `<a href="#${ev.ch}">↓ 跳转到正文：${ev.chName||''}</a>` : ''}`;
+    d.classList.add('on');
+    if (d.scrollIntoView) d.scrollIntoView({block:'nearest'});
+    if (window.__linkify) window.__linkify(d);
+  }
+
+  function play(id){
+    const st = REG[id]; if (!st) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cancelAnimationFrame(st.raf);
+    const {cfg, bars, sweep, X} = st;
+    const dur = cfg.duration || 16000;
+    const t0 = performance.now();
+    sweep.setAttribute('opacity', .65);
+    (function frame(now){
+      const p = Math.min((now - t0)/dur, 1);
+      const t = cfg.t0 + (cfg.t1 - cfg.t0) * p;
+      sweep.setAttribute('x1', X(t)); sweep.setAttribute('x2', X(t));
+      bars.forEach((b,i)=>{ const ev = cfg.events[i];
+        b.classList.toggle('lit', ev.s <= t); });
+      if (p < 1) st.raf = requestAnimationFrame(frame);
+      else sweep.setAttribute('opacity', 0);
+    })(t0);
+  }
+  function reset(id){
+    const st = REG[id]; if (!st) return;
+    cancelAnimationFrame(st.raf);
+    st.bars.forEach(b=>b.classList.remove('lit','selected'));
+    st.sweep.setAttribute('opacity', 0);
+    document.getElementById('detail-'+id).classList.remove('on');
+  }
+
+  /* ---------------- 时间线 ①：启动 ---------------- */
+  draw('start', {
+    t0:0, t1:40, span:40, ppu:46, step:2, duration:9000,
+    fmt: t => t+'s',
+    aria:'服务启动时间线：8 个事件，从 CLI 参数解析、服务装配、权重加载到端口就绪',
+    lanes:[
+      {id:'cli',  name:'CLI / 入口', sub:'launch_server · CPU'},
+      {id:'rs',   name:'前端层（Python/Rust）', sub:'HTTP+分词池 · CPU'},
+      {id:'py',   name:'Python 调度进程', sub:'scheduler/worker · CPU'},
+      {id:'load', name:'权重加载', sub:'TP 切分 · CPU→GPU'},
+      {id:'kv',   name:'显存划界 + radix 树', sub:'mem_fraction_static'},
+      {id:'graph',name:'CUDA Graph 捕获 + warmup', sub:'GPU'},
+    ],
+    events:[
+      {lane:'cli', s:0, e:0.5, phase:'p0', label:'参数解析 · 进程树规划', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'解析 --tp / --dp / --mem-fraction-static 等参数，规划进程树：默认 Python HTTP 服务 + 按 TP 数 fork 的 Python 调度器/worker 组；开了 SGLANG_RUST_SERVER 才换成嵌入的 Rust 前端。'},
+      {lane:'rs', s:0.5, e:1.5, phase:'p0', label:'前端服务装配', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'默认拉起 Python HTTP 服务与分词管理器；设了 SGLANG_RUST_SERVER=1 时由 sglang-server 接管：axum 路由、tokenizer 池预热、多模态共享内存段。HTTP 已能应答健康检查，但还不能推理。'},
+      {lane:'py', s:1.5, e:3, phase:'p0', label:'Python 调度器/worker 启动', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'每个 TP rank 一个调度进程，torch.distributed 进程组打通，overlap 流水就位，等前端送来 token id。'},
+      {lane:'load', s:3, e:20, phase:'p0', label:'权重加载（TP 切分 · FP8/量化直载）', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'按 HuggingFace 权重建模型，TP 切到各卡，FP8/AWQ 直接以压缩形态载入。启动里最长的一段。'},
+      {lane:'kv', s:20, e:24, phase:'p0', label:'显存划界 + KV 池 + radix 树', ch:'ch2', chName:'第 2 幕 · Radix',
+        note:'按 --mem-fraction-static 划静态区（默认按显存自动算，探测不到时 0.88），权重之外的显存整块成为 KV 页池，全部注册进 radix 树（默认 Python 树核）。缓存容量此刻定型。'},
+      {lane:'graph', s:24, e:34, phase:'p0', label:'CUDA Graph 捕获 ×N 尺寸', ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'对典型 decode 批尺寸（含 EAGLE 验证批的加长尺寸）录制整段前向 + 采样，之后每步一次回放。'},
+      {lane:'graph', s:34, e:36, phase:'p0', label:'warmup 空跑', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'假请求走一遍接入 → 前向 → 采样 → 输出，预编译 kernel、预热页缓存。'},
+      {lane:'rs', s:36, e:36.5, phase:'p0', label:'就绪（默认端口 30000）', ch:'ch0', chName:'第 0 幕 · 启动',
+        note:'前端管接入与缓存查找、Python 管调度与执行。此后每个请求都沿「前端 → Python 调度 → GPU → 前端」的环流动。'},
+    ],
+    markers:[{t:24, label:'缓存容量定型'},{t:36, label:'就绪'}],
+  });
+
+  /* ---------------- 时间线 ②：请求生命周期 ---------------- */
+  draw('main', {
+    t0:0, t1:1000, span:1000, ppu:2.45, step:25, duration:20000,
+    fmt: t => t+'ms',
+    aria:'请求生命周期时间线：三个并发请求穿过语言边界，27 个事件，展示 radix 命中与 overlap 流水',
+    lanes:[
+      {id:'c1', name:'客户端 · R1', sub:'~800 tok 提示词 · CPU'},
+      {id:'c2', name:'客户端 · R2', sub:'~700 tok，同系统提示词 · CPU'},
+      {id:'c3', name:'客户端 · R3', sub:'~600 tok，晚到 · CPU'},
+      {id:'rs', name:'前端层（可选 Rust）', sub:'HTTP / 模板 / 分词 / detok · CPU'},
+      {id:'rdx', name:'Radix 匹配', sub:'默认 Python 树核 · CPU'},
+      {id:'sch', name:'Scheduler', sub:'组批 / overlap · Python CPU'},
+      {id:'gpu', name:'GPU · 前向+采样', sub:'attention backend · CUDA Graph'},
+      {id:'out', name:'回传 → SSE', sub:'detok 分片 · CPU'},
+    ],
+    events:[
+      /* ---- R1 ---- */
+      {lane:'c1', s:0, e:3, phase:'p1', label:'POST /v1/chat/completions', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'标准 OpenAI 格式请求打到 30000 端口。若部署在网关之后，这一步之前还发生了一次「缓存亲和路由」。'},
+      {lane:'rs', s:3, e:8, phase:'p1', label:'校验 + 模板', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'Rust 前端路径下由 axum 异步处理：参数校验、聊天模板渲染，全在 Rust 完成，Python 毫无感知；默认部署同一段在 Python 的 http_server.py 里。'},
+      {lane:'rs', s:8, e:11, phase:'p1', label:'分词', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'多个 Rust worker 并行分词，切出约 800 个 token id，并分配全链路追踪用的 Rid。'},
+      {lane:'rdx', s:11, e:15, phase:'p2', label:'radix 匹配（R1：miss）', ch:'ch2', chName:'第 2 幕 · Radix',
+        note:'沿全局前缀树走一遍。R1 是首请求，无命中，需要全量 extend 800 token。'},
+      {lane:'rs', s:15, e:17, phase:'p1', label:'跨界 → Python（列式）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'input_ids 列式排好、一次批量拷贝进 PyBytes 递给调度器——语言边界上只有这一个窄协议。'},
+      {lane:'sch', s:17, e:20, phase:'p2', label:'组批 + KV 页分配', ch:'ch3', chName:'第 3 幕 · 调度',
+        note:'建 ScheduleBatch（不可变纪律生效），从页池取页挂引用，再切 ubatch 控制单次前向宽度。'},
+      {lane:'gpu', s:20, e:66, phase:'p3', label:'R1 extend 前向（800 tok）', ch:'ch3', chName:'第 3 幕 · 调度',
+        note:'attention backend 执行 prefill：QKV → RoPE → 写 KV → 注意力 → MLP 逐层过，K/V 边算边入页。'},
+      {lane:'gpu', s:66, e:70, phase:'p4', label:'采样（GPU torch 算子）', ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'logits 在 GPU 上批量采样，xgrammar 约束在此施加 token 掩码。与 llama.cpp 的 CPU 采样链正好相反。'},
+      {lane:'out', s:70, e:80, phase:'p5', label:'回传 → detok → 首 SSE 帧', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'token id 穿回前端层：detokenizer 按 rid 分片到固定 shard（保序），UTF-8 缓冲防半个汉字，封 SSE 帧推给客户端。'},
+      {lane:'rdx', s:70, e:76, phase:'p2', label:'R1 前缀入树（未完成）', ch:'ch2', chName:'第 2 幕 · Radix',
+        note:'prefill 完成即由 cache_unfinished_req 把已算好的前缀插入树并加锁保活——R1 还没结束，R2 要用的 600 token 已经在树上了。EOS 后只是引用计数减一。'},
+      {lane:'c1', s:80, e:84, phase:'p5', label:'首帧到达（TTFT≈84ms）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'TTFT ≈ 84ms：接入与分词 11 + radix 匹配 4 + 组批与 extend 51（前向 46）+ 采样回传与首帧传播 18 = 84。'},
+      /* ---- R1 decode + overlap + R2 ---- */
+      {lane:'sch', s:84, e:92, phase:'p2', label:'overlap：备好下一批', hatch:true, ch:'ch3', chName:'第 3 幕 · 调度',
+        note:'GPU 执行第 N 步时，CPU 已组装好第 N+1 步的 ForwardBatch。decode 步与步之间看不见 CPU 间隙。'},
+      {lane:'gpu', s:88, e:130, phase:'p4', label:'decode ×4（CUDA Graph 回放）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'每步：1 token → 整段前向按 CUDA Graph 一次回放 → GPU 采样。批=1 时权重搬运最亏。'},
+      {lane:'c2', s:120, e:123, phase:'p1', label:'R2 POST（同系统提示词）', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第二个用户到达。若在网关后面，cache-aware 路由多半会把它发往已经缓存了这段提示词的副本。'},
+      {lane:'rs', s:123, e:129, phase:'p1', label:'R2 校验 + 模板 + 分词', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'前端层独立处理 R2，R1 的 decode 节拍不受影响。'},
+      {lane:'rdx', s:134, e:140, phase:'p2', label:'radix 命中！（复用 600 tok）', ch:'ch2', chName:'第 2 幕 · Radix',
+        note:'R2 的序列沿树走到头：开头 600 token 与 R1 的前缀一致（R1 虽未结束，前缀已由 cache_unfinished_req 入树保活），KV 页引用计数 +1 挂给 R2，免算免存。'},
+      {lane:'gpu', s:140, e:158, phase:'p3', label:'R2 extend 差异段（~100 tok）', ch:'ch3', chName:'第 3 幕 · 调度',
+        note:'只前向与缓存不同的部分——这就是「extend」的本义：在缓存前缀上延伸。'},
+      {lane:'out', s:158, e:164, phase:'p5', label:'R2 首帧（TTFT≈44ms）', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'命中缓存把 800 tok 的处理压到 100 tok，TTFT 从 84ms 降到 44ms（164−120），约一半。'},
+      {lane:'gpu', s:158, e:604, phase:'p4', label:'decode ×35（批=R1+R2，overlap 流水）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'两请求同批解码，CUDA Graph 逐步回放，权重搬运摊薄；CPU 侧 overlap 无缝衔接。'},
+      /* ---- R3 + 收尾 ---- */
+      {lane:'c3', s:600, e:603, phase:'p1', label:'R3 POST', ch:'ch1', chName:'第 1 幕 · 接入',
+        note:'第三个用户到达，走同一条流水线。'},
+      {lane:'gpu', s:618, e:654, phase:'p3', label:'R3 extend（600 tok）', ch:'ch3', chName:'第 3 幕 · 调度',
+        note:'R3 的 prefill 插入批边界，进行中的请求多等一步。'},
+      {lane:'sch', s:700, e:703, phase:'p2', label:'R1 EOS → 完成', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'采样出 EOS（或 stop / max_tokens），usage 随终帧发出，[SSE DONE] 收尾。'},
+      {lane:'rdx', s:703, e:708, phase:'p2', label:'R1 结束：引用计数-1', ch:'ch2', chName:'第 2 幕 · Radix',
+        note:'EOS 后 cache_finished_req 只做引用计数减一与页归还；可复用的前缀早在 70ms 前后就由 cache_unfinished_req 入树，继续留树等下一个命中者。'},
+      {lane:'out', s:708, e:716, phase:'p5', label:'R1 终帧 + [DONE]', ch:'ch5', chName:'第 5 幕 · 输出',
+        note:'连接关闭，客户端拿到完整回复。'},
+      {lane:'gpu', s:716, e:1000, phase:'p4', label:'decode ×N（批=R2+R3…）', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'R2 约 940ms 完成、其前缀继续留树，R3 仍在生成。若这是 RL 集群，checkpoint_engine 可能随时热推新权重。'},
+      {lane:'c2', s:940, e:948, phase:'p5', label:'R2 完成', ch:'ch5', chName:'第 5 幕 · 输出', note:'KV 页引用计数减一，可复用前缀留在树上。'},
+      {lane:'c3', s:960, e:1000, phase:'p5', label:'R3 仍在流式接收…', hatch:true, ch:'ch4', chName:'第 4 幕 · 生成',
+        note:'时间线在这里开放结束——前端、Python 调度与 GPU 的接力一圈圈转下去。'},
+    ],
+    markers:[
+      {t:84,  label:'TTFT R1'},
+      {t:164, label:'TTFT R2（radix 命中）'},
+      {t:716, label:'R1 完成'},
+    ],
+  });
+})();
+</script>
+<script>
+/* ================================================================
+   学习层：阅读进度 · 先猜后看 · 幕末自测勾选（localStorage 持久化）
+================================================================ */
+(function(){
+  var PAGE = (location.pathname.split('/').pop() || 'page').replace(/\.html?$/i, '');
+  var KEY  = 'wb-learn:' + PAGE;
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
+  function save(o){ try { localStorage.setItem(KEY, JSON.stringify(o)); } catch(e){} }
+  var state = load();
+
+  /* 1) 顶部阅读进度条 */
+  var bar = document.createElement('div');
+  bar.className = 'lp-bar';
+  document.body.appendChild(bar);
+  function tick(){
+    var h = document.documentElement, max = h.scrollHeight - h.clientHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, h.scrollTop / max) : 0).toFixed(4) + ')';
+  }
+  addEventListener('scroll', tick, {passive:true});
+  addEventListener('resize', tick);
+  tick();
+
+  /* 2) 收集可勾选的幕（带自测块的） */
+  var secs = Array.prototype.filter.call(
+    document.querySelectorAll('section.ch[id]'),
+    function(s){ return !!s.querySelector('.sc-foot'); });
+
+  /* 3) 导航勾标 + 计数 */
+  var nav = document.querySelector('nav.phases');
+  var links = nav ? Array.prototype.slice.call(nav.querySelectorAll('a')) : [];
+  links.forEach(function(a){
+    var id = (a.getAttribute('href') || '').replace('#', '');
+    a.setAttribute('data-sec', id);
+    var s = document.createElement('span');
+    s.className = 'nt'; s.textContent = '✓';
+    a.appendChild(s);
+  });
+  var counter = document.createElement('span');
+  counter.className = 'lp-count';
+  if (nav) nav.appendChild(counter);
+
+  function paint(){
+    var done = 0;
+    secs.forEach(function(sec){
+      var on = !!state[sec.id];
+      if (on) done++;
+      sec.classList.toggle('is-learned', on);
+      var b = sec.querySelector('.lp-mark');
+      if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    links.forEach(function(a){
+      a.classList.toggle('learned', !!state[a.getAttribute('data-sec')]);
+    });
+    counter.textContent = '已掌握 ' + done + '/' + secs.length + ' 节';
+  }
+
+  /* 4) 每幕末的「我懂了」按钮 */
+  secs.forEach(function(sec){
+    var foot = sec.querySelector('.sc-foot');
+    if (!foot) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lp-mark';
+    btn.innerHTML = '<span class="lp-tick">✓</span>这一幕我懂了';
+    btn.addEventListener('click', function(){
+      state[sec.id] = !state[sec.id];
+      save(state); paint();
+    });
+    foot.appendChild(btn);
+  });
+
+  /* 5) 先猜后看 */
+  Array.prototype.forEach.call(document.querySelectorAll('.guess'), function(g){
+    var opts = Array.prototype.slice.call(g.querySelectorAll('.gopt'));
+    var ans  = parseInt(g.getAttribute('data-ans'), 10);
+    opts.forEach(function(o, i){
+      o.addEventListener('click', function(){
+        if (g.classList.contains('done')) return;
+        opts.forEach(function(x, j){
+          if (j === ans) x.classList.add('ok');
+          else if (j === i) x.classList.add('no');
+        });
+        g.classList.add('done');
+      });
+    });
+  });
+
+  paint();
+})();
+</script>
+<script>
+/* ==== 第七轮统一补丁 ==== */
+(function(){
+  'use strict';
+  /* 甘特图：位置指示条 + 鼠标拖动平移 + 点击色条后把详情带进视野 */
+  Array.prototype.forEach.call(document.querySelectorAll('.gantt-scroll'), function(sc){
+    if (sc.getAttribute('data-pan') === '1') return;
+    sc.setAttribute('data-pan', '1');
+
+    var swipe = document.createElement('div');
+    swipe.className = 'gantt-swipe';
+    swipe.innerHTML = '<span class="hint-a">← 左右拖动 / 横向滚动，查看完整时间线 →</span>' +
+      '<span class="track"><i class="thumb"></i></span>';
+    sc.parentNode.insertBefore(swipe, sc.nextSibling);
+
+    var thumb = swipe.querySelector('.thumb');
+    var hint = swipe.querySelector('.hint-a');
+    function sync(){
+      var maxW = sc.scrollWidth - sc.clientWidth;
+      swipe.style.display = maxW > 8 ? 'flex' : 'none';
+      if (maxW <= 8) return;
+      var w = Math.max(14, sc.clientWidth * sc.clientWidth / sc.scrollWidth);
+      var left = (sc.scrollLeft / maxW) * (sc.clientWidth - w);
+      thumb.style.width = w + 'px';
+      thumb.style.left = left + 'px';
+      hint.textContent = sc.scrollLeft < 6
+        ? '← 左右拖动 / 横向滚动，查看完整时间线 →'
+        : (sc.scrollLeft >= maxW - 6 ? '← 已到最右端，拖回起点看并发段' : '← 继续向右拖动，后面还有事件');
+    }
+    sc.addEventListener('scroll', sync, {passive:true});
+    window.addEventListener('resize', sync);
+    sync();
+    setTimeout(sync, 400);
+    if (window.ResizeObserver) { try { new ResizeObserver(sync).observe(sc); } catch (e) {} }
+
+    var down = false, moved = false, sx = 0, sl = 0;
+    sc.addEventListener('pointerdown', function(e){
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      down = true; moved = false; sx = e.clientX; sl = sc.scrollLeft;
+      sc.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', function(e){
+      if (!down) return;
+      var dx = e.clientX - sx;
+      if (Math.abs(dx) > 4) moved = true;
+      if (moved) sc.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', function(){
+      if (down) { down = false; sc.classList.remove('dragging'); }
+    });
+    sc.addEventListener('click', function(e){
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+  });
+
+  /* 色条详情展开后滚进视野（面板在图下方，窄屏上不然要自己找） */
+  Array.prototype.forEach.call(document.querySelectorAll('.evt-detail'), function(d){
+    if (d.getAttribute('data-watch') === '1') return;
+    d.setAttribute('data-watch', '1');
+    new MutationObserver(function(){
+      if (d.classList.contains('on')) d.scrollIntoView({block:'nearest', behavior:'smooth'});
+    }).observe(d, {attributes:true, attributeFilter:['class']});
+  });
+
+  /* 外链统一新窗口打开，避免读者在源码站里弄丢教程 */
+  function fixLinks(root){
+    var list = (root || document).querySelectorAll('a[href^="http"]');
+    Array.prototype.forEach.call(list, function(a){
+      if (!a.target) a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    });
+  }
+  fixLinks(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      Array.prototype.forEach.call(m.addedNodes || [], function(n){
+        if (n.nodeType === 1) fixLinks(n);
+      });
+    });
+  }).observe(document.body, {childList:true, subtree:true});
+})();
+</script>
+
+<script>
+document.querySelectorAll('#lab .save-src').forEach(button => {
+  button.addEventListener('click', () => {
+    const text = button.previousElementSibling.querySelector('code').textContent;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text+'\n'], {type:'text/plain;charset=utf-8'}));
+    link.download = button.dataset.file;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  });
+});
+</script>
+</body>
+</html>

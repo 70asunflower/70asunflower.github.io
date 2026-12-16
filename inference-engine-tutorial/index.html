@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>推理引擎三部曲 · 一个请求，三种引擎</title>
+<style>
+:root{
+  --bg:#fafaf9; --bg2:#f4f4f3; --card:#ffffff; --ink:#1c1917; --ink2:#57534e; --ink3:#6e6862;
+  --line:#e7e5e4; --line2:#d6d3d1;
+  --p0:#64748b; --p0b:#f1f5f9;
+  --p1:#2563eb; --p1b:#eff6ff;
+  --p2:#7c3aed; --p2b:#f5f3ff;
+  --p3:#ea580c; --p3b:#fff7ed;
+  --p4:#059669; --p4b:#ecfdf5;
+  --p5:#0891b2; --p5b:#ecfeff;
+  --code:#f5f5f4;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,"Cascadia Code",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131313; --bg2:#191919; --card:#1e1e1e; --ink:#f5f5f4; --ink2:#c9c5c1; --ink3:#8e8880;
+    --line:#2e2c2a; --line2:#3f3c39;
+    --p0b:#24303b; --p1b:#12213f; --p2b:#221540; --p3b:#3a1e08; --p4b:#0a2e22; --p5b:#0a2830;
+    --code:#232323;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-size:15.5px;line-height:1.78}
+.wrap{max-width:1000px;margin:0 auto;padding:0 28px 100px}
+a{color:var(--p1);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:var(--mono);font-size:.85em;background:var(--code);border:1px solid var(--line);
+  border-radius:4px;padding:1px 5px;white-space:nowrap}
+header.hero{padding:64px 0 10px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.16em;color:var(--ink3);text-transform:uppercase}
+h1{font-size:38px;line-height:1.28;margin:14px 0 16px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--ink2);font-size:17px;max-width:760px}
+h2{font-size:23px;margin:60px 0 8px;font-weight:700;letter-spacing:-.01em;padding-top:16px;border-top:1px solid var(--line)}
+h2 .n{font-family:var(--mono);font-size:12.5px;color:var(--ink3);margin-right:10px;letter-spacing:.08em}
+h3{font-size:17px;margin:28px 0 8px;font-weight:650}
+p{margin:12px 0}
+.lead{font-size:16.5px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--p1);
+  border-radius:10px;padding:16px 20px;margin:26px 0}
+.lead p{margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13.8px;margin:18px 0}
+th{text-align:left;font-size:11.5px;letter-spacing:.06em;color:var(--ink3);
+  border-bottom:1.5px solid var(--line2);padding:9px 10px;font-weight:600}
+td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top;color:var(--ink2)}
+td:first-child{color:var(--ink)}
+td code{white-space:normal}
+.q-cell{font-weight:650;color:var(--ink)}
+.pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:999px;
+  border:1px solid var(--line2);color:var(--ink3);margin-right:6px}
+/* 三张页面卡 */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:26px 0}
+@media(max-width:860px){.cards{grid-template-columns:1fr}}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 20px 16px;
+  display:flex;flex-direction:column;transition:.15s}
+.pcard:hover{border-color:var(--line2);box-shadow:0 2px 14px rgba(0,0,0,.05)}
+.pcard .pt{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--ink3);margin-bottom:8px}
+.pcard h4{margin:0 0 6px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.pcard .pdesc{font-size:13.5px;color:var(--ink2);margin:0 0 14px;flex:1}
+.pcard .pmeta{font-size:12px;color:var(--ink3);font-family:var(--mono);margin-bottom:12px}
+.prog{height:4px;border-radius:2px;background:var(--bg2);overflow:hidden;margin-bottom:8px}
+.prog i{display:block;height:100%;width:0;background:var(--p4);transition:width .3s}
+.pstat{font-size:12px;color:var(--ink3)}
+.pstat b{color:var(--p4);font-family:var(--mono)}
+.pcard .go{margin-top:14px;font-size:13.5px;font-weight:600}
+/* 路径 */
+.path{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+.path .ph{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--ink3);margin-bottom:4px}
+.path .pd{font-size:14px;color:var(--ink2)}
+.path .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:13px}
+.path .steps span{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px 9px;color:var(--ink2)}
+.path .steps em{color:var(--ink3);font-style:normal}
+.note{border-radius:10px;padding:14px 18px;margin:18px 0;font-size:14px;border:1px solid}
+.note.why{background:var(--p2b);border-color:color-mix(in srgb,var(--p2) 30%,transparent)}
+.note.why::before{content:"为什么这样设计";display:block;font-size:11.5px;font-weight:700;
+  letter-spacing:.1em;color:var(--p2);margin-bottom:5px}
+.note.tip{background:var(--p4b);border-color:color-mix(in srgb,var(--p4) 35%,transparent)}
+.note.tip::before{content:"怎么用这份材料";display:block;font-size:11.5px;font-weight:700;
+  letter-spacing:.1em;color:var(--p4);margin-bottom:5px}
+ul{padding-left:22px}
+li{margin:7px 0}
+li::marker{color:var(--ink3)}
+.dim{color:var(--ink3)}
+footer{margin-top:80px;border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--ink3)}
+/* ==== 第七轮统一补丁 ==== */
+a code{color:inherit}
+code{color:var(--ink2)}
+p.cap,.gantt-title .hint,.gantt-ctl span{color:var(--ink2)}
+.ch-num[style*="--p0"]{color:#475569!important}
+.ch-num[style*="--p1"]{color:#1d4ed8!important}
+.ch-num[style*="--p2"]{color:#6d28d9!important}
+.ch-num[style*="--p3"]{color:#b45309!important}
+.ch-num[style*="--p4"]{color:#047857!important}
+.ch-num[style*="--p5"]{color:#0e7490!important}
+b[style*="var(--p3)"]{color:#b45309!important}
+.gantt-scroll{cursor:grab;scrollbar-width:thin}
+.gantt-scroll.dragging{cursor:grabbing;user-select:none}
+.gantt-swipe{display:flex;align-items:center;gap:10px;padding:4px 20px 14px;font-size:12px;
+  color:var(--ink2);font-family:var(--mono)}
+.gantt-swipe .track{flex:1 1 auto;height:4px;border-radius:2px;background:var(--line);position:relative}
+.gantt-swipe .thumb{position:absolute;top:0;height:100%;border-radius:2px;background:var(--ink3);min-width:14px}
+.gantt-swipe .hint-a{white-space:nowrap}
+@media (prefers-color-scheme:dark){
+  a{color:#7ea9ff}
+  a:hover{color:#a7c4ff}
+  a.cl code{color:#7ea9ff!important;
+    border-bottom-color:color-mix(in srgb,#7ea9ff 55%,transparent)!important}
+  code{color:var(--ink)}
+  .ch-num[style*="--p0"]{color:#94a3b8!important}
+  .ch-num[style*="--p1"]{color:#93c5fd!important}
+  .ch-num[style*="--p2"]{color:#c4b5fd!important}
+  .ch-num[style*="--p3"]{color:#fdba74!important}
+  .ch-num[style*="--p4"]{color:#6ee7b7!important}
+  .ch-num[style*="--p5"]{color:#67e8f9!important}
+  b[style*="var(--p3)"]{color:#fdba74!important}
+  .selfcheck summary{color:#7ea9ff}
+  .gantt-swipe .thumb{background:var(--ink2)}
+}
+@media (max-width:640px){
+  nav.phases{margin:20px -18px 0;padding:10px 18px}
+  .gantt-ctl{flex-wrap:wrap}
+  .gantt-swipe{font-family:inherit;font-size:12px}
+  .gantt-swipe .hint-a{white-space:normal}
+  .gantt-swipe .track{display:none}
+  table{display:block;max-width:100%;overflow-x:auto}
+  table.tb td:first-child{white-space:normal}
+  code{white-space:normal;overflow-wrap:anywhere}
+  nav.phases{position:static}
+  nav.phases a{padding:7px 13px}
+  .wrap{padding:0 18px 90px}
+  figure.diag{padding:14px}
+}
+
+#sim{scroll-margin-top:16px}
+.sim-box{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:22px 24px;margin-top:18px;font-size:14px}
+.sim-head,.sim-key,.sim-title,.sim-inputs label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sim-head,.sim-title{justify-content:space-between}
+.sim-head b{letter-spacing:.04em}
+.sim-head button{font:inherit;font-size:13px;color:var(--ink2);background:var(--bg);padding:6px 12px;border-radius:8px;border:1px solid var(--line2);cursor:pointer}
+.sim-head button:hover{color:var(--ink);border-color:var(--ink3)}
+.sim-inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:20px 0 8px}
+.sim-inputs output{font:600 14px var(--mono);margin-left:auto;color:var(--ink)}
+.sim-inputs input{width:100%;height:24px;min-width:0;margin:0;cursor:pointer;accent-color:var(--p1)}
+.sim-warm{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--ink2)}
+.sim-warm input{accent-color:var(--p1);width:16px;height:16px;flex:none}
+.sim-key{margin:19px 0 4px;padding-top:16px;border-top:1px solid var(--line);gap:14px;color:var(--ink2);font-size:13px}
+.sim-key span:before{content:"";display:inline-block;margin-right:6px;width:10px;height:10px;border-radius:2px;background:var(--p3)}
+.sim-key span+span:before{background:var(--p4)}
+.sim-key small{margin-left:auto;font-size:12px}
+.sim-title{margin:16px 0 6px;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.sim-title a{font-size:15px;font-weight:650}
+.sim-stats{display:flex;flex-wrap:wrap;gap:4px 18px}
+.sim-stats strong{font-family:var(--mono);color:var(--ink)}
+.sim-track{height:23px;display:flex;overflow:hidden;background:var(--bg2);border-radius:5px}
+.sim-track i{background:var(--p3)}
+.sim-track i:nth-child(even){background:var(--p4)}
+.sim-track i:nth-child(3){box-shadow:inset 2px 0 var(--card)}
+#sim-scale{position:relative;height:15px;color:var(--ink2);font:12px var(--mono);margin:10px 0 16px}
+#sim-scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#sim-scale span:first-child{transform:none}
+#sim-scale span:last-child{transform:translateX(-100%)}
+#sim-note{padding:11px 14px;margin:14px 0;background:var(--p1b);border-radius:8px}
+#sim summary{font-weight:600;cursor:pointer}
+#sim details p{font-size:14px;color:var(--ink2)}
+#sim-breakdown p{border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:760px){
+ .sim-box{padding:16px}
+ .sim-inputs{grid-template-columns:1fr;gap:12px}
+ .sim-key small{margin-left:0}
+ .sim-title{display:block}
+ .sim-stats{column-gap:12px;font-size:12px}
+ .sim-stats span{display:grid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Inference Engines · A Three-Part Course</div>
+  <h1>一个请求，三种引擎<br>vLLM · llama.cpp · SGLang</h1>
+  <p class="sub">同一个 8B 模型、同一段提示词，从「用户按下回车」到「第一个字出现在屏幕上」，
+  三套引擎各自怎样分配显存、安排计算、复用已有的结果？</p>
+</header>
+
+<div class="lead">
+  <p><b>怎么读这份材料</b>　每页用六幕追踪一个请求，逐步找到负责处理它的文件和数据结构。
+  但<b>先读这一页</b>——它给出三个引擎共同面对的五个问题，以及三条阅读路径。
+  带着这五个问题去读单页，你读到「分页块池」时会自动想起「llama.cpp 的答案是 slot 预留」——还可以用<a href="#sim">调度模拟器</a>比较同一批请求。</p>
+</div>
+
+<!-- ============================================ -->
+<h2><span class="n">01</span>五个共同问题：三个引擎的全部差异</h2>
+
+<p>三个引擎的代码量、语言、部署形态都不同，但它们要回答的问题是同一组。
+  <b>下面这张表就是整份材料的索引</b>：每一个格子，都在某一页的某一幕里被拆开讲过。</p>
+
+<table>
+  <tr>
+    <th style="width:17%">共同问题</th>
+    <th style="width:28%">vLLM</th>
+    <th style="width:28%">llama.cpp</th>
+    <th style="width:27%">SGLang</th>
+  </tr>
+  <tr>
+    <td class="q-cell">① KV 装不下<br>的时候怎么办</td>
+    <td><b>分页块池 + 抢占</b><br><span class="dim">把某些请求的块整个让出去、之后靠 prefill 重算（V1 只有重算式抢占，不 swap 到 CPU）</span></td>
+    <td><b>slot 预留；超长默认报错</b><br><span class="dim">按 <code>-c</code> 一次性切分；默认不 shift，超长直接报 exceed context size；显式开 <code>--context-shift</code> 才丢最老段（表现为「模型忘了开头」），或调大 <code>-c</code></span></td>
+    <td><b>页池 + 引用计数 + HiCache</b><br><span class="dim">无人引用才回收；装不下还能下沉到内存 / 磁盘</span></td>
+  </tr>
+  <tr>
+    <td class="q-cell">② 怎么让前缀<br>不重算</td>
+    <td><b>块哈希表（单实例内）</b><br><span class="dim">每个 KV 块按「父块哈希 + 块内 token」链式算哈希，精确匹配后整块复用</span></td>
+    <td><b>同 slot 前缀比对 + 空闲 slot 的 RAM 缓存</b><br><span class="dim"><code>--cache-idle-slots</code> 默认开：slot 空闲时把 KV 存进全局 RAM 缓存供后续请求命中；<code>--cache-reuse</code> 是 slot 内 KV shift，不是跨 slot</span></td>
+    <td><b>全局 radix 树 + 跨实例亲和路由</b><br><span class="dim">token 级前缀树（块边界以下也能共享）；网关按各副本已缓存的前缀选目标机</span></td>
+  </tr>
+  <tr>
+    <td class="q-cell">③ CPU 怎么<br>不挡住 GPU</td>
+    <td><b>双进程隔离</b><br><span class="dim">API 进程与 EngineCore 分开，绕开 GIL</span></td>
+    <td><b>单进程、无 GIL</b><br><span class="dim">线程 + 队列协作，没有跨进程开销</span></td>
+    <td><b>overlap 流水（+ 可选 Rust 前端）</b><br><span class="dim">默认 Python 管调度，GPU 算 N 时 CPU 备 N+1；Rust 前端是可选加速路径</span></td>
+  </tr>
+  <tr>
+    <td class="q-cell">④ 每步 kernel<br>启动开销怎么消</td>
+    <td><b>CUDA Graph</b><br><span class="dim">按批量尺寸各录一份，运行时一次 replay</span></td>
+    <td><b>ggml 后端执行</b><br><span class="dim">CUDA 后端可捕获、回放兼容的工作序列，CPU 路径不涉及 CUDA Graph</span></td>
+    <td><b>CUDA Graph + overlap</b><br><span class="dim">CUDA Graph 消 kernel 发射开销；overlap 藏的是 CPU 备下一批的时间</span></td>
+  </tr>
+  <tr>
+    <td class="q-cell">⑤ 内存 / 显存<br>怎么省</td>
+    <td><b>权重 FP16/BF16 + KV 分页复用</b><br><span class="dim">精度不降，靠复用省</span></td>
+    <td><b>量化（Q4_K_M）+ mmap</b><br><span class="dim">精度换空间，启动几乎零成本</span></td>
+    <td><b>FP8 + 分层 KV 缓存</b><br><span class="dim">两头都省</span></td>
+  </tr>
+</table>
+
+<div class="note why">注意这五个问题的答案里，<b>没有一个是「谁更先进」</b>。
+  llama.cpp 不消 kernel 启动开销，不是做不到，是<b>不值得</b>——它的目标是「一台机器、几个用户、什么模型都塞得进去」。
+  vLLM 把调度和 KV 做成很厚的独立层，是因为要撑住上千并发。
+  <b>接缝的位置由目标负载决定，不由技术先进性决定。</b>想清楚这句话，你就不会在选型时被「谁更快」带偏。</div>
+
+<!-- ============================================ -->
+<h2><span class="n">02A</span>不同硬件下的耗时量级</h2>
+
+<p>三页的时间线各自独立缩放，<b>绝对毫秒数不能横向比较</b>。但量级必须知道——
+  否则你会以为「本地跑和云上跑差不多快」。下表是 8B 模型、800 token 提示词的量级区间（不是基准，实际取决于硬件与量化；llama.cpp 三行按全卸载与部分卸载的同一配置口径，部分是示意值，算式见 llama.cpp 页 3.2）：</p>
+
+<table>
+  <tr><th style="width:24%">场景</th><th>硬件</th><th>prefill（800 tok）</th><th>生成速度</th><th>TTFT（Time To First Token）量级</th></tr>
+  <tr><td><b>llama.cpp · 纯 CPU</b><br><span class="dim"><code>-ngl 0</code></span></td><td>8 核，无独显</td><td>15–25 t/s → <b>32–53 秒</b></td><td>5–12 t/s</td><td><b>数十秒</b></td></tr>
+  <tr><td><b>llama.cpp · 部分卸载</b><br><span class="dim"><code>-ngl 34</code>（2 层留 CPU）</span></td><td>8GB 卡（示意）</td><td>~300–330 t/s → <b>2.4–2.7 秒</b></td><td>55–65 t/s</td><td><b>~2.6 秒</b></td></tr>
+  <tr><td><b>llama.cpp · 全卸载</b><br><span class="dim"><code>-ngl all</code>（36 层全上）</span></td><td>12GB 卡（本页配置）</td><td>~4k t/s → <b>200 毫秒</b></td><td>~100 t/s</td><td><b>~0.24 秒</b></td></tr>
+  <tr><td><b>vLLM / SGLang</b></td><td>数据中心卡</td><td>10k+ t/s → <b>几十毫秒</b></td><td>—</td><td><b>&lt;0.1 秒</b></td></tr>
+</table>
+
+<div class="note why">估算本机处理长文档的时间时，先量一次提示词吞吐，再用实际输入长度除以吞吐。第二次提问能省多少时间，取决于有多少前缀还在缓存里。</div>
+
+<section id="sim" aria-labelledby="sim-title">
+  <h2 id="sim-title"><span class="n">02B</span>同一批请求，缓存能省多少时间？</h2>
+  <p>假设每位读者都带着同一篇文章提问。文章的开头已经缓存，问题各不相同。三行假设算速相同，只比较缓存复用和分批等待。拖动滑块，看看哪一批最先收到回复。</p>
+  <div class="sim-box">
+    <div class="sim-head"><b>调度模拟 · 示意值</b><button type="button" id="sim-reset">恢复初始值</button></div>
+    <div class="sim-inputs">
+      <label>同时到达的请求 <output for="sim-n"></output><input id="sim-n" type="range" min="1" max="8" value="6"></label>
+      <label>每条输入长度 <output for="sim-l"></output><input id="sim-l" type="range" min="128" max="4096" step="128" value="1024"></label>
+      <label>可命中的前缀占比 <output for="sim-h"></output><input id="sim-h" type="range" min="0" max="95" step="5" value="70"></label>
+    </div>
+    <label class="sim-warm"><input id="sim-w" type="checkbox"> 让 llama.cpp 的 4 个 slot 都预热同一前缀</label>
+    <div class="sim-key"><span>预填充</span><span>逐步生成</span><small>每批最多 4 条 · 每条输出 32 token</small></div>
+    <div id="sim-rows"></div>
+    <div id="sim-scale" aria-hidden="true"></div>
+    <p id="sim-note" aria-live="polite"></p>
+    <details><summary>查看计算假设和分批明细</summary>
+      <p>三行共用一把时间尺。所有请求在 0 ms 到达，按顺序分批，前一批结束后再接下一批。橙段结束时，这一批同时收到首 token。末批首 token 到达时间包含等待前面批次的时间。总吞吐按所有输出 token 数除以整段用时计算。</p>
+      <p>只考虑在请求到达前已缓存的前缀，取整到 token。vLLM 按 16 token 整块复用，SGLang 假设按单 token 匹配。llama.cpp 只考虑同 slot 命中，默认仅第一个 slot 已预热，下一批复用前一批已处理过同一前缀的 slot。这里暂不模拟跨 slot 缓存转移。</p>
+      <p>每批预填充耗时为 8 ms 加上未命中 token 总数除以 8（每毫秒处理 8 个）。余下 31 步每步耗时为 8 ms 加上本批请求数乘以 2 ms。参数用于演示。实际调度还受连续组批、分块预填充、缓存驱逐、网络和硬件影响。</p>
+      <div id="sim-breakdown"></div>
+    </details>
+  </div>
+  <p><b>试一试</b>　把前缀占比调到 0，三条时间线为什么重合？再把请求数从 4 调到 5，观察末批首 token 到达时间。最后恢复初始值，勾选全部预热，看看还有多少差距。</p>
+  <details class="sim-answer"><summary>核对推断</summary>
+    <p>没有可复用的前缀时，三行按相同的速度处理相同数量的 token。第 5 个请求要等待第一批结束。全部预热后，slot 和树在这个例子里可复用同样长的前缀，整块复用可能少命中不足一块的尾部。真实引擎的快慢需要在相同机器上测量。</p>
+  </details>
+</section>
+
+<h2><span class="n">03</span>三条阅读路径</h2>
+
+<div class="path">
+  <div class="ph">路径 A · 零基础</div>
+  <div class="pd">不清楚 LLM 怎么生成文字、什么是 KV cache。走这条，约 3–4 小时。</div>
+  <div class="steps">
+    <span>本页 01 五个问题</span><em>→</em><span>vLLM 预备知识</span><em>→</em><span>vLLM 全景图</span><em>→</em>
+    <span>vLLM 六幕顺读</span><em>→</em><span>llama.cpp（跳过预备）</span><em>→</em><span>SGLang</span><em>→</em><span>回本页重看 01</span>
+  </div>
+</div>
+
+<div class="path">
+  <div class="ph">路径 B · 已了解 LLM 推理</div>
+  <div class="pd">知道 prefill/decode、KV cache 是什么。跳过预备知识，直接建立坐标。</div>
+  <div class="steps">
+    <span>本页 01</span><em>→</em><span>三页的全景图</span><em>→</em><span>三页的时间线 ②</span><em>→</em>
+    <span>按兴趣跳幕</span><em>→</em><span>三页的「构建者视角」</span>
+  </div>
+</div>
+
+<div class="path">
+  <div class="ph">路径 C · 只想抄架构 / 要做技术选型</div>
+  <div class="pd">不关心实现细节，只想知道「我该用哪个、要改哪里」。约 1 小时。</div>
+  <div class="steps">
+    <span>本页 01 + 02</span><em>→</em><span>三页的「构建者视角」</span><em>→</em>
+    <span>llama.cpp / SGLang 的「对比」+ vLLM 的「超出单机」</span><em>→</em><span>挑一页做「三个实验」</span>
+  </div>
+</div>
+
+<!-- ============================================ -->
+<h2><span class="n">04</span>三个引擎页</h2>
+
+<p class="dim">进度自动读取你在各页的勾选记录（存在本机浏览器里，不上传）。每页 7 节可标记：六幕 + 构建者视角。</p>
+
+<div class="cards">
+
+  <div class="pcard">
+    <div class="pt">PART 1 · 服务端</div>
+    <h4>vLLM</h4>
+    <p class="pdesc">为吞吐而生的数据中心引擎。分页 KV 缓存（paged KV cache）、连续批（continuous batching）、CUDA Graph——三件套把「能同时服务多少人」推到极致。</p>
+    <div class="pmeta">双进程 · 12 步全景 · 6 幕</div>
+    <div class="prog"><i data-key="wb-learn:vllm-request-timeline" data-total="7"></i></div>
+    <div class="pstat" data-stat="wb-learn:vllm-request-timeline">尚未开始</div>
+    <a class="go" href="vllm-request-timeline.html">开始阅读 →</a>
+  </div>
+
+  <div class="pcard">
+    <div class="pt">PART 2 · 本地端</div>
+    <h4>llama.cpp</h4>
+    <p class="pdesc">为「什么机器都能跑」而生的 C++ 引擎。GGUF（llama.cpp 的模型文件格式，GGML/GGMF/GGJT 的后继）、量化、mmap、层卸载——把模型塞进你的笔记本。</p>
+    <div class="pmeta">单进程 · 混合执行 · 6 幕</div>
+    <div class="prog"><i data-key="wb-learn:llamacpp-request-timeline" data-total="7"></i></div>
+    <div class="pstat" data-stat="wb-learn:llamacpp-request-timeline">尚未开始</div>
+    <a class="go" href="llamacpp-request-timeline.html">开始阅读 →</a>
+  </div>
+
+  <div class="pcard">
+    <div class="pt">PART 3 · 集群端</div>
+    <h4>SGLang</h4>
+    <p class="pdesc">为「前缀复用率」而生的集群引擎。RadixAttention、overlap 流水、可选 Rust 前端——把缓存做成全局资产。</p>
+    <div class="pmeta">Python 调度 · 可选 Rust 前端 · 树形缓存 · 6 幕</div>
+    <div class="prog"><i data-key="wb-learn:sglang-request-timeline" data-total="7"></i></div>
+    <div class="pstat" data-stat="wb-learn:sglang-request-timeline">尚未开始</div>
+    <a class="go" href="sglang-request-timeline.html">开始阅读 →</a>
+  </div>
+
+</div>
+
+<!-- ============================================ -->
+<h2><span class="n">05</span>怎么用这份材料</h2>
+
+<p>想检查自己能否读懂一条真实请求，可以按下面的顺序练习。</p>
+
+<ul>
+  <li><b>「先猜一猜」卡片</b>——读到关键设计前，先选一个你觉得对的答案，再展开点评。
+      <span class="dim">如果猜错了，记下自己忽略的条件。</span></li>
+  <li><b>幕末「自测」</b>——每幕两个问题，答案默认折叠。<b>先在心里（或纸上）答一遍再展开</b>。
+      <span class="dim">只「看一遍答案」等于没做，这是流畅性错觉最典型的陷阱。</span></li>
+  <li><b>「这一幕我懂了」</b>——每幕末尾的勾选，存本机。下次回来从没勾的那一幕继续，不用重读。</li>
+  <li><b>「三个实验」</b>——在每页的动手实验里，先记下配置，再比较两组的测量结果。
+      <span class="dim">最后用排查题练习如何从现象找到下一步要查的指标。</span></li>
+</ul>
+
+<div class="note tip">最短的有效用法：<b>先读完本页 01 那张表，再去读任意一页</b>。
+  读的时候只盯一件事——「这一页对第 ③ 个问题（CPU 怎么不挡 GPU）的答案是什么」。
+  带着一个具体问题读，比从头顺读记得牢得多。</div>
+
+<footer>
+  三页依据三个仓库（vLLM、llama.cpp、SGLang）的源码结构分析绘制；正文中的源码链接按各页标注的版本组织，另标为上游的链接指向持续更新的实现。
+  时间数值为量级示意，真实耗时取决于模型规模、提示词长度、批量与硬件——请以各自的 benchmark 工具实测为准。
+</footer>
+
+</div>
+
+<script>
+/* 返回首页或切换标签后更新学习进度 */
+function refreshProgress(){
+  var items = document.querySelectorAll('[data-key]');
+  Array.prototype.forEach.call(items, function(el){
+    var key = el.getAttribute('data-key');
+    var total = parseInt(el.getAttribute('data-total'), 10) || 7;
+    var done = 0;
+    try {
+      var st = JSON.parse(localStorage.getItem(key) || '{}');
+      for (var k in st) { if (st[k]) done++; }
+    } catch(e){}
+    if (el.tagName === 'I') {
+      el.style.width = Math.round(done / total * 100) + '%';
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-stat]'), function(el){
+    var key = el.getAttribute('data-stat');
+    var done = 0;
+    try {
+      var st = JSON.parse(localStorage.getItem(key) || '{}');
+      for (var k in st) { if (st[k]) done++; }
+    } catch(e){}
+    if (done === 0) { el.textContent = '尚未开始'; }
+    else if (done >= 7) { el.innerHTML = '<b>已完成 ✓</b> · 7/7 节'; }
+    else { el.innerHTML = '<b>' + done + '/7</b> 节已掌握'; }
+  });
+}
+refreshProgress();
+window.addEventListener('pageshow',refreshProgress);
+window.addEventListener('storage',refreshProgress);
+window.addEventListener('focus',refreshProgress);
+</script>
+<script>
+/* ==== 第七轮统一补丁 ==== */
+(function(){
+  'use strict';
+  /* 甘特图：位置指示条 + 鼠标拖动平移 + 点击色条后把详情带进视野 */
+  Array.prototype.forEach.call(document.querySelectorAll('.gantt-scroll'), function(sc){
+    if (sc.getAttribute('data-pan') === '1') return;
+    sc.setAttribute('data-pan', '1');
+
+    var swipe = document.createElement('div');
+    swipe.className = 'gantt-swipe';
+    swipe.innerHTML = '<span class="hint-a">← 左右拖动 / 横向滚动，查看完整时间线 →</span>' +
+      '<span class="track"><i class="thumb"></i></span>';
+    sc.parentNode.insertBefore(swipe, sc.nextSibling);
+
+    var thumb = swipe.querySelector('.thumb');
+    var hint = swipe.querySelector('.hint-a');
+    function sync(){
+      var maxW = sc.scrollWidth - sc.clientWidth;
+      swipe.style.display = maxW > 8 ? 'flex' : 'none';
+      if (maxW <= 8) return;
+      var w = Math.max(14, sc.clientWidth * sc.clientWidth / sc.scrollWidth);
+      var left = (sc.scrollLeft / maxW) * (sc.clientWidth - w);
+      thumb.style.width = w + 'px';
+      thumb.style.left = left + 'px';
+      hint.textContent = sc.scrollLeft < 6
+        ? '← 左右拖动 / 横向滚动，查看完整时间线 →'
+        : (sc.scrollLeft >= maxW - 6 ? '← 已到最右端，拖回起点看并发段' : '← 继续向右拖动，后面还有事件');
+    }
+    sc.addEventListener('scroll', sync, {passive:true});
+    window.addEventListener('resize', sync);
+    sync();
+    setTimeout(sync, 400);
+    if (window.ResizeObserver) { try { new ResizeObserver(sync).observe(sc); } catch (e) {} }
+
+    var down = false, moved = false, sx = 0, sl = 0;
+    sc.addEventListener('pointerdown', function(e){
+      if (e.button !== 0 || e.pointerType === 'touch') return;
+      down = true; moved = false; sx = e.clientX; sl = sc.scrollLeft;
+      sc.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', function(e){
+      if (!down) return;
+      var dx = e.clientX - sx;
+      if (Math.abs(dx) > 4) moved = true;
+      if (moved) sc.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', function(){
+      if (down) { down = false; sc.classList.remove('dragging'); }
+    });
+    sc.addEventListener('click', function(e){
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+  });
+
+  /* 色条详情展开后滚进视野（面板在图下方，窄屏上不然要自己找） */
+  Array.prototype.forEach.call(document.querySelectorAll('.evt-detail'), function(d){
+    if (d.getAttribute('data-watch') === '1') return;
+    d.setAttribute('data-watch', '1');
+    new MutationObserver(function(){
+      if (d.classList.contains('on')) d.scrollIntoView({block:'nearest', behavior:'smooth'});
+    }).observe(d, {attributes:true, attributeFilter:['class']});
+  });
+
+  /* 外链统一新窗口打开，避免读者在源码站里弄丢教程 */
+  function fixLinks(root){
+    var list = (root || document).querySelectorAll('a[href^="http"]');
+    Array.prototype.forEach.call(list, function(a){
+      if (!a.target) a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    });
+  }
+  fixLinks(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      Array.prototype.forEach.call(m.addedNodes || [], function(n){
+        if (n.nodeType === 1) fixLinks(n);
+      });
+    });
+  }).observe(document.body, {childList:true, subtree:true});
+})();
+</script>
+
+<script>
+(function(){
+  const $ = id => document.getElementById('sim-' + id);
+  const engines = [
+    ['vllm', 'vLLM', '16 token 整块'],
+    ['llamacpp', 'llama.cpp', '同 slot 复用'],
+    ['sglang', 'SGLang', '树上逐 token 匹配']
+  ];
+  function simulate(engine, count, length, prefix, warm) {
+    const batches = [];
+    let elapsed = 0, reused = 0;
+    for (let first = 0; first < count; first += 4) {
+      const size = Math.min(4, count - first);
+      let hits = prefix * size;
+      if (engine === 'vllm') hits = Math.floor(prefix / 16) * 16 * size;
+      if (engine === 'llamacpp' && !warm && first === 0) hits = prefix;
+      const prefill = 8 + (size * length - hits) / 8;
+      const decode = 31 * (8 + 2 * size);
+      const ttft = elapsed + prefill;
+      batches.push({first, size, hits, prefill, decode, ttft});
+      elapsed = ttft + decode;
+      reused += hits;
+    }
+    return {batches, reused, elapsed, last:batches[batches.length-1].ttft,
+            rate:count * 32000 / elapsed};
+  }
+  function render(){
+    const [count,length,percent] = ['n','l','h'].map(key => Number($(key).value));
+    const warm = $('w').checked;
+    const prefix = Math.floor(length * percent / 100);
+    const values = [count, length + ' tok', percent + '%'];
+    document.querySelectorAll('#sim output').forEach((o,i) => o.value = values[i]);
+    const data = engines.map(([key]) => simulate(key, count, length, prefix, warm));
+    const axis = Math.ceil(Math.max(...data.map(r=>r.elapsed)) / 100) * 100;
+    $('scale').innerHTML = [0, .25, .5, .75, 1].map(x=>'<span style="left:'+x*100+'%">'+x*axis+(x===1?' ms':'')+'</span>').join('');
+    $('rows').innerHTML = data.map(({batches,reused,last,rate},i)=>{
+      const [key,title,kind] = engines[i];
+      const bars = batches.map((b,j)=>[b.prefill,b.decode].map((t,k)=>
+        '<i style="width:'+t/axis*100+'%" title="第 '+(j+1)+' 批 · '+(k?'生成':'预填充')+' '+t.toFixed(1)+' ms"></i>').join('')).join('');
+      return '<div class="sim-title"><a href="'+key+'-request-timeline.html#lab">'+title+' ↗</a> '+kind+
+        '<div class="sim-stats"><span>复用 <strong>'+reused+' tok</strong></span><span>末批首 token <strong>'+
+        last.toFixed(1)+' ms</strong></span><span>总吞吐 <strong>'+rate.toFixed(1)+' tok/s</strong></span></div></div>'+
+        '<div class="sim-track" aria-hidden="true">'+bars+'</div>';
+    }).join('');
+    $('breakdown').innerHTML = data.map((row,i)=>'<p><b>'+engines[i][1]+'</b> · 共 '+row.elapsed.toFixed(1)+' ms<br>'+
+      row.batches.map(b=>'R'+(b.first+1)+(b.size>1?'–R'+(b.first+b.size):'')+'　复用 '+b.hits+' token，预填充 '+
+        b.prefill.toFixed(1)+' ms，生成 '+b.decode+' ms，首 token 在 '+b.ttft.toFixed(1)+' ms 到达。').join('<br>')+'</p>').join('');
+    const lost = data[2].reused-data[1].reused;
+    $('note').textContent = '每条输入有 '+prefix+' 个可复用 token，按 16 个一块能命中 '+Math.floor(prefix/16)*16+' 个。'+
+      (lost ? '首批只有一个 slot 预热，另外 '+(Math.min(count,4)-1)+' 条请求共需多算 '+lost+' 个 token。' :
+      '当前 slot 和树形缓存的复用量相同。')+(count>4?'后 '+(count-4)+' 条请求需要等第一批结束。':'所有请求都在第一批。');
+  }
+  ['n','l','h','w'].forEach(key=>$(key).addEventListener('input',render));
+  $('reset').addEventListener('click',()=>{
+    ['n','l','h'].forEach(key=>$(key).value=$(key).defaultValue);
+    $('w').checked=false;
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
