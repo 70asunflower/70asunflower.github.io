@@ -321,3 +321,7 @@ processor-performance-evaluation-guide:
 soc-chip-design-hierarchy-guide:
   title: "From System Requirements to Silicon"
   summary: "I follow a five-stage RISC-V core through the layers of SoC design, from behavioral models and microarchitecture through RTL, gates, transistors and physical layout."
+
+chip-ip-types-glossary:
+  title: "Chip IP Types: A Glossary"
+  summary: "From soft, firm and hard cores to digital and physical IP, PHYs, SerDes, foundation IP and the vendors behind them, a structured guide to the IP terms used in SoC design."
