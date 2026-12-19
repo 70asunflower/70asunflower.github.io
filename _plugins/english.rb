@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'cgi'
+
 # Chinese posts own the URLs, dates and taxonomy. English copy is keyed by filename slug.
 module Jekyll
   class EnglishEdition < Generator
@@ -34,7 +36,11 @@ module Jekyll
       pairs = site.pages.filter_map do |page|
         [page.data['original'], page.url] if page.data['lang'] == 'en' && page.data['original']
       end
-      @en['links'] = pairs.to_h
+      # Archives may expose a percent-encoded URL while Liquid uses the decoded path.
+      @en['links'] = pairs.each_with_object({}) do |(path, target), links|
+        links[path] = target
+        links[path.split('/', -1).map { |part| CGI.escape(part) }.join('/')] = target
+      end
     end
 
     private

@@ -56,7 +56,9 @@
     </div>
 
     {% assign english_url = site.data.en.links[page.url] %}
-    {% if page.layout == 'tag' %}
+    {% if page.layout == 'category' and site.data.en.categories[page.title] %}
+      {% assign english_url = '/en/categories/' | append: site.data.en.categories[page.title].slug | append: '/' %}
+    {% elsif page.layout == 'tag' %}
       {% assign tag = site.data.en.tags[page.title] | default: page.title %}
       {% assign english_url = '/en/tags/#' | append: tag %}
     {% endif %}
