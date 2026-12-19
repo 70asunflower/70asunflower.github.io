@@ -1593,3 +1593,15 @@ body:not([data-view="landing"]) .g-nav,
 .lb-media-box.is-live-playing .lb-live-video {
   opacity: 1;
 }
+
+.g-nav-links #gallery-language { display: inline-flex; white-space: nowrap; }
+@media (max-width: 880px) {
+  .g-nav-inner { grid-template-columns: 1fr auto; }
+  .g-brand { display: none; }
+}
+@media (max-width: 460px) {
+  .g-nav-inner { gap: 4px; padding-inline: 12px; }
+  .g-nav-links { gap: 2px; }
+  .g-nav-links .g-nav-btn, .g-nav-links #gallery-language { padding-inline: 6px; }
+  html[lang="en"] .tk-seg-btn, html[lang="en"] .tk-ctrl-btn { padding-inline: 7px; }
+}

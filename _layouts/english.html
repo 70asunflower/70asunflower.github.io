@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo title=false %}
+  <title>{{ page.title | escape }}{% unless page.section == 'home' %} · Fu Qilin{% endunless %}</title>
+  <link rel="icon" href="{{ '/assets/img/favicons/favicon.svg' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/jekyll-theme-chirpy.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/lib/fonts/main.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/lib/fontawesome-free/css/all.min.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/english.css' | relative_url }}">
+  <script src="{{ '/assets/js/dist/theme.min.js' | relative_url }}"></script>
+  <script defer src="{{ '/assets/js/english.js' | relative_url }}"></script>
+  {% if jekyll.environment == 'production' and site.analytics.goatcounter.id %}
+    <script data-goatcounter="https://{{ site.analytics.goatcounter.id }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+  {% endif %}
+</head>
+<body class="english">
+  {% assign en = site.data.en %}
+  {% assign recent = en.entries | where: 'recent', true %}
+  {% assign navigation = 'home,categories,tags,archives,gallery,about' | split: ',' %}
+  {% assign icons = 'house,layer-group,tags,box-archive,camera,circle-info' | split: ',' %}
+  {% capture menu %}
+    {% for tab in navigation %}
+      {% assign path = '/en/' %}
+      {% unless tab == 'home' %}{% assign path = path | append: tab | append: '/' %}{% endunless %}
+      <a href="{{ path | relative_url }}"{% if page.section == tab or page.section == 'category' and tab == 'categories' %} aria-current="page"{% endif %}>
+        <i class="fas fa-{{ icons[forloop.index0] }} fa-fw" aria-hidden="true"></i>{{ tab | capitalize }}
+      </a>
+    {% endfor %}
+  {% endcapture %}
+  <aside class="en-sidebar" data-pagefind-ignore>
+    <a class="en-profile" href="{{ '/en/' | relative_url }}">
+      <img src="{{ site.avatar | relative_url }}" width="110" height="110" alt="">
+      <strong>Fu Qilin</strong>
+    </a>
+    <p>AI · Chips · Systems · Books</p>
+    <nav aria-label="Main">{{ menu }}</nav>
+    <div class="contacts">
+      <a href="https://github.com/{{ site.github.username }}" aria-label="GitHub"><i class="fab fa-github"></i></a>
+      <a href="mailto:{{ site.social.email }}" aria-label="Email"><i class="fas fa-envelope"></i></a>
+      <button type="button" id="en-theme" aria-label="Toggle light and dark mode"><i class="fas fa-circle-half-stroke"></i></button>
+    </div>
+  </aside>
+  <div class="en-body">
+    <header class="en-top" data-pagefind-ignore>
+      <details class="en-mobile">
+        <summary aria-label="Menu"><i class="fas fa-bars"></i></summary>
+        <nav aria-label="Mobile">{{ menu }}</nav>
+      </details>
+      <a href="{{ '/en/' | relative_url }}">Fu Qilin</a>
+      {% unless page.section == 'home' %}<span>/</span><span>{{ page.section | capitalize }}</span>{% endunless %}
+      <a class="en-switch" href="{{ page.original | relative_url }}" lang="zh-CN" hreflang="zh-CN">中文</a>
+      {% unless page.section == 'archives' %}
+        <form action="{{ '/en/archives/' | relative_url }}" role="search">
+          <input name="q" type="search" aria-label="Search articles" placeholder="Search articles">
+        </form>
+        <a class="en-mobile" href="{{ '/en/archives/' | relative_url }}" aria-label="Search articles"><i class="fas fa-search"></i></a>
+      {% endunless %}
+    </header>
+    <main id="main">
+      {% unless page.section == 'home' %}<h1>{{ page.title | escape }}</h1>{% endunless %}
+      {% case page.section %}
+        {% when 'home' %}
+          {% include en/home.html %}
+        {% when 'about' %}
+          {% include en/about.html %}
+        {% when 'categories' %}
+          {% include en/categories.html %}
+        {% when 'category' %}
+          <p>{{ page.description }}</p>
+          {% include en/list.html entries=page.members %}
+        {% when 'archives' %}
+          <input type="search" id="filter-articles" placeholder="Search titles, summaries and tags" aria-label="Search titles, summaries and tags">
+          <p class="en-count" role="status">{{ en.entries.size }} articles</p>
+          {% include en/list.html entries=en.entries %}
+        {% when 'tags' %}
+          <div class="en-tags">
+            {% for topic in en.topics %}
+              <a href="#{{ topic[0] }}">{{ topic[0] }} <small>{{ topic[1].size }}</small></a>
+            {% endfor %}
+          </div>
+          {% for topic in en.topics %}
+            <section id="{{ topic[0] }}" class="en-topic">
+              <h2>{{ topic[0] }}</h2>
+              {% for item in topic[1] %}<a href="{{ item.url | relative_url }}">{{ item.title | escape }}</a>{% endfor %}
+            </section>
+          {% endfor %}
+        {% when 'summary' %}
+          {% assign item = page.entry %}
+          <article data-pagefind-body>
+            <div class="byline">
+              <time datetime="{{ item.date | date_to_xmlschema }}">{{ item.date | date: '%b %-d, %Y' }}</time> ·
+              <a href="{{ item.category_url | relative_url }}">{{ item.label }}</a>
+            </div>
+            <p class="en-summary">{{ item.summary | escape }}</p>
+            <div class="en-actions">
+              <a href="{{ item.original | relative_url }}" hreflang="zh-CN">Read the Chinese original</a>
+              <a href="https://translate.google.com/translate?sl=zh-CN&amp;tl=en&amp;u={{ item.original | absolute_url | url_encode }}" target="_blank" rel="noopener noreferrer">Translate full article <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            </div>
+            <p class="en-note">Google Translate opens in a new tab. Please check technical terms against the original.</p>
+            <div class="en-tags">
+              {% for tag in item.tags %}<a href="{{ '/en/tags/' | relative_url }}#{{ tag }}">{{ tag }}</a>{% endfor %}
+            </div>
+          </article>
+          {% assign related = en.entries | where: 'category', item.category | where_exp: 'other', 'other.url != item.url' %}
+          {% if related.size > 0 %}
+            <h2><a href="{{ item.category_url | relative_url }}">More in {{ item.label }} →</a></h2>
+            {% include en/list.html entries=related limit=3 %}
+          {% endif %}
+      {% endcase %}
+      <footer>© {{ site.time | date: '%Y' }} Fu Qilin</footer>
+    </main>
+    <aside class="en-panel" data-pagefind-ignore>
+      <h2>Recent posts</h2>
+      {% for item in recent limit:5 %}<a href="{{ item.url | relative_url }}">{{ item.title | escape }}</a>{% endfor %}
+      <h2>Popular tags</h2>
+      <div class="en-tags">
+        {% for tag in en.popular %}<a href="{{ '/en/tags/' | relative_url }}#{{ tag }}">{{ tag }}</a>{% endfor %}
+      </div>
+    </aside>
+  </div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+cities:
+  shenzhen: From Mount Wutong and Meishajian to the coast at Dongchong, Xichong and Qianhai Bay.
+  hong-kong: The MacLehose Trail, Dragon’s Back and the shores of Tap Mun.
+  huizhou: A ridge walk across Dananshan in Huidong.
+  shanghai: Woodland paths in Gongqing Forest Park.
+photos:
+  coast-walk:
+    title: Coastal Ridge
+    location: Shenzhen · Dongchong to Xichong
+    caption: From the ridge, I looked out over the sea. A quiet breeze blew in under a grey sky.
+tracks:
+  dadingling-greenway:
+    name: Dadingling Greenway Loop
+    start: Dadingling Greenway
+    end: Dadingling Greenway
+  dananshan-hike:
+    name: Dananshan Traverse
+    start: Xiangnan Road, Nanshan
+    end: Guishan Road, Shekou
+  dongxichong:
+    name: Dongchong to Xichong Coastal Trail
+    start: Dongchong
+    end: Xichong Gate 4
+  dragons-back:
+    name: Dragon’s Back and Shek O
+    start: To Tei Wan
+    end: Shek O
+  gongqing-forest-park:
+    name: Gongqing Forest Park Walk
+    start: Gongqing Forest Park
+    end: Jungong Road
+  hongqiao-park:
+    name: Hongqiao Park Loop
+    start: Hongqiao Park
+    end: Hongqiao Park
+  huizhou-dananshan:
+    name: Huidong Dananshan Traverse
+    start: Nanshan Village
+    end: Dawang Temple
+  maclehose-sec2:
+    name: MacLehose Trail, Section 2
+    start: High Island Reservoir East Dam
+    end: Sai Kung
+  maluanshan-meishajian:
+    name: Maluanshan to Meishajian
+    start: Maluanshan Country Park
+    end: Hong’anwei, Yantian
+  meilin-yinhushan:
+    name: Meilin to Yinhu Mountain
+    start: Meilin Yicun
+    end: Futian River Greenway
+  qianhai-bay-walk:
+    name: Qianhai Bay Greenway
+    start: Bao’an Waterfront Plaza
+    end: Qianhai Stone Park
+  shekou-taiziwan:
+    name: Shekou Waterfront Walk
+    start: Gongyuan Road, Shekou
+    end: Prince Bay
+  tap-mun:
+    name: Tap Mun Island Walk
+    start: Tap Mun Pier
+    end: Tap Mun Pier
+  victoria-harbour-walk:
+    name: Both Shores of Victoria Harbour
+    start: Mong Kok
+    end: Hung Hom
+  wutong-mountain:
+    name: Mount Wutong Traverse
+    start: Wutong Mountain South Station
+    end: Yantian
+  xianhu-donghu:
+    name: Fairy Lake Botanical Garden to Cuizhu
+    start: Xianhu Road
+    end: Cuizhu

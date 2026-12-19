@@ -1,0 +1,32 @@
+分布式计算:
+  slug: distributed-computing
+  label: Distributed Computing
+  description: Data centers, network topology and distributed systems.
+科研及方法论:
+  slug: research
+  label: Research Methods
+  description: From choosing a topic to designing experiments and writing papers.
+Memo:
+  slug: notes
+  label: Technical Notes
+  description: AI inference, chips and computer architecture.
+Books:
+  slug: books
+  label: Reading Notes
+  description: Ideas from books that stayed with me.
+My_products:
+  slug: projects
+  label: Projects
+  description: Tools I’ve built, design choices and how to use them.
+Tutorial:
+  slug: tutorials
+  label: Tutorials
+  description: Building websites, backing up files and evaluating models.
+工程实践:
+  slug: engineering
+  label: Engineering
+  description: Working with AI agents and parametric 3D models.
+数字IC:
+  slug: digital-ic
+  label: Digital IC Design
+  description: From transistors to CMOS logic gates.

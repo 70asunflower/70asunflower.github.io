@@ -1,0 +1,12 @@
+<div class="home-categories">
+  {% for cat in en.sections %}
+    {% if cat.count == 0 %}{% continue %}{% endif %}
+    <a class="category" href="{{ cat.url | relative_url }}" style="--dot:{{ cat.color }}">
+      <div class="category-body">
+        <div class="category-head"><strong>{{ cat.label }}</strong><small>{{ cat.count }}</small></div>
+        <p>{{ cat.description }}</p>
+      </div>
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </a>
+  {% endfor %}
+</div>

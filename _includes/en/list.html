@@ -1,0 +1,12 @@
+{% assign maximum = include.limit | default: include.entries.size %}
+{% for entry in include.entries limit:maximum %}
+  <a class="article-link" href="{{ entry.url | relative_url }}" data-tags="{{ entry.tags | join: ' ' | escape }}">
+    <h3>{{ entry.title | escape }}</h3>
+    <p>{{ entry.summary | escape }}</p>
+    <div class="byline">
+      <i class="far fa-calendar" aria-hidden="true"></i>
+      <time datetime="{{ entry.date | date_to_xmlschema }}">{{ entry.date | date: '%b %-d, %Y' }}</time>
+      <span style="--accent:{{ entry.color }}">{{ entry.label }}</span>
+    </div>
+  </a>
+{% endfor %}

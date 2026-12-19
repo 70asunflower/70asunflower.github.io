@@ -1,0 +1,33 @@
+<div class="en-photo shimmer">
+  <img src="{{ '/assets/img/about-coast.webp' | relative_url }}" alt="Fu Qilin on the coast" width="1024" height="682">
+</div>
+<p>Hi, I’m Fu Qilin (付琦麟). I’m working toward a master’s degree in electronic information in Shanghai. I’m especially interested in AI, computer architecture and computing in space.</p>
+<p>I learn best by building things. This is where I keep my reading notes, write about engineering problems and share the tools I make along the way.</p>
+<div class="contacts">
+  <a href="https://github.com/{{ site.github.username }}"><i class="fab fa-github"></i>GitHub</a>
+  <a href="mailto:{{ site.social.email }}"><i class="fas fa-envelope"></i>Email</a>
+  <a href="{{ '/en/gallery/' | relative_url }}">Gallery <i class="fas fa-arrow-right"></i></a>
+</div>
+<h2>Education</h2>
+{% for school in site.data.en.education %}
+  <div class="en-school">
+    <img src="{{ school.logo | relative_url }}" alt="" width="56" height="56">
+    <div>
+      <strong>{{ school.name }}</strong>
+      <div>{{ school.program }}</div>
+      <small>{{ school.period }}</small>
+    </div>
+  </div>
+{% endfor %}
+<h2>Experience</h2>
+<strong>Freelance developer</strong> · 2024–present
+<p>Full-stack development, AI workflows and automation tools.</p>
+<h2>Open-source projects</h2>
+{% for project in site.data.projects %}
+  {% assign stats = site.data.projects_stats[project.repo] %}
+  <a class="article-link" href="https://github.com/{{ project.repo }}">
+    <h3>{{ project.name }} <i class="fab fa-github"></i></h3>
+    <p>{{ project.desc_en }}</p>
+    {% if stats %}<div class="byline">{{ stats.stars }} stars · Updated {{ stats.pushed_at }}</div>{% endif %}
+  </a>
+{% endfor %}

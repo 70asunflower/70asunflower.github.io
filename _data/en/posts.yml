@@ -1,0 +1,323 @@
+personal-homepage-from-zero-to-one:
+  title: "Building a Personal Site with Jekyll, GitHub Pages and an AI Agent"
+  summary: "I walk through the files behind a static site, choosing a theme, working with an AI agent and publishing the result on GitHub Pages."
+
+chatshot-capture-ai-chat-as-beautiful-screenshots:
+  title: "ChatShot Turns AI Conversations into Screenshots"
+  summary: "Select individual replies and stitch them into a single image. My browser extension preserves code, tables and equations across nine chat platforms."
+
+the-almanack-of-naval-ravikant-reading-notes:
+  title: "Reading The Almanack of Naval Ravikant"
+  summary: "My notes on how Naval thinks about wealth, happiness and the principles that guide everyday decisions."
+
+the-dirty-life-reading-notes:
+  title: "Reading The Dirty Life"
+  summary: "I wrote these notes in my first year of college, wondering how a busy life on a farm could leave room for contentment, companionship and love."
+
+gpu-idle-secret-behind-ai-conversations:
+  title: "Why GPUs Sit Idle During AI Chats"
+  summary: "Latency targets, competing prefill and decode workloads, and synchronized batches can all leave GPUs waiting. I trace three generations of fixes."
+
+semiconductor-economics-ai-chip-landscape:
+  title: "The Economics of Semiconductors and AI Chips"
+  summary: "Why do training and inference favor different hardware? I look at memory bandwidth per core, market concentration and the roles of inference frameworks and engines."
+
+ai-inference-era-logic-reconstruction:
+  title: "How Inference Changes the Economics of AI"
+  summary: "Cloud pricing and the physical limits of SRAM and DRAM help explain why chip designers are pursuing three different approaches to inference."
+
+from-chatbot-to-agentic-ai:
+  title: "From Chatbots to AI Agents"
+  summary: "When an agent takes on a whole task, the division of work between CPUs and GPUs changes. So does the case for charging per token."
+
+from-storage-pricing-to-ai-bubble:
+  title: "Memory Prices and the AI Investment Cycle"
+  summary: "I follow rising HBM costs through cloud prices and specialist GPU providers to ask when AI investments might pay off in 2026 and 2027."
+
+from-token-to-chip-inference-efficiency:
+  title: "From Tokens to Chips"
+  summary: "A shift from monthly subscriptions to task pricing puts a premium on inference efficiency. What does that mean for NVIDIA and Chinese chipmakers?"
+
+cpu-market-to-ai-computing-landscape:
+  title: "What the CPU Market Tells Us About AI Hardware"
+  summary: "I compare Google’s TPU strategy, AMD’s legacy and the different ways training and inference depend on CUDA."
+
+from-hardware-philosophy-to-ecosystem-moat:
+  title: "The Long Bets Behind Chip Design"
+  summary: "A chip team has to commit years before launch. I compare how startups and established vendors make those bets and how NVIDIA’s software ecosystem shapes the odds."
+
+from-demand-insight-to-ecosystem-game:
+  title: "How Customer Needs Shape a Chip Roadmap"
+  summary: "Qualcomm’s flagship strategy illustrates the compromises behind a product roadmap and the risks of serving a narrow market."
+
+hong-kong-retail-observation:
+  title: "Shopping in Hong Kong"
+  summary: "Why do country-themed supermarkets and Donki thrive here? A box of See’s Candies offers a clue about what shoppers pay for in different markets."
+
+career-choice-ecosystem-game-cognitive-framework:
+  title: "Choosing a Career and Evaluating an Industry"
+  summary: "I look at who sets the standards, where the profits land and when a checklist falls short as a guide to career decisions."
+
+ai-chip-design-frontier-dialogue-notes:
+  title: "Jeff Dean and Bill Dally on AI Chip Design"
+  summary: "Notes from their conversation on latency, sparse models, TPU design, interconnects and the role AI can play in designing chips."
+
+dataflow-architecture-chip-deep-dive:
+  title: "How Dataflow Processors Work"
+  summary: "What if an operation ran as soon as its inputs arrived? I compare static and dynamic dataflow designs with the way GPUs schedule work."
+
+on-policy-distillation-deep-dive:
+  title: "On-Policy Distillation in Practice"
+  summary: "How a student model learns from feedback on its own outputs, where this fits into LLM post-training and what gets expensive at scale."
+
+quantitative-trading-intro-lecture-notes:
+  title: "A First Look at Quantitative Trading"
+  summary: "I follow a signal from an alpha model through execution and explore how generative models can help teams stress-test strategies."
+
+llm-direction-self-assessment-guide:
+  title: "Choosing an LLM Research Topic"
+  summary: "A self-assessment worksheet for narrowing down research directions by available resources, practical constraints and personal interests."
+
+computer-architecture-forest-guide:
+  title: "A Field Guide to Computer Architecture"
+  summary: "For new graduate students, a map of the problems each branch tackles, the trade-offs it faces and the papers worth reading first."
+
+llm-survey-overview:
+  title: "A Map of LLM Research"
+  summary: "Eleven research directions across pretraining, post-training, inference and deployment, with an overview of how they fit together."
+
+free-gpu-resources:
+  title: "Where to Find Free GPU Compute"
+  summary: "A July 2026 roundup of hosted notebooks, developer plans, AMD options and research or startup credits, including platforms accessible from China."
+
+why-new-chips-need-new-operator-work:
+  title: "Why New GPUs Need New Kernels"
+  summary: "From Ampere to Hopper to Blackwell, changes in GPU architecture keep moving the target for a fast implementation of the same operator."
+
+why-model-vendors-build-inference-chips:
+  title: "Why Model Developers Build Inference Chips"
+  summary: "I work backward from model behavior, traffic, latency targets and cost to the compute and memory needs of prefill and decode."
+
+4-3-2-3-tracing-tools:
+  title: "4.3.2.3 Tracing tools"
+  summary: "A trace follows a request across services, showing which calls run in parallel and which delays add up along the critical path."
+
+4-3-2-4-performance-tools:
+  title: "4.3.2.4 Performance tools"
+  summary: "Counters and profiles offer different views of a slow program. These notes look at how to connect a symptom to the code consuming resources."
+
+4-4-server-level-software:
+  title: "4.4 Server-level software"
+  summary: "How operating systems and the software running on each server manage local resources for applications spread across a cluster."
+
+5-1-3-data-center-taxonomy-tiers:
+  title: "5.1.3 Data center taxonomy: Tiers"
+  summary: "Data center tiers describe how facilities cope with maintenance and equipment failure. The key differences lie in redundancy and distribution paths."
+
+5-1-4-cloud-and-ai-implications-for-data-center-design:
+  title: "5.1.4 Cloud and AI implications for data center design"
+  summary: "Cloud workloads and dense AI clusters put different demands on power delivery, cooling and the layout of a facility."
+
+5-1-data-center-infrastructure-basics:
+  title: "5.1 Data center infrastructure basics"
+  summary: "A tour of the physical infrastructure that keeps servers running, from incoming power and backup systems to heat removal."
+
+6-1-2-1-a-model-to-reason-about-scale-up-versus-scale-out:
+  title: "6.1.2.1 A model to reason about scale-up versus scale-out"
+  summary: "A simple model weighs the benefit of a more powerful machine against the cost of splitting work across more machines."
+
+6-1-2-2-granularity-of-scale-out-brawny-versus-wimpy-cores:
+  title: "6.1.2.2 Granularity of scale-out: Brawny versus wimpy cores"
+  summary: "When does a fleet benefit from many small cores? The answer depends on parallelism, per-request latency and the cost of coordination."
+
+6-1-2-3-scale-up-vs-scale-out-for-accelerators:
+  title: "6.1.2.3 Scale-up vs scale-out for accelerators"
+  summary: "Larger accelerators and clusters of smaller devices put different demands on memory, interconnects and the way a workload is partitioned."
+
+6-1-wsc-building-blocks-and-design-considerations:
+  title: "6.1 WSC building blocks and design considerations"
+  summary: "An overview of how servers, racks, accelerators and networks fit together in a warehouse-scale computer."
+
+the-data-center-as-a-computer-ai-guide:
+  title: "Reading The Data Center as a Computer"
+  summary: "A chapter guide to my AI-assisted reading notes on warehouse-scale computing, from server software and facilities to accelerators and programmable infrastructure."
+
+6-2-1-server-hardware:
+  title: "6.2.1 Server hardware"
+  summary: "The main choices in a server design and how the balance of processors, memory and I/O changes with the workload."
+
+6-2-2-hardware-racks:
+  title: "6.2.2 Hardware racks"
+  summary: "A rack brings servers together under shared constraints on wiring, network bandwidth, power and cooling."
+
+6-2-3-individual-servers-as-distributed-systems:
+  title: "6.2.3 Individual servers as distributed systems"
+  summary: "Inside a single server, processors, accelerators and storage devices communicate over links with different costs, much like nodes in a cluster."
+
+6-3-2-1-tpus:
+  title: "6.3.2.1 TPUs"
+  summary: "Google’s Tensor Processing Units illustrate how a processor built around matrix operations can serve machine learning workloads."
+
+6-3-2-2-gpus:
+  title: "6.3.2.2 GPUs"
+  summary: "How GPU parallelism and memory bandwidth translate into throughput for large workloads, and what can leave that hardware underused."
+
+6-3-accelerators-and-custom-silicon:
+  title: "6.3 Accelerators and custom silicon"
+  summary: "Where specialized hardware earns its place in a data center and how designers weigh efficiency gains against flexibility."
+
+6-4-3-cluster-networking:
+  title: "6.4.3 Cluster networking"
+  summary: "How switches and links connect racks into a cluster, and why topology matters when many servers communicate at once."
+
+6-4-4-spine-less-networking:
+  title: "6.4.4 Spine-less networking"
+  summary: "What changes when a network dispenses with the conventional spine layer and connects groups of machines more directly?"
+
+6-4-5-optics-in-warehouse-scale-data-centers:
+  title: "6.4.5 Optics in warehouse-scale data centers"
+  summary: "Why optical links matter as data centers grow, and how distance, bandwidth and power shape the choice of interconnect."
+
+6-4-6-special-purpose-networks-6-4-7-wans:
+  title: "6.4.6 Special-purpose networks and 6.4.7 WANs"
+  summary: "A comparison of networks built for specialized traffic inside a facility and wide-area links that connect distant data centers."
+
+6-4-networking:
+  title: "6.4 Networking"
+  summary: "A guide to the different scales of data center networking, from links inside a cluster to connections between facilities."
+
+7-1-2-case-study-library-optimizations:
+  title: "7.1.2 Case study: Library optimizations"
+  summary: "Why a small speedup in a widely shared library can free up substantial resources across an entire fleet."
+
+7-1-3-case-study-platform-aware-scheduling:
+  title: "7.1.3 Case study: Platform-aware scheduling"
+  summary: "A scheduler can use differences between machine generations to match each workload with hardware that runs it efficiently."
+
+7-1-software-defined-servers:
+  title: "7.1 Software-defined servers"
+  summary: "How software changes the effective capacity of a fleet through shared code optimizations and decisions about where jobs run."
+
+7-2-software-defined-accelerators:
+  title: "7.2 Software-defined accelerators"
+  summary: "Compilers, runtimes and scheduling policies shape how much useful work applications get from specialized hardware."
+
+7-3-1-jupiter-topology-and-traffic-engineering-7-3-2-network-aware-scheduling:
+  title: "7.3.1 Jupiter traffic engineering and 7.3.2 Network-aware scheduling"
+  summary: "Google’s Jupiter network illustrates two ways to manage congestion through routing traffic and choosing where jobs run."
+
+7-3-software-defined-networks:
+  title: "7.3 Software-defined networks"
+  summary: "How a network controller uses a wider view of demand to allocate bandwidth and steer traffic across a data center."
+
+ai-chip-specs-precision-sparsity-compute:
+  title: "Reading an AI Chip Spec Sheet"
+  summary: "How to interpret precision, sparsity, compute units and model compression when comparing peak performance figures."
+
+container-server-three-part-collection:
+  title: "Containers, Servers and Why Docker Won’t Start"
+  summary: "Three failed setups led me to investigate namespaces, cgroups, permissions, layered filesystems and networking, all the way up to Kubernetes."
+
+choosing-journals-and-conferences-guide:
+  title: "Choosing a Journal or Conference"
+  summary: "A practical path from a shortlist of venues through submission, peer review, revisions and acceptance."
+
+contribution-research-innovation-judgment-guide:
+  title: "What Counts as a Research Contribution?"
+  summary: "Before writing a paper, identify what other researchers can learn from the work and check whether the evidence supports that claim."
+
+research-and-methodology:
+  title: "A Guide to Research Methods"
+  summary: "A reading path through my guides to finding a research gap, planning experiments, writing a paper and choosing a venue."
+
+what-is-academic-publishing:
+  title: "How Academic Publishing Works"
+  summary: "A guide to the people and institutions behind journal rankings, conference lists, impact factors, review decisions and open access."
+
+books:
+  title: "A Guide to My Reading Notes"
+  summary: "A collection of the ideas that stayed with me after closing each book, from the meaning of wealth to life on a farm."
+
+memo:
+  title: "A Guide to My Technical Notes"
+  summary: "Short observations on AI chips, the technology industry, papers I’ve read and questions I’m still working through."
+
+my-products:
+  title: "A Guide to My Projects"
+  summary: "The problems behind my small tools and open-source projects, the design choices I made and how to use them."
+
+thesis-mainline-design:
+  title: "Building a Coherent Thesis"
+  summary: "How to find a central research question, test whether the chapters support it and carry the argument from proposal to defense."
+
+tutorial:
+  title: "A Guide to My Tutorials"
+  summary: "Step-by-step projects you can try yourself, from publishing a personal site to backing up files and evaluating language models."
+
+writing-results-as-argument-guide:
+  title: "Turning Results into an Argument"
+  summary: "Map each claim to evidence, give every figure a purpose and revise the paper in passes so readers can check the argument."
+
+7-3-3-bandwidth-enforcer-7-3-4-b4-traffic-engineering:
+  title: "7.3.3 Bandwidth enforcement and 7.3.4 B4 traffic engineering"
+  summary: "How bandwidth limits and centralized traffic engineering work together to share scarce capacity across Google’s B4 network."
+
+7-3-5-ddos-attack-mitigation-7-3-6-what-s-next-for-sdn:
+  title: "7.3.5 DDoS mitigation and 7.3.6 The future of SDN"
+  summary: "A look at how programmable networks help operators protect services during traffic floods and where software-defined networking may go next."
+
+7-4-2-transparent-ssd-caching-7-4-3-trading-data-center-space-between-compute-and-storage-7-4-4-other-software-managed-hardware-optimizations:
+  title: "7.4.2–7.4.4 SSD caching and hardware allocation"
+  summary: "How transparent caching and a changing mix of storage and compute can make better use of limited data center space."
+
+7-4-software-defined-storage-7-4-1-storage-workload-diversity:
+  title: "7.4 Software-defined storage and 7.4.1 Storage workloads"
+  summary: "Storage workloads vary in access patterns, throughput and latency requirements. These notes explore how software can accommodate that diversity."
+
+7-5-2-software-defined-fleet:
+  title: "7.5.2 Software-defined fleet"
+  summary: "How operators manage machines of different generations as a fleet and adapt resource allocation as workloads change."
+
+7-5-software-defined-data-center-7-5-1-software-defined-power:
+  title: "7.5.1 Software-defined power"
+  summary: "Why a facility’s power budget matters to job scheduling and how software can distribute that budget across machines."
+
+7-6-self-driving-systems:
+  title: "7.6 Self-driving systems"
+  summary: "Monitoring, feedback and automated control can help a data center adapt to changing demand. Where should operators stay in the loop?"
+
+how-to-judge-novelty-literature-survey-guide:
+  title: "Has Someone Already Done This?"
+  summary: "Turn an idea into a searchable question, expand a seed set through citations and compare papers before making a claim about a research gap."
+
+experiment-credibility-four-qualifications:
+  title: "Can Your Experiment Support That Claim?"
+  summary: "Four checks for engineering experiments on a budget cover measurement, fair comparisons, the proposed mechanism and the limits of the result."
+
+cad-as-code-3d-parametric-modeling-web-review:
+  title: "CAD as Code with AI Agents and Browser-Based 3D Review"
+  summary: "I describe a workflow in which people specify design intent, agents build and test parametric geometry, and reviewers inspect a 3D model in the browser."
+
+transistors-to-logic-gates-cmos-guide:
+  title: "From Transistors to CMOS Logic Gates"
+  summary: "A three-step method for deriving complementary transistor networks, with NAND, NOR, AOI21 and a twelve-transistor XOR as examples."
+
+one-repo-five-agents:
+  title: "One Skills Repository for Five AI Agents"
+  summary: "I replaced duplicate skill folders with directory junctions. Finding 42 broken links taught me why checking the link type alone wasn’t enough."
+
+kopia-backup-tutorial-windows:
+  title: "Your First Kopia Backup on Windows"
+  summary: "An illustrated walkthrough of installation, repository setup, backup policies and a first snapshot, followed by three ways to restore files."
+
+perplexity-llm-metric-guide:
+  title: "What Perplexity Tells You About a Language Model"
+  summary: "I derive perplexity from loss, measure long texts with a sliding window and explain why scores from different tokenizers can mislead."
+
+processor-performance-evaluation-guide:
+  title: "Measuring Processor Performance"
+  summary: "A worked comparison of two CPUs connects benchmark selection, timing and statistics to memory behavior, power use and top-down bottleneck analysis."
+
+soc-chip-design-hierarchy-guide:
+  title: "From System Requirements to Silicon"
+  summary: "I follow a five-stage RISC-V core through the layers of SoC design, from behavioral models and microarchitecture through RTL, gates, transistors and physical layout."

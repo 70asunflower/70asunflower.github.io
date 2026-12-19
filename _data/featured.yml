@@ -1,19 +1,25 @@
 - title: "数据中心架构精读"
+  title_en: Data Center Architecture
+  desc_en: Reading The Data Center as a Computer, from network topology to accelerators.
   desc: "读《The Data Center as a Computer》，从网络拓扑到加速器。"
   icon: "fas fa-server"
   link: /posts/the-data-center-as-a-computer-ai-guide/
   count_from_category: 分布式计算
 - title: "科研与方法论"
+  title_en: Research Methods
+  desc_en: How do I check whether an idea is new or an experiment supports my claim?
   desc: "怎么判断选题有没有新意？怎样用实验结果支撑论文的观点？"
   icon: "fas fa-flask"
   link: /posts/research-and-methodology/
   count_from_category: 科研及方法论
 - title: "ChatShot"
+  desc_en: Turn selected AI replies into one image while keeping code, tables and equations intact.
   desc: "选中几段 AI 对话，拼成一张长图，保留代码、表格和公式的排版。"
   icon: "fab fa-chrome"
   link: https://github.com/70asunflower/ChatShot
   badge: 开源项目
 - title: "AI Learning Journey"
+  desc_en: My resources and notes on fine-tuning, quantizing and deploying language models.
   desc: "学习大模型微调、量化和推理部署时，我用过的资料和做的笔记。"
   icon: "fas fa-book-open"
   link: https://github.com/70asunflower/ai-learning-journey

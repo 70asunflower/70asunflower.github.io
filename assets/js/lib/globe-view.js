@@ -420,7 +420,7 @@ export function createGlobeView({ container, fallbackEl, albums }) {
       container.innerHTML = '';
       canvas = document.createElement('canvas');
       canvas.className = 'g-globe-canvas-2d';
-      canvas.setAttribute('aria-label', '午夜蓝矢量 3D 地球');
+      canvas.setAttribute('aria-label', document.documentElement.lang === 'en' ? 'Interactive globe' : '午夜蓝矢量 3D 地球');
       container.appendChild(canvas);
       ctx = canvas.getContext('2d');
       dotPattern = makeDotPattern(ctx);

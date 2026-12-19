@@ -1,0 +1,46 @@
+<section class="intro">
+  <div class="mascot shimmer" role="img" aria-label="Shin-chan"></div>
+  <div class="bio">
+    <h1>Hi, I’m <span>Fu Qilin</span></h1>
+    <p class="identity">I’m a master’s student in electronic information based in Shanghai.</p>
+    <p class="detail">I write about what I’m learning, the books I read and the tools I build.</p>
+    <div class="interests"><span>AI</span><span>Computer architecture</span><span>Space computing</span></div>
+    <div class="contacts">
+      <a href="https://github.com/{{ site.github.username }}"><i class="fab fa-github"></i>GitHub</a>
+      <a href="mailto:{{ site.social.email }}"><i class="fas fa-envelope"></i>Email</a>
+      <a href="{{ '/en/about/' | relative_url }}">About me<i class="fas fa-arrow-right"></i></a>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="section-head"><h2><i class="fas fa-star fa-fw"></i>Featured</h2></div>
+  <div class="works">
+    {% for work in site.data.featured %}
+      {% if work.count_from_category %}
+        {% assign category = en.categories[work.count_from_category] %}
+        {% assign href = '/en/categories/' | append: category.slug | append: '/' %}
+      {% else %}
+        {% assign href = work.link %}
+      {% endif %}
+      <a class="work" href="{{ href | relative_url }}">
+        <div class="work-top">
+          <i class="{{ work.icon }} fa-fw"></i>
+          <strong>{{ work.title_en | default: work.title | escape }}</strong>
+          {% if work.count_from_category %}<small>{{ site.categories[work.count_from_category].size }} posts</small>{% endif %}
+        </div>
+        <p>{{ work.desc_en | escape }}</p>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+<section id="latest">
+  <div class="section-head">
+    <h2><i class="fas fa-pen-fancy fa-fw"></i>Latest posts</h2>
+    <a href="{{ '/en/archives/' | relative_url }}" class="more">All posts<i class="fas fa-arrow-right"></i></a>
+  </div>
+  {% include en/list.html entries=recent limit=5 %}
+</section>
+<section>
+  <div class="section-head"><h2><i class="fas fa-layer-group fa-fw"></i>Categories</h2></div>
+  {% include en/categories.html %}
+</section>

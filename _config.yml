@@ -146,6 +146,7 @@ pwa:
     # shares the same domain name as the current website.
     deny_paths:
       - "/gallery/"
+      - "/en/gallery/"
       - "/assets/js/lib/"
 
 paginate: 10

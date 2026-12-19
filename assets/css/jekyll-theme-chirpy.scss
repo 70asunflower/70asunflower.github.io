@@ -117,3 +117,19 @@ html[data-bs-theme="dark"] {
   border-color: var(--brand-border);
   color: var(--brand);
 }
+
+#topbar .language-link {
+  flex: none;
+  padding: .35rem .6rem;
+  margin-inline: auto .6rem;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--text-muted-color);
+}
+#topbar .language-link:hover { color: var(--brand); }
+#topbar #breadcrumb { min-width: 0; }
+@media (max-width: 849px) {
+  #topbar-title { margin-left: auto; }
+  #topbar .language-link { margin-right: 0; }
+  #topbar:has(#search.d-flex) .language-link { display: none; }
+}

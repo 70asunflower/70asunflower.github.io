@@ -1,6 +1,8 @@
 /* Interactive Real-Map GPS Trail (MapLibre GL) + Linked Elevation Profile */
 import { loadMapLibre, buildMapStyle, setBasemapVisibility } from './maplibre-loader.js';
 
+const english = document.documentElement.lang === 'en';
+const label = (zh, en) => english ? en : zh;
 const trackCache = new Map();
 const activeCleanups = [];
 const activeMapPool = [];
@@ -98,18 +100,18 @@ function buildTrackCard(track) {
 
   const mapHost = document.createElement('div');
   mapHost.className = 'tk-map-host';
-  mapHost.setAttribute('aria-label', `${track.name} 交互式卫星徒步地图`);
+  mapHost.setAttribute('aria-label', `${track.name} ${label('交互式卫星徒步地图', 'interactive trail map')}`);
   mapWrap.appendChild(mapHost);
 
   const mapBar = document.createElement('div');
   mapBar.className = 'tk-map-controls';
   mapBar.innerHTML = `
-    <div class="tk-seg" role="group" aria-label="切换底图">
-      <button type="button" class="tk-seg-btn is-active" data-tk-mode="satellite">卫星</button>
-      <button type="button" class="tk-seg-btn" data-tk-mode="dark">暗黑</button>
+    <div class="tk-seg" role="group" aria-label="${label('切换底图', 'Map style')}">
+      <button type="button" class="tk-seg-btn is-active" data-tk-mode="satellite">${label('卫星', 'Satellite')}</button>
+      <button type="button" class="tk-seg-btn" data-tk-mode="dark">${label('暗黑', 'Dark')}</button>
     </div>
-    <button type="button" class="tk-ctrl-btn" data-tk-play>▶ 回放</button>
-    <button type="button" class="tk-ctrl-btn" data-tk-reset>全景</button>
+    <button type="button" class="tk-ctrl-btn" data-tk-play>${label('▶ 回放', '▶ Play')}</button>
+    <button type="button" class="tk-ctrl-btn" data-tk-reset>${label('全景', 'Fit')}</button>
   `;
   mapWrap.appendChild(mapBar);
 
@@ -119,24 +121,24 @@ function buildTrackCard(track) {
 
   const roundTrip = track.start && track.start === track.end;
   const routeMeta = [
-    roundTrip ? `${track.start}出发并返回` : track.start && track.end ? `${track.start} → ${track.end}` : '',
+    roundTrip ? `${track.start}${label('出发并返回', ' loop')}` : track.start && track.end ? `${track.start} → ${track.end}` : '',
     track.date || '',
   ].filter(Boolean).join(' · ');
 
   const head = document.createElement('div');
   head.className = 'tk-head';
-  head.innerHTML = `<span class="tk-kicker">徒步轨迹</span><h3 class="tk-title"></h3><p class="tk-route-meta"></p>`;
-  head.querySelector('.tk-title').textContent = track.name || '徒步路线';
+  head.innerHTML = `<span class="tk-kicker">${label('徒步轨迹', 'Hiking route')}</span><h3 class="tk-title"></h3><p class="tk-route-meta"></p>`;
+  head.querySelector('.tk-title').textContent = track.name || label('徒步路线', 'Hiking route');
   head.querySelector('.tk-route-meta').textContent = routeMeta;
   infoWrap.appendChild(head);
 
   const statsGrid = document.createElement('div');
   statsGrid.className = 'tk-stats';
   const statPairs = [
-    [track.distance_km ? `${track.distance_km} km` : '—', '里程'],
-    [track.elevation_gain_m != null ? `+${track.elevation_gain_m} m` : '—', '累计爬升'],
-    [track.max_elevation_m != null ? `${track.max_elevation_m} m` : '—', '最高海拔'],
-    [track.moving_duration || track.total_duration || '—', track.moving_duration ? '移动耗时' : '总耗时'],
+    [track.distance_km ? `${track.distance_km} km` : '—', label('里程', 'Distance')],
+    [track.elevation_gain_m != null ? `+${track.elevation_gain_m} m` : '—', label('累计爬升', 'Ascent')],
+    [track.max_elevation_m != null ? `${track.max_elevation_m} m` : '—', label('最高海拔', 'Max elevation')],
+    [track.moving_duration || track.total_duration || '—', track.moving_duration ? label('移动耗时', 'Moving time') : label('总耗时', 'Duration')],
   ];
   statPairs.forEach(([val, label]) => {
     const cell = document.createElement('div');
@@ -162,10 +164,10 @@ function buildTrackCard(track) {
   const elevHeader = document.createElement('div');
   elevHeader.className = 'tk-elev-head';
   const elevTitle = document.createElement('span');
-  elevTitle.textContent = '海拔剖面';
+  elevTitle.textContent = label('海拔剖面', 'Elevation profile');
   const elevReadout = document.createElement('span');
   elevReadout.className = 'tk-elev-readout';
-  elevReadout.textContent = '悬停查看沿途位置';
+  elevReadout.textContent = label('悬停查看沿途位置', 'Hover to locate a point');
   elevHeader.append(elevTitle, elevReadout);
   elevBox.appendChild(elevHeader);
 
@@ -187,7 +189,7 @@ function buildTrackCard(track) {
     class: 'tk-elev-svg',
     viewBox: `0 0 ${EW} ${EH}`,
     role: 'img',
-    'aria-label': `${track.name} 海拔剖面图`,
+    'aria-label': `${track.name} ${label('海拔剖面图', 'elevation profile')}`,
   });
 
   const defs = svgEl('defs', null, elevSvg);
@@ -271,7 +273,7 @@ function buildTrackCard(track) {
     eDot.setAttribute('opacity', '1');
     // The device's reported distance may differ from the sum of GPS segments.
     const km = (pt[3] / totalKm) * (track.distance_km || totalKm);
-    elevReadout.textContent = `${km.toFixed(2)} km · 海拔 ${Math.round(pt[2])} m`;
+    elevReadout.textContent = `${km.toFixed(2)} km · ${label('海拔', 'Elevation')} ${Math.round(pt[2])} m`;
 
     if (cursorMarker && cursorEl) {
       cursorMarker.setLngLat([pt[1], pt[0]]);
@@ -283,7 +285,7 @@ function buildTrackCard(track) {
     if (playing) return;
     eGuide.setAttribute('opacity', '0');
     eDot.setAttribute('opacity', '0');
-    elevReadout.textContent = '悬停查看沿途位置';
+    elevReadout.textContent = label('悬停查看沿途位置', 'Hover to locate a point');
     if (cursorEl) cursorEl.classList.remove('is-visible');
   }
 
@@ -293,7 +295,7 @@ function buildTrackCard(track) {
       window.cancelAnimationFrame(playRaf);
       playRaf = 0;
     }
-    if (playBtn) playBtn.textContent = '▶ 回放';
+    if (playBtn) playBtn.textContent = label('▶ 回放', '▶ Play');
   }
 
   function startPlayback() {
@@ -302,7 +304,7 @@ function buildTrackCard(track) {
       return;
     }
     playing = true;
-    if (playBtn) playBtn.textContent = '⏸ 暂停';
+    if (playBtn) playBtn.textContent = label('⏸ 暂停', '⏸ Pause');
     const durationMs = 7500;
     const t0 = performance.now();
 
@@ -456,11 +458,11 @@ function buildTrackCard(track) {
           });
 
           /* Start, End, Peak, and Live Cursor Markers */
-          new maplibregl.Marker({ element: makePinEl('is-start', track.start || '起点'), anchor: 'center' })
+          new maplibregl.Marker({ element: makePinEl('is-start', track.start || label('起点', 'Start')), anchor: 'center' })
             .setLngLat(coordsGeo[0])
             .addTo(map);
           if (!roundTrip) {
-            new maplibregl.Marker({ element: makePinEl('is-end', track.end || '终点'), anchor: 'center' })
+            new maplibregl.Marker({ element: makePinEl('is-end', track.end || label('终点', 'Finish')), anchor: 'center' })
               .setLngLat(coordsGeo[coordsGeo.length - 1])
               .addTo(map);
           }
@@ -534,13 +536,13 @@ export async function renderCityTracks(container, trackRefs) {
     try {
       const data = await fetchTrack(ref.data);
       if (version !== renderVersion) return;
-      const card = buildTrackCard(data);
+      const card = buildTrackCard(english ? { ...data, ...ref } : data);
       if (card) container.appendChild(card);
     } catch (err) {
       /* Ignore individual track load failure */
     }
   }
   if (version === renderVersion && !container.children.length) {
-    container.textContent = '轨迹加载失败，请刷新重试。';
+    container.textContent = label('轨迹加载失败，请刷新重试。', 'Could not load the routes. Please refresh the page.');
   }
 }

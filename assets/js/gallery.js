@@ -1,6 +1,14 @@
 import { createGlobeView } from './lib/globe-view.js';
 import { renderCityTracks } from './lib/track-card.js';
 
+const english = document.documentElement.lang === 'en';
+const languageLink = document.getElementById('gallery-language');
+function syncLanguageLink() {
+  if (languageLink) languageLink.hash = location.hash;
+}
+syncLanguageLink();
+window.addEventListener('hashchange', syncLanguageLink);
+
 const dataEl = document.getElementById('gallery-data');
 if (dataEl) {
   let payload = { albums: [], photos: [] };
@@ -168,6 +176,7 @@ if (dataEl) {
     if (window.location.hash === clean) return;
     const url = clean || (window.location.pathname + window.location.search);
     history.pushState(null, '', url);
+    syncLanguageLink();
   }
 
   function renderAlbum(cityId) {
@@ -182,8 +191,8 @@ if (dataEl) {
     visiblePhotos = photos.filter((p) => currentCity === 'all' || p.album === currentCity);
     const tracks = currentCity === 'all' ? allTracks : albumMap[currentCity].tracks || [];
     const counts = [];
-    if (visiblePhotos.length) counts.push(`${visiblePhotos.length} 帧`);
-    if (tracks.length) counts.push(`${tracks.length} 条轨迹`);
+    if (visiblePhotos.length) counts.push(`${visiblePhotos.length} ${english ? (visiblePhotos.length === 1 ? 'photo' : 'photos') : '帧'}`);
+    if (tracks.length) counts.push(`${tracks.length} ${english ? (tracks.length === 1 ? 'trail' : 'trails') : '条轨迹'}`);
 
     items.forEach((item) => {
       const a = item.getAttribute('data-album');
@@ -200,11 +209,11 @@ if (dataEl) {
     }
 
     if (currentCity === 'all') {
-      if (albumTitleEl) albumTitleEl.textContent = '全部作品';
-      if (albumEnEl) albumEnEl.textContent = 'All Works';
-      if (albumSubEl) albumSubEl.textContent = '摄影作品与徒步轨迹';
+      if (albumTitleEl) albumTitleEl.textContent = (english ? 'All works' : '全部作品');
+      if (albumEnEl) albumEnEl.textContent = english ? '' : 'All Works';
+      if (albumSubEl) albumSubEl.textContent = (english ? 'Photographs and hiking routes' : '摄影作品与徒步轨迹');
       if (albumStatsEl) {
-        albumStatsEl.textContent = [`${activeAlbums.length} 座城市`, ...counts].join(' · ');
+        albumStatsEl.textContent = [`${activeAlbums.length} ${english ? 'cities' : '座城市'}`, ...counts].join(' · ');
       }
     } else {
       const info = albumMap[currentCity];
@@ -302,7 +311,7 @@ if (dataEl) {
     const uIcon = lbMuteBtn.querySelector('.icon-unmuted');
     if (mIcon) mIcon.hidden = !lbMuted;
     if (uIcon) uIcon.hidden = lbMuted;
-    lbMuteBtn.setAttribute('aria-label', lbMuted ? '开启声音' : '静音');
+    lbMuteBtn.setAttribute('aria-label', lbMuted ? (english ? 'Unmute' : '开启声音') : (english ? 'Mute' : '静音'));
   }
 
   function stopLightboxLive() {
@@ -370,7 +379,7 @@ if (dataEl) {
     box.className = 'lb-media-box';
 
     const img = document.createElement('img');
-    img.alt = photo.title || photo.caption || '摄影作品';
+    img.alt = photo.title || photo.caption || (english ? 'Photograph' : '摄影作品');
     img.decoding = 'async';
     img.addEventListener('load', () => img.classList.add('is-loaded'));
     img.src = photo.src || photo.thumb;

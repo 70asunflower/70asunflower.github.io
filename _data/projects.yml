@@ -2,10 +2,13 @@
 # stats 由 .github/workflows/projects-sync.yml 每日写入 _data/projects.json
 - repo: 70asunflower/ai-learning-journey
   name: AI Learning Journey
+  desc_en: Resources and notes on fine-tuning, quantization, inference and deployment.
   desc: "AI/LLM 学习知识库：微调(LoRA/SFT/DPO)、量化、推理与部署的结构化资源与笔记"
 - repo: 70asunflower/ic-chip-design-learning
   name: IC Chip Design Learning
+  desc_en: A digital IC learning path from RTL design and verification to physical design and tapeout.
   desc: "数字 IC 设计学习路线：从 RTL 设计与验证到物理设计与 tapeout"
 - repo: 70asunflower/ChatShot
   name: ChatShot
+  desc_en: A Chrome extension that turns AI conversations into shareable screenshots.
   desc: "浏览器扩展（Chrome MV3）：把 AI 对话一键截成精美长图"
