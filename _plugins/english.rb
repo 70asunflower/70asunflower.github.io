@@ -105,5 +105,6 @@ Jekyll::Hooks.register [:pages, :documents], :post_render do |page|
   alternates = { 'zh-CN' => zh, 'en' => en, 'x-default' => zh }.map do |language, path|
     %(<link rel="alternate" hreflang="#{language}" href="#{root}#{path}">)
   end
-  page.output = page.output.sub('</head>', alternates.join + '</head>')
+  # Chirpy's production compressor omits the optional closing head tag.
+  page.output = page.output.sub(%r{</head>|<body\b}i) { |boundary| alternates.join + boundary }
 end
