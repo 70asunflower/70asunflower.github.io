@@ -162,7 +162,7 @@ FPGA 既能当 ASIC 的原型验证平台，也能直接承载一个片上系统
 
 环节 5 综合后仿真：检查综合结果是否和原设计一致，仿真时把综合生成的标准延时文件反标注到综合仿真模型中去，用于评估门延时带来的影响。
 
-![image](/assets/img/posts/soc-methods-fig2-7-typical-fpga-flow.png)
+![图 2-7 典型 FPGA 开发流程（教材 p24）](/assets/img/posts/soc-methods-fig2-7-typical-fpga-flow.png)
 
 *图 2-7 典型 FPGA 开发流程*（教材 p24／原书 PDF p41）
 
@@ -293,7 +293,7 @@ FPGA 既能当 ASIC 的原型验证平台，也能直接承载一个片上系统
 >   └────────────────────────────────▶ 时间
 > ```
 >
-> ![image](/assets/img/posts/soc-methods-fig-design-productivity-gap.png)
+> ![设计生产力鸿沟的最新行业量化画像：设计成本鸿沟与验证鸿沟](/assets/img/posts/soc-methods-fig-design-productivity-gap.png)
 >
 > ---
 >
