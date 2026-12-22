@@ -325,3 +325,31 @@ soc-chip-design-hierarchy-guide:
 chip-ip-types-glossary:
   title: "Chip IP Types: A Glossary"
   summary: "From soft, firm and hard cores to digital and physical IP, PHYs, SerDes, foundation IP and the vendors behind them, a structured guide to the IP terms used in SoC design."
+
+soc-design-methods-reading-guide:
+  title: "SoC Design Methods and Implementation: A Close Reading"
+  summary: "A chapter-by-chapter close reading of SoC Design Methods and Implementation (3rd ed.), with the first two chapters now online."
+
+soc-design-methods-ch1-overview:
+  title: "Chapter 1: Introduction to SoC Design"
+  summary: "A chapter overview of microelectronics and industry specialization, the definition and advantages of SoCs, and the challenges and trends shaping SoC design."
+
+soc-design-methods-ch1-1-2-microelectronics-and-soc:
+  title: "1.1–1.2 Microelectronics and SoC Overview"
+  summary: "How integrated circuits evolved from a single transistor through six eras of integration and three waves of industry specialization, plus the definition, classification and seven advantages of SoCs."
+
+soc-design-methods-ch1-3-trends-and-challenges:
+  title: "1.3 SoC Design Trends and Challenges"
+  summary: "Design cost, integration density, timing closure, signal integrity, low power and design for manufacturability, along with the ESL, configurable-core and many-core directions ahead."
+
+soc-design-methods-ch2-flow:
+  title: "Chapter 2: SoC Design Flow"
+  summary: "A chapter overview of hardware/software co-design, the 17-step standard-cell SoC flow, FPGA architecture and FPGA-based SoC design flows."
+
+soc-design-methods-ch2-1-2-codesign-and-cell-flow:
+  title: "2.1–2.2 Hardware/Software Co-design and Standard-Cell SoC Flow"
+  summary: "The five steps of hardware/software co-design, the trade-offs behind hardware/software partitioning, and the 17 steps from RTL to physical verification in a standard-cell SoC flow."
+
+soc-design-methods-ch2-3-fpga-flow:
+  title: "2.3 FPGA-Based SoC Design Flow"
+  summary: "FPGA building blocks from CLBs and lookup tables to the Zynq-7000 PS/PL architecture, followed by the classic nine-step flow, EDK co-design and Vivado HLS."
