@@ -353,3 +353,7 @@ soc-design-methods-ch2-1-2-codesign-and-cell-flow:
 soc-design-methods-ch2-3-fpga-flow:
   title: "2.3 FPGA-Based SoC Design Flow"
   summary: "FPGA building blocks from CLBs and lookup tables to the Zynq-7000 PS/PL architecture, followed by the classic nine-step flow, EDK co-design and Vivado HLS."
+
+ssh-multihop-proxycommand-tunneling-guide:
+  title: "SSH Multi-hop Jump Hosts and Tunnels: A Three-layer ProxyCommand Guide"
+  summary: "Follow a three-hop ProxyCommand chain from SSH protocol layers and -L/-R/-D/-W forwarding through process nesting, performance trade-offs, hands-on labs, hardening and troubleshooting."
