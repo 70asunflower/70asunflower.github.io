@@ -365,3 +365,7 @@ llm-anatomy-generation-to-architectures:
 inference-engine-tutorials:
   title: "Inference Engine Trilogy: One Request, Three Engines"
   summary: "Three interactive request-lifecycle walkthroughs for vLLM, llama.cpp and SGLang, plus a hands-on lesson that builds a streaming inference engine from scratch."
+
+space-radiation-electronic-components-guide:
+  title: "Space Radiation and Electronic Components: A Practical Engineering Guide"
+  summary: "A general framework for space electronics: radiation environments and mission profiles, TID and single-event failure mechanisms, part mapping, shielding, fault tolerance, testing and COTS radiation assurance."
