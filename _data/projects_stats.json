@@ -11,8 +11,8 @@
     "name": "ic-chip-design-learning",
     "description": "🔬 芯片设计学习路径 — 从 RTL 到流片，精选教材 / 课程 / 开源项目 / 工艺资料。配技术栈树 + 在线索引，标出还没覆盖的技能",
     "language": "HTML",
-    "stars": 1,
-    "pushed_at": "2026-12-19",
+    "stars": 2,
+    "pushed_at": "2026-12-27",
     "url": "https://github.com/70asunflower/ic-chip-design-learning"
   },
   "70asunflower/ChatShot": {
