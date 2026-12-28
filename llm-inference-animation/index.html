@@ -56,6 +56,7 @@ button { font: inherit; color: inherit; }
 }
 .tbtn:hover { border-color: var(--accent); background: var(--accent-soft); }
 .tbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.backlink { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .btn:focus-visible, .tbtn:focus-visible, .steps button:focus-visible, .obtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 选项栏：按推理框架的启动参数分组，选中的按钮实心；下面一行是启动参数示例 */
@@ -183,7 +184,7 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 900px), (max-height: 550px) {
   .bar { padding: 5px 10px; min-height: 0; gap: 8px; }
-  .bar .sub, .bar .grow, .mini, .cmd, .hint, .vdivider { display: none; }
+  .bar .sub, .bar .grow, .mini, .cmd, .hint, .vdivider, .backlink { display: none; }
   .bar h1 { font-size: 15px; }
   .progress { min-width: 0; max-width: none; }
   .opts { position: relative; z-index: 3; padding: 4px 10px; }
@@ -261,6 +262,7 @@ button { font: inherit; color: inherit; }
     <button class="tbtn" id="b-fit" type="button" title="显示整张网络（0）">全图</button>
     <button class="btn" id="b-zout" type="button" aria-label="缩小" title="缩小（−）"><svg viewBox="0 0 12 12"><rect x="1" y="5" width="10" height="2"/></svg></button>
     <button class="btn" id="b-zin" type="button" aria-label="放大" title="放大（+）"><svg viewBox="0 0 12 12"><rect x="1" y="5" width="10" height="2"/><rect x="5" y="1" width="2" height="10"/></svg></button>
+    <a class="tbtn backlink" href="/posts/llm-anatomy-generation-to-architectures/" title="阅读配套文章：大模型的组成——从一次生成到主流架构">配套文章</a>
   </div>
 </header>
 <div class="opts">
