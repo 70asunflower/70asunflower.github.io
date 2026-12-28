@@ -357,3 +357,7 @@ soc-design-methods-ch2-3-fpga-flow:
 ssh-multihop-proxycommand-tunneling-guide:
   title: "SSH Multi-hop Jump Hosts and Tunnels: A Three-layer ProxyCommand Guide"
   summary: "Follow a three-hop ProxyCommand chain from SSH protocol layers and -L/-R/-D/-W forwarding through process nesting, performance trade-offs, hands-on labs, hardening and troubleshooting."
+
+llm-anatomy-generation-to-architectures:
+  title: "The Anatomy of a Large Language Model: From One Generation to Mainstream Architectures"
+  summary: "A visual, equation-light walkthrough of what an LLM is made of: tokenization and embeddings, RoPE and causal masks, attention, FFN and MoE, decoding, training, inference runtime and config-based parameter estimation."
