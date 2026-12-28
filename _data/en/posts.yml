@@ -361,3 +361,7 @@ ssh-multihop-proxycommand-tunneling-guide:
 llm-anatomy-generation-to-architectures:
   title: "The Anatomy of a Large Language Model: From One Generation to Mainstream Architectures"
   summary: "A visual, equation-light walkthrough of what an LLM is made of: tokenization and embeddings, RoPE and causal masks, attention, FFN and MoE, decoding, training, inference runtime and config-based parameter estimation."
+
+inference-engine-tutorials:
+  title: "Inference Engine Trilogy: One Request, Three Engines"
+  summary: "Three interactive request-lifecycle walkthroughs for vLLM, llama.cpp and SGLang, plus a hands-on lesson that builds a streaming inference engine from scratch."
